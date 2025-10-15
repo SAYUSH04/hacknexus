@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HackNexus - Hackathon Management Platform</title>
+  
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.5/dist/sweetalert2.min.css" rel="stylesheet">
+  
+  <link href="css/main.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+  
+  <nav class="bg-white shadow-md sticky top-0 z-50">
+    <div class="container mx-auto px-4">
+      <div class="flex justify-between items-center h-16">
+        <div class="flex items-center">
+          <a href="javascript:void(0)" class="flex items-center" onclick="showPage('home')">
+            <i class="fas fa-code-branch text-indigo-600 text-2xl mr-2"></i>
+            <span class="text-xl font-bold text-indigo-600">HackNexus</span>
+          </a>
+        </div>
+
+        <div class="hidden md:flex space-x-1">
+          <button onclick="showPage('home')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors">
+            Home
+          </button>
+          <button onclick="showPage('registration')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors">
+            Registration
+          </button>
+          <button onclick="showPage('teams')" class="nav-link team-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors hidden">
+            Teams
+          </button>
+          <button onclick="showPage('submissions')" class="nav-link participant-link admin-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors hidden">
+            Submissions
+          </button>
+          <button onclick="showPage('judging')" class="nav-link judge-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors hidden">
+            Judging
+          </button>
+          <button onclick="showPage('leaderboard')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors">
+            Leaderboard
+          </button>
+          <button onclick="showPage('help')" class="nav-link px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-100 transition-colors">
+            Help Desk
+          </button>
+        </div>
+
+        <div class="flex items-center space-x-4">
+          <button id="dark-mode-toggle" class="p-2 rounded-full hover:bg-gray-100 transition-colors">
+            <i class="fas fa-moon text-gray-600"></i>
+          </button>
+          
+          <div class="relative">
+            <button id="notification-btn" class="p-2 rounded-full hover:bg-gray-100 transition-colors">
+              <i class="fas fa-bell text-gray-600"></i>
+              <span class="notification-badge">3</span>
+            </button>
+          </div>
+          
+          <div class="hidden md:flex items-center space-x-2">
+            <img src="https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_640.png" alt="User Profile" class="avatar">
+            <span id="user-name" class="text-sm font-medium">Guest</span>
+          </div>
+          
+          <button id="mobile-menu-btn" class="md:hidden p-2 rounded-md hover:bg-gray-100 transition-colors">
+            <i class="fas fa-bars text-gray-600"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="hidden md:hidden bg-white shadow-lg rounded-b-lg">
+      <div class="px-2 pt-2 pb-3 space-y-1">
+        <button onclick="showPage('home')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors">Home</button>
+        <button onclick="showPage('registration')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors">Registration</button>
+        <button onclick="showPage('teams')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors team-link hidden">Teams</button>
+        <button onclick="showPage('submissions')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors participant-link admin-link hidden">Submissions</button>
+        <button onclick="showPage('judging')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors judge-link hidden">Judging</button>
+        <button onclick="showPage('leaderboard')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors">Leaderboard</button>
+        <button onclick="showPage('help')" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-gray-100 w-full text-left transition-colors">Help Desk</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container mx-auto px-4 py-6">
+    <div id="welcome-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6 mx-4">
+        <h2 class="text-2xl font-bold text-center mb-6">Welcome to HackNexus</h2>
+        <p class="text-gray-600 mb-6 text-center">Please select your role to get started:</p>
+        
+        <div class="grid grid-cols-2 gap-4">
+          <button onclick="selectRole('participant')" class="role-btn p-4 border rounded-lg hover:bg-indigo-50 transition-colors flex flex-col items-center">
+            <i class="fas fa-user-edit text-3xl text-indigo-600 mb-2"></i>
+            <span class="font-medium">Participant</span>
+          </button>
+          
+          <button onclick="selectRole('viewer')" class="role-btn p-4 border rounded-lg hover:bg-indigo-50 transition-colors flex flex-col items-center">
+            <i class="fas fa-eye text-3xl text-indigo-600 mb-2"></i>
+            <span class="font-medium">Viewer</span>
+          </button>
+
+          <button onclick="showLoginForm()" class="role-btn p-4 border rounded-lg text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors flex flex-col items-center col-span-2">
+            <i class="fas fa-user-shield text-3xl mb-2"></i>
+            <span class="font-medium">Judge/Admin Login</span>
+          </button>
+        </div>
+        
+        <div class="mt-6 text-center">
+          <p class="text-sm text-gray-500">Already have an account? 
+            <button onclick="showLoginForm()" class="text-indigo-600 font-medium hover:underline">Login here</button>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div id="login-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+      <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6 mx-4">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-xl font-bold">Login to HackNexus</h3>
+          <button onclick="hideLoginForm()" class="text-gray-500 hover:text-gray-700">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+            <input type="email" id="login-email" name="email" class="form-input w-full px-4 py-2 border rounded-lg" required>
+          </div>
+          
+          <div>
+            <label for="login-password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <input type="password" id="login-password" name="password" class="form-input w-full px-4 py-2 border rounded-lg" required>
+          </div>
+          
+          <div class="flex items-center justify-between">
+            <div class="flex items-center">
+              <input type="checkbox" id="remember-me" class="h-4 w-4 text-indigo-600">
+              <label for="remember-me" class="ml-2 block text-sm text-gray-700">Remember me</label>
+            </div>
+            <a href="javascript:void(0)" class="text-sm text-indigo-600 hover:underline">Forgot password?</a>
+          </div>
+          
+          <div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg transition-colors">
+              Login
+            </button>
+          </div>
+          
+          <p class="text-sm text-gray-500 text-center">Don't have an account? 
+            <button type="button" onclick="hideLoginForm(); showWelcomeModal()" class="text-indigo-600 font-medium hover:underline">Sign up</button>
+          </p>
+        </form>
+      </div>
+    </div>
+
+    <div id="registration-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+      <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-xl font-bold" id="registration-title">Create Your Account</h3>
+          <button onclick="hideRegistrationForm()" class="text-gray-500 hover:text-gray-700">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        
+        <form id="registration-form" class="space-y-4">
+          <input type="hidden" name="role" id="reg-role-hidden">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="reg-first-name" class="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+              <input type="text" id="reg-first-name" name="first_name" class="form-input w-full px-4 py-2 border rounded-lg" required>
+            </div>
+            
+            <div>
+              <label for="reg-last-name" class="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+              <input type="text" id="reg-last-name" name="last_name" class="form-input w-full px-4 py-2 border rounded-lg" required>
+            </div>
+          </div>
+          
+          <div>
+            <label for="reg-email" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+            <input type="email" id="reg-email" name="email" class="form-input w-full px-4 py-2 border rounded-lg" required>
+          </div>
+          
+          <div>
+            <label for="reg-password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <input type="password" id="reg-password" name="password" class="form-input w-full px-4 py-2 border rounded-lg" required>
+            <p class="text-xs text-gray-500 mt-1">Password must be at least 8 characters long with letters, numbers, and special characters.</p>
+          </div>
+          
+          <div id="participant-fields" class="space-y-4 hidden">
+            <div>
+              <label for="skills" class="block text-sm font-medium text-gray-700 mb-1">Skills (comma separated)</label>
+              <input type="text" id="skills" name="skills" class="form-input w-full px-4 py-2 border rounded-lg" placeholder="JavaScript, React, Node.js, etc.">
+            </div>
+            
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Team Preference</label>
+              <div class="flex space-x-4">
+                <label class="flex items-center">
+                  <input type="radio" name="team-preference" value="create" class="h-4 w-4 text-indigo-600" checked>
+                  <span class="ml-2 text-sm text-gray-700">Create a team</span>
+                </label>
+                <label class="flex items-center">
+                  <input type="radio" name="team-preference" value="join" class="h-4 w-4 text-indigo-600">
+                  <span class="ml-2 text-sm text-gray-700">Join a team</span>
+                </label>
+              </div>
+            </div>
+            
+            <div id="create-team-fields" class="space-y-4">
+              <div>
+                <label for="team-name" class="block text-sm font-medium text-gray-700 mb-1">Team Name</label>
+                <input type="text" id="team-name" name="team_name" class="form-input w-full px-4 py-2 border rounded-lg">
+              </div>
+              
+              <div>
+                <label for="team-description" class="block text-sm font-medium text-gray-700 mb-1">Team Description</label>
+                <textarea id="team-description" name="team_description" rows="3" class="form-input w-full px-4 py-2 border rounded-lg"></textarea>
+              </div>
+            </div>
+          </div>
+          
+          <div id="admin-fields" class="space-y-4 hidden">
+            <div class="bg-red-50 p-3 rounded-lg border border-red-200">
+                <p class="text-sm text-red-700 font-medium">Warning: This is a restricted account. An Access Code is required.</p>
+            </div>
+            <div>
+              <label for="admin-code" class="block text-sm font-medium text-gray-700 mb-1">Admin Access Code</label>
+              <input type="text" id="admin-code" name="admin_code" class="form-input w-full px-4 py-2 border rounded-lg">
+            </div>
+          </div>
+          
+          <div>
+            <label class="flex items-center">
+              <input type="checkbox" id="terms" class="h-4 w-4 text-indigo-600" required>
+              <span class="ml-2 text-sm text-gray-700">I agree to the <a href="javascript:void(0)" class="text-indigo-600 hover:underline">Terms of Service</a> and <a href="javascript:void(0)" class="text-indigo-600 hover:underline">Privacy Policy</a></span>
+            </label>
+          </div>
+          
+          <div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg transition-colors">
+              Create Account
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="home" class="page active">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+          <div class="bg-white rounded-lg shadow-md p-6 overflow-hidden relative">
+            <div class="relative z-10">
+              <h1 class="text-3xl font-bold mb-2">CodeCraft 2025</h1>
+              <p class="text-lg text-gray-600 mb-4">The Ultimate Innovation Challenge</p>
+              <p class="text-gray-700 mb-6">Join hundreds of developers, designers, and innovators to build solutions that matter. Compete for over $50,000 in prizes!</p>
+              <button onclick="showPage('registration')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                Register Now
+              </button>
+            </div>
+            <div class="absolute top-0 right-0 w-1/3 h-full opacity-10">
+              <i class="fas fa-code text-9xl text-indigo-600 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"></i>
+            </div>
+          </div>
+          
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-bold mb-4">Event Countdown</h2>
+            <div class="flex items-center justify-between mb-6">
+              <div class="w-1/4 text-center">
+                <div class="text-4xl font-bold text-indigo-600" id="days-count">15</div>
+                <div class="text-gray-600">Days</div>
+              </div>
+              <div class="w-1/4 text-center">
+                <div class="text-4xl font-bold text-indigo-600" id="hours-count">08</div>
+                <div class="text-gray-600">Hours</div>
+              </div>
+              <div class="w-1/4 text-center">
+                <div class="text-4xl font-bold text-indigo-600" id="minutes-count">45</div>
+                <div class="text-gray-600">Minutes</div>
+              </div>
+              <div class="w-1/4 text-center">
+                <div class="text-4xl font-bold text-indigo-600" id="seconds-count">32</div>
+                <div class="text-gray-600">Seconds</div>
+              </div>
+            </div>
+            
+            <h2 class="text-xl font-bold mb-4">Event Timeline</h2>
+            <div class="space-y-4">
+              <div class="flex">
+                <div class="mr-4"><div class="timeline-dot bg-green-500"></div><div class="timeline-line h-16"></div></div>
+                <div><h3 class="font-medium">Registration Opens</h3><p class="text-sm text-gray-600">June 1, 2025 - 9:00 AM EDT</p></div>
+              </div>
+              <div class="flex">
+                <div class="mr-4"><div class="timeline-dot bg-yellow-500"></div><div class="timeline-line h-16"></div></div>
+                <div><h3 class="font-medium">Registration Deadline</h3><p class="text-sm text-gray-600">June 15, 2025 - 11:59 PM EDT</p></div>
+              </div>
+              <div class="flex">
+                <div class="mr-4"><div class="timeline-dot bg-blue-500"></div><div class="timeline-line h-16"></div></div>
+                <div><h3 class="font-medium">Hackathon Begins</h3><p class="text-sm text-gray-600">June 20, 2025 - 10:00 AM EDT</p></div>
+              </div>
+              <div class="flex">
+                <div class="mr-4"><div class="timeline-dot bg-red-500"></div><div class="timeline-line h-16"></div></div>
+                <div><h3 class="font-medium">Submission Deadline</h3><p class="text-sm text-gray-600">June 22, 2025 - 4:00 PM EDT</p></div>
+              </div>
+              <div class="flex">
+                <div class="mr-4"><div class="timeline-dot bg-purple-500"></div></div>
+                <div><h3 class="font-medium">Winners Announced</h3><p class="text-sm text-gray-600">June 25, 2025 - 2:00 PM EDT</p></div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="feature-card bg-white rounded-lg shadow-md p-4 text-center">
+              <div class="bg-indigo-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-trophy text-indigo-600 text-xl"></i></div>
+              <h3 class="font-bold mb-2">$50K in Prizes</h3>
+              <p class="text-sm text-gray-600">Compete for cash and sponsor prizes across multiple categories</p>
+            </div>
+            <div class="feature-card bg-white rounded-lg shadow-md p-4 text-center">
+              <div class="bg-indigo-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-users text-indigo-600 text-xl"></i></div>
+              <h3 class="font-bold mb-2">Networking</h3>
+              <p class="text-sm text-gray-600">Connect with industry professionals and fellow developers</p>
+            </div>
+            <div class="feature-card bg-white rounded-lg shadow-md p-4 text-center">
+              <div class="bg-indigo-100 w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-laptop-code text-indigo-600 text-xl"></i></div>
+              <h3 class="font-bold mb-2">Workshops</h3>
+              <p class="text-sm text-gray-600">Learn new skills with expert-led tech workshops</p>
+            </div>
+          </div>
+        </div>
+        
+        <div class="space-y-6">
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4"><h2 class="text-xl font-bold">Announcements</h2><span class="bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">LIVE</span></div>
+            <div class="space-y-4">
+              <div class="border-l-4 border-indigo-600 pl-3 py-1"><p class="font-medium">Submission portal now open!</p><p class="text-sm text-gray-600">June 20, 2025 - 10:15 AM</p></div>
+              <div class="border-l-4 border-yellow-500 pl-3 py-1"><p class="font-medium">API workshop starting in 30 minutes</p><p class="text-sm text-gray-600">June 20, 2025 - 10:00 AM</p></div>
+              <div class="border-l-4 border-green-500 pl-3 py-1"><p class="font-medium">Welcome to CodeCraft 2025!</p><p class="text-sm text-gray-600">June 20, 2025 - 9:30 AM</p></div>
+              <div class="border-l-4 border-gray-300 pl-3 py-1"><p class="font-medium">Registration deadline extended by 24 hours</p><p class="text-sm text-gray-600">June 14, 2025 - 5:00 PM</p></div>
+            </div>
+            <button class="mt-4 w-full py-2 text-indigo-600 border border-indigo-600 rounded-lg hover:bg-indigo-50 transition-colors">
+              View All Announcements
+            </button>
+          </div>
+          
+          <div class="bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-bold mb-4">Sponsors</h2>
+            <div class="space-y-6">
+              <div><h3 class="text-sm font-medium text-gray-500 mb-2">PLATINUM</h3><div class="flex items-center justify-center bg-gray-50 rounded-lg p-4"><img src="https://cdn.pixabay.com/photo/2018/05/08/21/28/brand-3384010_1280.png" alt="Tech Company Logo" class="h-10"></div></div>
+              <div><h3 class="text-sm font-medium text-gray-500 mb-2">GOLD</h3><div class="grid grid-cols-2 gap-4"><div class="flex items-center justify-center bg-gray-50 rounded-lg p-4"><img src="https://cdn.pixabay.com/photo/2016/12/21/17/11/signe-1923369_1280.png" alt="Tech Company Logo" class="h-8"></div><div class="flex items-center justify-center bg-gray-50 rounded-lg p-4"><img src="https://cdn.pixabay.com/photo/2017/01/13/01/22/rocket-1976107_1280.png" alt="Tech Company Logo" class="h-8"></div></div></div>
+              <div><h3 class="text-sm font-medium text-gray-500 mb-2">SILVER</h3><div class="grid grid-cols-3 gap-2"><div class="flex items-center justify-center bg-gray-50 rounded-lg p-2"><img src="https://cdn.pixabay.com/photo/2017/03/16/21/18/logo-2150297_1280.png" alt="Tech Company Logo" class="h-6"></div><div class="flex items-center justify-center bg-gray-50 rounded-lg p-2"><img src="https://cdn.pixabay.com/photo/2013/02/12/09/07/microsoft-80658_1280.png" alt="Tech Company Logo" class="h-6"></div><div class="flex items-center justify-center bg-gray-50 rounded-lg p-2"><img src="https://cdn.pixabay.com/photo/2015/01/21/14/14/apple-606761_1280.jpg" alt="Tech Company Logo" class="h-6"></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="registration" class="page">
+      <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+          <h1 class="text-2xl font-bold mb-4">Registration</h1>
+          <p class="text-gray-600 mb-4">Join CodeCraft 2025 and showcase your skills, creativity, and innovation.</p>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+            <div class="bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg shadow-md p-6 text-white text-center">
+              <i class="fas fa-user-edit text-4xl mb-4"></i>
+              <h2 class="text-xl font-bold mb-2">Participant</h2>
+              <p class="mb-4 text-indigo-100">Join as a competitor and build amazing projects</p>
+              <button onclick="selectRole('participant')" class="bg-white text-indigo-600 px-6 py-2 rounded-lg font-medium hover:bg-indigo-50 transition-colors">
+                Register
+              </button>
+            </div>
+            
+            <div class="bg-gradient-to-br from-yellow-500 to-orange-500 rounded-lg shadow-md p-6 text-white text-center">
+              <i class="fas fa-gavel text-4xl mb-4"></i>
+              <h2 class="text-xl font-bold mb-2">Judge (Invited)</h2>
+              <p class="mb-4 text-yellow-100">Evaluate submissions and provide feedback</p>
+              <button onclick="showLoginForm()" class="bg-white text-yellow-600 px-6 py-2 rounded-lg font-medium hover:bg-yellow-50 transition-colors">
+                Login
+              </button>
+            </div>
+            
+            <div class="bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg shadow-md p-6 text-white text-center">
+              <i class="fas fa-eye text-4xl mb-4"></i>
+              <h2 class="text-xl font-bold mb-2">Viewer</h2>
+              <p class="mb-4 text-green-100">Attend and observe the hackathon</p>
+              <button onclick="selectRole('viewer')" class="bg-white text-green-600 px-6 py-2 rounded-lg font-medium hover:bg-green-50 transition-colors">
+                Register
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-8 text-center">
+            <p class="text-gray-600">Are you a **new Admin** and have an access code?</p>
+            <button onclick="showAdminRegistration()" class="text-indigo-600 font-medium hover:underline">
+                Click here to register securely.
+            </button>
+          </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-md p-6">
+          <h2 class="text-xl font-bold mb-4">Registration FAQ</h2>
+          
+          <div class="space-y-4">
+            <div class="border-b pb-4">
+              <button class="flex justify-between items-center w-full text-left font-medium" onclick="toggleFaq(this)"><span>Who can participate?</span><i class="fas fa-chevron-down text-gray-500"></i></button>
+              <div class="faq-answer hidden mt-2 text-gray-600"><p>Anyone who is passionate about technology and innovation can participate! We welcome students, professionals, and enthusiasts from all backgrounds.</p></div>
+            </div>
+            <div class="border-b pb-4">
+              <button class="flex justify-between items-center w-full text-left font-medium" onclick="toggleFaq(this)"><span>Is there a registration fee?</span><i class="fas fa-chevron-down text-gray-500"></i></button>
+              <div class="faq-answer hidden mt-2 text-gray-600"><p>No, participation is completely free for all roles! We believe in making innovation accessible to everyone.</p></div>
+            </div>
+            <div class="border-b pb-4">
+              <button class="flex justify-between items-center w-full text-left font-medium" onclick="toggleFaq(this)"><span>Can I participate as part of a team?</span><i class="fas fa-chevron-down text-gray-500"></i></button>
+              <div class="faq-answer hidden mt-2 text-gray-600"><p>Yes! You can either create your own team (up to 4 members) or join an existing team. You can also participate as an individual and we'll help match you with a team.</p></div>
+            </div>
+            <div class="border-b pb-4">
+              <button class="flex justify-between items-center w-full text-left font-medium" onclick="toggleFaq(this)"><span>What is the Admin/Judge sign-up process?</span><i class="fas fa-chevron-down text-gray-500"></i></button>
+              <div class="faq-answer hidden mt-2 text-gray-600"><p>Admin and Judge accounts are created internally by the Hackathon organizers. If you are an invited Judge, please use the **Login** option above with your provided credentials. Admins with an access code may use the secure link below.</p></div>
+            </div>
+            <div>
+              <button class="flex justify-between items-center w-full text-left font-medium" onclick="toggleFaq(this)"><span>Can I change my role after registration?</span><i class="fas fa-chevron-down text-gray-500"></i></button>
+              <div class="faq-answer hidden mt-2 text-gray-600"><p>Role changes are possible before the registration deadline. Please contact our support team for assistance with role changes.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="teams" class="page">
+      <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+          <div class="flex justify-between items-center mb-6"><h1 class="text-2xl font-bold">Teams</h1><button id="create-team-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"><i class="fas fa-plus mr-2"></i> Create Team</button></div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-4 mb-6"><div class="flex items-start"><i class="fas fa-info-circle text-indigo-600 mt-1 mr-3"></i><div><h3 class="font-medium">Looking for teammates?</h3><p class="text-sm text-gray-600">Browse available teams below or create your own. Teams can have up to 4 members.</p></div></div></div>
+          <div class="mb-6"><div class="relative"><input type="text" placeholder="Search teams..." class="w-full px-4 py-2 pl-10 border rounded-lg"><i class="fas fa-search text-gray-400 absolute left-3 top-3"></i></div></div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="border rounded-lg overflow-hidden">
+              <div class="bg-gray-50 p-4"><div class="flex justify-between items-center"><h3 class="font-bold">CodeCrafters</h3><span class="bg-green-100 text-green-600 text-xs px-2 py-1 rounded-full">2/4 Members</span></div><p class="text-sm text-gray-600 mt-1">Full-stack web development team looking for UI/UX designers</p></div>
+              <div class="p-4"><div class="flex items-center mb-2"><div class="flex -space-x-2 mr-2"><img src="https://cdn.pixabay.com/photo/2016/08/20/05/38/avatar-1606916_1280.png" alt="Member" class="h-8 w-8 rounded-full border-2 border-white"><img src="https://cdn.pixabay.com/photo/2014/03/25/16/54/user-297566_1280.png" alt="Member" class="h-8 w-8 rounded-full border-2 border-white"></div><span class="text-sm text-gray-500">2 members</span></div><div class="flex flex-wrap gap-2 mb-4"><span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">React</span><span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">Node.js</span><span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">MongoDB</span></div><button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg transition-colors">Request to Join</button></div>
+            </div>
+            <div class="border rounded-lg overflow-hidden">
+              <div class="bg-gray-50 p-4"><div class="flex justify-between items-center"><h3 class="font-bold">AI Innovators</h3><span class="bg-yellow-100 text-yellow-600 text-xs px-2 py-1 rounded-full">3/4 Members</span></div><p class="text-sm text-gray-600 mt-1">Working on ML-powered healthcare solutions</p></div>
+              <div class="p-4"><div class="flex items-center mb-2"><div class="flex -space-x-2 mr-2"><img src="https://cdn.pixabay.com/photo/2016/08/20/05/38/avatar-1606916_1280.png" alt="Member" class="h-8 w-8 rounded-full border-2 border-white"><img src="https://cdn.pixabay.com/photo/2014/03/25/16/54/user-297566_1280.png" alt="Member" class="h-8 w-8 rounded-full border-2 border-white"><img src="https://cdn.pixabay.com/photo/2016/08/20/05/36/avatar-1606914_1280.png" alt="Member" class="h-8 w-8 rounded-full border-2 border-white"></div><span class="text-sm text-gray-500">3 members</span></div><div class="flex flex-wrap gap-2 mb-4"><span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">Python</span><span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">TensorFlow</span><span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">Healthcare</span></div><button class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg transition-colors">Request to Join</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="submissions" class="page">
+      <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+          <h1 class="text-2xl font-bold mb-4 flex items-center">
+            <i class="fas fa-upload text-indigo-600 mr-3"></i> Project Submissions
+          </h1>
+          <p class="text-gray-600 mb-6">Welcome, <span id="submission-role">Participant</span>! Use this portal to manage your team's project submission.</p>
+
+          <div id="submission-status" class="bg-yellow-50 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-6" role="alert">
+            <p class="font-bold">Status: Pending Submission</p>
+            <p>Your team, **[Team Name]**, has not yet submitted a project. Deadline: June 22, 4:00 PM EDT.</p>
+          </div>
+
+          <form id="submission-form" class="space-y-4">
+            <div><label for="project-title" class="block text-sm font-medium text-gray-700 mb-1">Project Title</label><input type="text" id="project-title" name="project_title" class="form-input w-full px-4 py-2 border rounded-lg" required></div>
+            <div><label for="repo-link-input" class="block text-sm font-medium text-gray-700 mb-1">GitHub Repository Link</label><input type="url" id="repo-link-input" name="repo_link" class="form-input w-full px-4 py-2 border rounded-lg" placeholder="https://github.com/team/project" required></div>
+            <div><label for="demo-link-input" class="block text-sm font-medium text-gray-700 mb-1">Demo Video Link (YouTube/Vimeo)</label><input type="url" id="demo-link-input" name="demo_link" class="form-input w-full px-4 py-2 border rounded-lg" placeholder="https://youtu.be/..." required></div>
+            <div><label for="project-summary" class="block text-sm font-medium text-gray-700 mb-1">Project Summary (Max 500 characters)</label><textarea id="project-summary" name="project_summary" rows="5" maxlength="500" class="form-input w-full px-4 py-2 border rounded-lg" required></textarea></div>
+            <div class="pt-4"><button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg transition-colors font-medium">Finalize and Submit Project</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+    
+    <div id="judging" class="page">
+      <div class="max-w-6xl mx-auto">
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+          <h1 class="text-3xl font-bold mb-4 flex items-center">
+            <i class="fas fa-gavel text-indigo-600 mr-3"></i> Submission Evaluation
+          </h1>
+          <p class="text-gray-600 mb-6">Welcome, Judge! Please review and score the following project submissions.</p>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-center">
+            <div class="bg-indigo-50 p-4 rounded-lg"><div class="text-3xl font-bold text-indigo-600" id="submissions-to-judge">8</div><p class="text-sm text-gray-600">Submissions Assigned</p></div>
+            <div class="bg-green-50 p-4 rounded-lg"><div class="text-3xl font-bold text-green-600" id="submissions-judged">3</div><p class="text-sm text-gray-600">Submissions Scored</p></div>
+            <div class="bg-yellow-50 p-4 rounded-lg"><div class="text-3xl font-bold text-yellow-600" id="avg-score">4.2</div><p class="text-sm text-gray-600">Average Score Given</p></div>
+          </div>
+          
+          <div id="judging-list" class="space-y-4">
+            <div class="submission-card bg-gray-50 border border-gray-200 rounded-lg p-5 flex flex-col md:flex-row justify-between items-start md:items-center">
+              <div><h3 class="text-xl font-bold mb-1">CodeCrafters - HealthAI Chatbot</h3><p class="text-sm text-gray-600">Theme: Health & Wellness. Tech: React, Python, ML.</p></div>
+              <div class="text-right mt-3 md:mt-0"><span class="bg-red-100 text-red-600 text-xs px-3 py-1 rounded-full font-medium block md:inline-block mb-2 md:mb-0">Needs Score</span><button onclick="showJudgingModal('CodeCrafters - HealthAI Chatbot')" class="ml-0 md:ml-4 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium transition-colors text-sm w-full md:w-auto"><i class="fas fa-star mr-1"></i> Score Project</button></div>
+            </div>
+            <div class="submission-card bg-white border border-yellow-400 rounded-lg p-5 flex flex-col md:flex-row justify-between items-start md:items-center">
+              <div><h3 class="text-xl font-bold mb-1">AI Innovators - EcoTrack App</h3><p class="text-sm text-gray-600">Theme: Sustainability. Tech: Flutter, Firebase.</p></div>
+              <div class="text-right mt-3 md:mt-0"><span class="bg-yellow-100 text-yellow-600 text-xs px-3 py-1 rounded-full font-medium block md:inline-block mb-2 md:mb-0">Draft Saved</span><button onclick="showJudgingModal('AI Innovators - EcoTrack App')" class="ml-0 md:ml-4 bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg font-medium transition-colors text-sm w-full md:w-auto"><i class="fas fa-edit mr-1"></i> Continue Scoring</button></div>
+            </div>
+            <div class="submission-card bg-green-50 border border-green-200 rounded-lg p-5 flex flex-col md:flex-row justify-between items-start md:items-center">
+              <div><h3 class="text-xl font-bold mb-1">BlockChainers - NFT Ticketing</h3><p class="text-sm text-gray-600">Theme: Decentralization. Tech: Solidity, Web3.</p></div>
+              <div class="text-right mt-3 md:mt-0"><span class="bg-green-100 text-green-600 text-xs px-3 py-1 rounded-full font-medium block md:inline-block mb-2 md:mb-0">Scored: 4.5/5</span><button onclick="viewScoreDetails('BlockChainers - NFT Ticketing')" class="ml-0 md:ml-4 bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg font-medium transition-colors text-sm w-full md:w-auto"><i class="fas fa-eye mr-1"></i> View Details</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div id="judging-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+      <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4"><h3 class="text-xl font-bold">Evaluate: <span id="project-name">Project Title</span></h3><button onclick="hideJudgingModal()" class="text-gray-500 hover:text-gray-700"><i class="fas fa-times"></i></button></div>
+        
+        <form id="scoring-form" class="space-y-6">
+          <div class="border-b pb-4"><h4 class="font-bold text-lg mb-2">Project Overview</h4><div class="space-y-1 text-sm text-gray-600"><p><strong>Team:</strong> <span id="team-name-modal"></span></p><p><strong>Repo:</strong> <a href="#" target="_blank" class="text-indigo-600 hover:underline" id="repo-link">View GitHub Repository</a></p><p><strong>Demo:</strong> <a href="#" target="_blank" class="text-indigo-600 hover:underline" id="demo-link">Watch Demo Video</a></p></div></div>
+          
+          <div class="space-y-5"><h4 class="font-bold text-lg">Scoring Criteria (1-5 points)</h4>
+            <div class="criteria-item"><label for="c1-score" class="block font-medium text-gray-700 mb-2">1. Technical Difficulty & Execution</label><input type="range" id="c1-score" name="technical_score" min="1" max="5" value="3" class="score-slider"><div class="flex justify-between text-sm text-gray-500 mt-1"><span>1 (Simple)</span><span>5 (Complex/Flawless)</span></div><p class="text-xs text-gray-500 mt-2">How challenging was the project, and how well was it executed?</p></div>
+            <div class="criteria-item"><label for="c2-score" class="block font-medium text-gray-700 mb-2">2. Creativity & Originality</label><input type="range" id="c2-score" name="creativity_score" min="1" max="5" value="3" class="score-slider"><div class="flex justify-between text-sm text-gray-500 mt-1"><span>1 (Unoriginal)</span><span>5 (Highly Novel)</span></div></div>
+            <div class="criteria-item"><label for="c3-score" class="block font-medium text-gray-700 mb-2">3. Impact & Potential</label><input type="range" id="c3-score" name="impact_score" min="1" max="5" value="3" class="score-slider"><div class="flex justify-between text-sm text-gray-500 mt-1"><span>1 (Low Impact)</span><span>5 (High Potential)</span></div></div>
+            <div class="criteria-item"><label for="c4-score" class="block font-medium text-gray-700 mb-2">4. Design & Usability (UI/UX)</label><input type="range" id="c4-score" name="design_score" min="1" max="5" value="3" class="score-slider"><div class="flex justify-between text-sm text-gray-500 mt-1"><span>1 (Poor)</span><span>5 (Excellent)</span></div></div>
+          </div>
+          
+          <div><label for="judge-feedback" class="block text-sm font-medium text-gray-700 mb-1">Feedback / Comments</label><textarea id="judge-feedback" name="feedback" rows="4" class="form-input w-full px-4 py-2 border rounded-lg" placeholder="Provide constructive feedback for the team..."></textarea></div>
+          
+          <div class="flex justify-end space-x-3 pt-4">
+            <button type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg transition-colors font-medium">Save Draft</button>
+            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition-colors font-medium">Submit Final Score</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.5/dist/sweetalert2.all.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
