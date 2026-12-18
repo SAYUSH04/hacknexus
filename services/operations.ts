@@ -32,7 +32,7 @@ export async function createAnnouncement(
 async function audienceUserIds(hackathonId: string | null, audience: AnnouncementAudience) {
   const ids = new Set<string>();
   const wantParticipants = audience === "EVERYONE" || audience === "PARTICIPANTS";
-  const staffRoles = audience === "EVERYONE" ? (["JUDGE", "VOLUNTEER"] as const) : audience === "JUDGES" ? (["JUDGE"] as const) : audience === "VOLUNTEERS" ? (["VOLUNTEER"] as const) : ([] as const);
+  const staffRoles = audience === "EVERYONE" ? (["JUDGE", "VOLUNTEER", "MENTOR"] as const) : audience === "JUDGES" ? (["JUDGE"] as const) : audience === "VOLUNTEERS" ? (["VOLUNTEER"] as const) : audience === "MENTORS" ? (["MENTOR"] as const) : ([] as const);
   if (hackathonId) {
     if (wantParticipants) {
       const regs = await prisma.registration.findMany({ where: { hackathonId, status: { in: ["APPROVED", "PENDING"] } }, select: { userId: true } });
@@ -65,6 +65,7 @@ export async function announcementsFor(user: CurrentUser, opts: { hackathonId?: 
   if (user.role === "PARTICIPANT") audiences.push("PARTICIPANTS");
   if (user.role === "JUDGE" || staff.some((s) => s.role === "JUDGE")) audiences.push("JUDGES");
   if (user.role === "VOLUNTEER" || staff.some((s) => s.role === "VOLUNTEER")) audiences.push("VOLUNTEERS");
+  if (user.role === "MENTOR" || staff.some((s) => s.role === "MENTOR")) audiences.push("MENTORS");
   const eventIds = [...new Set([...regs.map((r) => r.hackathonId), ...staff.map((s) => s.hackathonId)])];
 
   const isAdmin = user.role === "ADMIN";

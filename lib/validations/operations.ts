@@ -37,4 +37,6 @@ export const attendanceSchema = z.object({
   code: z.string().trim().min(6).max(200),
   type: z.enum(["CHECK_IN", "CHECK_OUT"]).optional(),
   note: optionalText(200),
+  /** Set when a scan made offline is synced later. */
+  scannedAt: z.coerce.date().optional(),
 });

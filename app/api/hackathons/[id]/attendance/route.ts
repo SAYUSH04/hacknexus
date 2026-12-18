@@ -23,6 +23,6 @@ export const GET = route<Ctx>(async (req, { params }) => {
 export const POST = route<Ctx>(async (req, { params }) => {
   const { id } = await params;
   const user = await staff(id);
-  const { code, type, note } = await parseBody(req, attendanceSchema);
-  return ok(await recordAttendance(user, id, code, type, note));
+  const { code, type, note, scannedAt } = await parseBody(req, attendanceSchema);
+  return ok(await recordAttendance(user, id, code, type, note, scannedAt));
 });

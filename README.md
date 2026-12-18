@@ -45,6 +45,8 @@ npm run dev                       # http://localhost:3000
 | Judge | judge1@hacknexus.dev (also judge2, judge3) |
 | Volunteer | volunteer1@hacknexus.dev (also volunteer2) |
 | Participant | participant1@hacknexus.dev … participant12 |
+| Mentor | mentor1@hacknexus.dev (also mentor2) |
+| Sponsor | sponsor1@hacknexus.dev (Lumen Cloud) |
 
 The seed creates a finished event with results and certificates, a **live** event (hacking in progress), an event with registration open, and a draft.
 
@@ -69,7 +71,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
    - `DIRECT_URL` = Neon direct string
    - `AUTH_SECRET` = output of `npx auth secret`
    - `APP_URL` = `https://your-project.vercel.app` (or your domain)
-   - Optional: `RESEND_API_KEY` + `EMAIL_FROM`, `CLOUDINARY_*`
+   - Optional: `RESEND_API_KEY` + `EMAIL_FROM`, `CLOUDINARY_*`, `ANTHROPIC_API_KEY` (AI helpers; everything works without it)
 4. **Deploy.** The `vercel-build` script (`scripts/vercel-build.mjs`) runs `prisma migrate deploy`, so tables are created automatically. Production builds stop with a clear message if `DATABASE_URL` is missing; preview builds skip migrations instead.
 5. **Create your admin:** register on the live site, then from your machine run
    `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
@@ -84,6 +86,11 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 - [ ] As volunteer: open the volunteer desk on a phone and scan a participant's QR pass
 - [ ] As judge: score a project; as admin: publish results and issue certificates
 - [ ] Download a certificate and open its `/verify/...` link on another device
+- [ ] As admin: add the schedule and FAQ (or draft one), add sponsors, assign mentors
+- [ ] As mentor: publish office-hour slots; as a team, book one and send a help request
+- [ ] Ask the event assistant a question on the public event page
+- [ ] As admin: run a similarity scan after submissions close and review any flags
+- [ ] On the volunteer desk, turn on airplane mode, scan a pass, then go back online and check it syncs
 - [ ] Try it on a phone (layout is responsive)
 
 ---
@@ -102,6 +109,12 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Volunteer desk + QR scanner | `components/ops/*`, `app/(dashboard)/volunteer/*` |
 | Judging | `services/judging.ts`, `app/(dashboard)/judge/*` |
 | Certificates (PDF + verify) | `services/certificates.ts`, `app/(public)/verify/*` |
+| Schedule, FAQ & event assistant | `services/schedule.ts`, `services/assistant.ts`, `components/schedule/*`, `components/assistant/*` |
+| Team matching | `services/matching.ts`, `components/matching/*` |
+| Similarity checks | `services/similarity.ts`, `components/similarity/*` |
+| Mentors (office hours, help requests) | `services/mentors.ts`, `app/(dashboard)/mentor/*` |
+| Sponsors (showcase, portal, talent export) | `services/sponsors.ts`, `app/(dashboard)/sponsor/*`, `app/(dashboard)/admin/sponsors` |
+| Claude calls (optional) | `lib/ai.ts` |
 | Database schema | `prisma/schema.prisma` |
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).

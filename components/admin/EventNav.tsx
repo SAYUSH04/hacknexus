@@ -11,12 +11,15 @@ export function EventNav({ id, pending }: { id: string; pending: number }) {
     { href: base, label: "Overview" },
     { href: `${base}/edit`, label: "Details" },
     { href: `${base}/setup`, label: "Tracks & criteria" },
-    { href: `${base}/people`, label: "Judges & volunteers" },
+    { href: `${base}/people`, label: "People" },
+    { href: `${base}/schedule`, label: "Schedule & FAQ" },
     { href: `${base}/registrations`, label: "Registrations", count: pending || undefined },
     { href: `${base}/teams`, label: "Teams" },
     { href: `${base}/submissions`, label: "Submissions" },
+    { href: `${base}/similarity`, label: "Similarity" },
     { href: `${base}/judging`, label: "Judging & results" },
     { href: `${base}/operations`, label: "Operations" },
+    { href: `${base}/sponsors`, label: "Sponsors" },
     { href: `${base}/certificates`, label: "Certificates" },
   ];
   return (

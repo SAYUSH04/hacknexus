@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { Camera, CameraOff, LogIn, LogOut, ScanLine, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Camera, CameraOff, CloudOff, LogIn, LogOut, RefreshCw, ScanLine, ShieldAlert, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,72 @@ type Lookup = {
   user: { name: string; organization: string | null; team: string | null };
   history: { type: "CHECK_IN" | "CHECK_OUT"; at: string; by: string }[];
 };
+
+type Queued = { code: string; at: string; error?: string };
+
+/**
+ * Offline scans. When the venue Wi-Fi drops, scans are kept on this device and
+ * sent when the connection is back, with the time they were actually scanned.
+ * Each one toggles in/out like a normal scan; any the server rejects (for
+ * example someone already inside) stay listed so a volunteer can check them.
+ */
+function useOfflineQueue(hackathonId: string) {
+  const key = `hnx-offline-scans:${hackathonId}`;
+  const [queue, setQueue] = useState<Queued[]>([]);
+  const [online, setOnline] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+
+  const save = useCallback((q: Queued[]) => {
+    setQueue(q);
+    try { localStorage.setItem(key, JSON.stringify(q)); } catch { /* storage full or blocked */ }
+  }, [key]);
+
+  const sync = useCallback(async () => {
+    let q: Queued[] = [];
+    try { q = JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { q = []; }
+    const pending = q.filter((x) => !x.error);
+    if (!pending.length || !navigator.onLine) return;
+    setSyncing(true);
+    const left: Queued[] = q.filter((x) => x.error);
+    let synced = 0;
+    for (const item of pending) {
+      try {
+        await api(`/api/hackathons/${hackathonId}/attendance`, { body: { code: item.code, scannedAt: item.at } });
+        synced++;
+      } catch (e) {
+        const status = (e as Error & { status?: number }).status;
+        // No status means the network failed again: keep it queued for the next try.
+        left.push(status ? { ...item, error: (e as Error).message } : item);
+      }
+    }
+    save(left);
+    setSyncing(false);
+    if (synced) toast.success(`Synced ${synced} offline scan${synced === 1 ? "" : "s"}`);
+  }, [hackathonId, key, save]);
+
+  useEffect(() => {
+    const load = () => {
+      try { setQueue(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { /* ignore */ }
+      setOnline(navigator.onLine);
+      sync();
+    };
+    queueMicrotask(load);
+    const up = () => { setOnline(true); sync(); };
+    const down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
+  }, [key, sync]);
+
+  const add = useCallback((code: string) => {
+    let q: Queued[] = [];
+    try { q = JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { q = []; }
+    save([...q, { code, at: new Date().toISOString() }]);
+  }, [key, save]);
+
+  const dismiss = useCallback((i: number) => save(queue.filter((_, j) => j !== i)), [queue, save]);
+  return { queue, online, syncing, add, sync, dismiss };
+}
 
 /**
  * Scans participant QR codes with the device camera (jsQR on video frames, so
@@ -32,18 +99,32 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
   const [info, setInfo] = useState<Lookup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { run, busy } = useAction();
+  const offline = useOfflineQueue(hackathonId);
+  const { add: queueScan } = offline;
 
   const lookup = useCallback(async (raw: string) => {
     setError(null);
+    if (!navigator.onLine) {
+      queueScan(raw);
+      setInfo(null);
+      setCode("");
+      toast.message("Saved offline. It syncs when the connection is back.");
+      return;
+    }
     try {
       const data = await api<Lookup>(`/api/hackathons/${hackathonId}/attendance?code=${encodeURIComponent(raw)}`);
       setInfo(data);
       setCode(raw);
     } catch (e) {
       setInfo(null);
+      if (!(e as Error & { status?: number }).status) {
+        queueScan(raw);
+        toast.message("Connection lost. Scan saved offline and will sync.");
+        return;
+      }
       setError((e as Error).message);
     }
-  }, [hackathonId]);
+  }, [hackathonId, queueScan]);
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -124,6 +205,24 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
       </div>
 
       <div>
+        {(!offline.online || offline.queue.length > 0) && (
+          <div className="mb-3 rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-sm text-warning">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2"><CloudOff className="size-4" />{offline.online ? `${offline.queue.length} offline scan${offline.queue.length === 1 ? "" : "s"}` : `Offline · ${offline.queue.length} scan${offline.queue.length === 1 ? "" : "s"} saved on this device`}</span>
+              {offline.online && offline.queue.some((q) => !q.error) && <Button size="sm" variant="ghost" loading={offline.syncing} onClick={offline.sync}><RefreshCw /> Sync now</Button>}
+            </div>
+            {offline.queue.some((q) => q.error) && (
+              <ul className="mt-2 space-y-1 text-xs">
+                {offline.queue.map((q, i) => q.error && (
+                  <li key={i} className="flex items-center justify-between gap-2">
+                    <span><span className="font-mono">{q.code.slice(0, 14)}</span> · {q.error}</span>
+                    <button className="underline" onClick={() => offline.dismiss(i)}>Dismiss</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {error && <p className="mb-3 flex items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger"><ShieldAlert className="size-4" />{error}</p>}
         {info ? (
           <div className="rounded-lg border border-line bg-surface p-5">

@@ -8,7 +8,7 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
   const user = await apiUser();
   rateLimit(`invite:${user.id}`, 30, 60 * 60 * 1000);
   const { id } = await params;
-  const { email, message } = await parseBody(req, inviteSchema);
-  const invite = await inviteToTeam(user, id, email, message);
+  const { email, userId, message } = await parseBody(req, inviteSchema);
+  const invite = await inviteToTeam(user, id, { email, userId }, message);
   return ok({ invitation: { id: invite.id } }, 201);
 });

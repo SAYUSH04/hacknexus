@@ -18,9 +18,12 @@ export const createTeamSchema = z.object({
 
 export const updateTeamSchema = createTeamSchema.omit({ hackathonId: true }).partial();
 
-export const inviteSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
-  message: optionalText(200),
-});
+export const inviteSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")).optional(),
+    userId: z.string().min(1).max(40).optional(),
+    message: optionalText(200),
+  })
+  .refine((d) => d.email || d.userId, { path: ["email"], message: "Enter a valid email." });
 
 export const respondInviteSchema = z.object({ accept: z.boolean() });

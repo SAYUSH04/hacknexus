@@ -43,7 +43,7 @@ export function RelativeTime({ value }: { value: Date | string }) {
     abs < 60 ? [diff, "second"] : abs < 3600 ? [diff / 60, "minute"] : abs < 86400 ? [diff / 3600, "hour"] : abs < 86400 * 30 ? [diff / 86400, "day"] : [diff / (86400 * 30), "month"];
   return (
     <time dateTime={d.toISOString()} suppressHydrationWarning title={d.toLocaleString()}>
-      {rtf.format(Math.round(n), unit)}
+      {abs < 60 ? "just now" : rtf.format(Math.round(n), unit)}
     </time>
   );
 }

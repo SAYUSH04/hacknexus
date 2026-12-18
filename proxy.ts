@@ -6,7 +6,7 @@ const { auth } = NextAuth(authConfig);
 
 // Optimistic check only: send signed-out visitors to /login before rendering.
 // Real authorization happens on the server in every page and route handler.
-const PROTECTED = ["/dashboard", "/admin", "/judge", "/volunteer", "/profile", "/my", "/teams", "/notifications"];
+const PROTECTED = ["/dashboard", "/admin", "/judge", "/volunteer", "/profile", "/my", "/teams", "/notifications", "/mentor", "/sponsor"];
 const AUTH_PAGES = ["/login", "/register"];
 
 export default auth((req) => {

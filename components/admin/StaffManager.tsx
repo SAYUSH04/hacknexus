@@ -6,15 +6,18 @@ import { Input, Select } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/misc";
 import { useAction } from "@/hooks/use-action";
 
-type Staff = { id: string; role: "JUDGE" | "VOLUNTEER"; responsibilities: string | null; user: { name: string; email: string } };
+type StaffRole = "JUDGE" | "VOLUNTEER" | "MENTOR";
+type Staff = { id: string; role: StaffRole; responsibilities: string | null; user: { name: string; email: string } };
+const NOUN: Record<StaffRole, [string, string]> = { JUDGE: ["judge", "judges"], VOLUNTEER: ["volunteer", "volunteers"], MENTOR: ["mentor", "mentors"] };
+const HINT: Record<StaffRole, string> = { JUDGE: "Focus area (optional)", VOLUNTEER: "e.g. Registration desk", MENTOR: "Expertise, e.g. ML, pitching" };
 
-export function StaffManager({ hackathonId, staff, role }: { hackathonId: string; staff: Staff[]; role: "JUDGE" | "VOLUNTEER" }) {
+export function StaffManager({ hackathonId, staff, role }: { hackathonId: string; staff: Staff[]; role: StaffRole }) {
   const { run, busy } = useAction();
   const list = staff.filter((s) => s.role === role);
   return (
     <div className="space-y-4">
       <ul className="divide-y divide-line rounded-md border border-line">
-        {list.length === 0 && <li className="px-3 py-4 text-sm text-muted">No {role === "JUDGE" ? "judges" : "volunteers"} yet.</li>}
+        {list.length === 0 && <li className="px-3 py-4 text-sm text-muted">No {NOUN[role][1]} yet.</li>}
         {list.map((s) => (
           <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -27,11 +30,11 @@ export function StaffManager({ hackathonId, staff, role }: { hackathonId: string
       </ul>
       <form className="grid gap-2 sm:grid-cols-[1.2fr_1fr_auto]" onSubmit={async (e) => {
         e.preventDefault(); const form = e.currentTarget; const f = new FormData(form);
-        const ok = await run(`/api/hackathons/${hackathonId}/staff`, { body: { email: f.get("email"), role, responsibilities: f.get("responsibilities") }, success: role === "JUDGE" ? "Judge added" : "Volunteer added" });
+        const ok = await run(`/api/hackathons/${hackathonId}/staff`, { body: { email: f.get("email"), role, responsibilities: f.get("responsibilities") }, success: `${NOUN[role][0][0].toUpperCase()}${NOUN[role][0].slice(1)} added` });
         if (ok) form.reset();
       }}>
         <Input name="email" type="email" placeholder="their@email.com" required aria-label="Email" />
-        <Input name="responsibilities" placeholder={role === "JUDGE" ? "Focus area (optional)" : "e.g. Registration desk"} aria-label="Responsibilities" />
+        <Input name="responsibilities" placeholder={HINT[role]} aria-label="Responsibilities" />
         <Button type="submit" variant="outline" loading={busy}><UserPlus /> Add</Button>
       </form>
     </div>
@@ -55,6 +58,8 @@ export function RoleSelect({ userId, role, disabled }: { userId: string; role: s
       <option value="PARTICIPANT">Participant</option>
       <option value="VOLUNTEER">Volunteer</option>
       <option value="JUDGE">Judge</option>
+      <option value="MENTOR">Mentor</option>
+      <option value="SPONSOR">Sponsor</option>
       <option value="ADMIN">Admin</option>
     </Select>
   );

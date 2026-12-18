@@ -20,6 +20,7 @@ export function navFor(role: Role): NavGroup[] {
             { href: "/dashboard", label: "Overview", icon: "layout" },
             { href: "/admin/hackathons", label: "Hackathons", icon: "trophy", match: "/admin/hackathons" },
             { href: "/admin/users", label: "Users & roles", icon: "users" },
+            { href: "/admin/sponsors", label: "Sponsors", icon: "building" },
             { href: "/admin/announcements", label: "Announcements", icon: "megaphone" },
             { href: "/admin/audit", label: "Audit log", icon: "scroll" },
           ],
@@ -27,6 +28,7 @@ export function navFor(role: Role): NavGroup[] {
         { label: "Event operations", items: [
           { href: "/judge", label: "Judging queue", icon: "gavel" },
           { href: "/volunteer", label: "Volunteer desk", icon: "scan" },
+          { href: "/mentor", label: "Mentoring", icon: "graduation", match: "/mentor" },
         ] },
         { label: "Explore", items: [{ href: "/hackathons", label: "Public event pages", icon: "compass" }] },
         common,
@@ -37,6 +39,26 @@ export function navFor(role: Role): NavGroup[] {
           items: [
             { href: "/dashboard", label: "Overview", icon: "layout" },
             { href: "/judge", label: "Judging queue", icon: "gavel", match: "/judge" },
+            { href: "/hackathons", label: "Explore hackathons", icon: "compass" },
+          ],
+        },
+        common,
+      ];
+    case "MENTOR":
+      return [
+        {
+          items: [
+            { href: "/mentor", label: "Mentoring", icon: "graduation", match: "/mentor" },
+            { href: "/hackathons", label: "Explore hackathons", icon: "compass" },
+          ],
+        },
+        common,
+      ];
+    case "SPONSOR":
+      return [
+        {
+          items: [
+            { href: "/sponsor", label: "Sponsor portal", icon: "building", match: "/sponsor" },
             { href: "/hackathons", label: "Explore hackathons", icon: "compass" },
           ],
         },

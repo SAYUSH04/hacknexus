@@ -11,6 +11,8 @@ import { DateTime, RelativeTime } from "@/components/common/date-time";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CancelInviteButton, InviteForm, MemberList, TeamSettingsForm } from "@/components/teams/TeamManager";
+import { TeammateSuggestions } from "@/components/matching/Suggestions";
+import { aiEnabled } from "@/lib/ai";
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -56,6 +58,17 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
                   </ul>
                 )}
               </CardContent>
+            </Card>
+          )}
+          {!locked && seatsLeft > 0 && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Suggested teammates</CardTitle>
+                  <CardDescription>Registered participants who are looking for a team, ranked by the skills and role your team is missing.{!isLeader && " Only the team lead can send invites."}</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent><TeammateSuggestions teamId={team.id} isLeader={isLeader} aiEnabled={aiEnabled()} /></CardContent>
             </Card>
           )}
           {isLeader && !locked && (

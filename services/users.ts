@@ -23,6 +23,11 @@ export const publicUserSelect = {
   skills: true,
   githubUrl: true,
   linkedinUrl: true,
+  interests: true,
+  experienceLevel: true,
+  preferredRole: true,
+  lookingForTeam: true,
+  shareWithSponsors: true,
   createdAt: true,
 } as const;
 
@@ -48,7 +53,8 @@ export async function registerUser(input: RegisterInput) {
 
 export async function updateProfile(userId: string, input: z.infer<typeof profileSchema>) {
   const skills = [...new Set(input.skills.map((s) => s.trim()).filter(Boolean))];
-  return prisma.user.update({ where: { id: userId }, data: { ...input, skills }, select: publicUserSelect });
+  const interests = [...new Set(input.interests.map((s) => s.trim()).filter(Boolean))];
+  return prisma.user.update({ where: { id: userId }, data: { ...input, skills, interests }, select: publicUserSelect });
 }
 
 export async function changePassword(userId: string, current: string, next: string) {
