@@ -1,0 +1,79 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/input";
+
+const ERRORS: Record<string, string> = {
+  invalid_credentials: "That email and password don't match an account.",
+  rate_limited: "Too many sign-in attempts. Wait a few minutes and try again.",
+  account_disabled: "This account has been deactivated. Contact an organiser.",
+};
+
+export function LoginForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Only allow same-site redirects after login.
+  const raw = params.get("callbackUrl") ?? "/dashboard";
+  const callbackUrl = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    const form = new FormData(e.currentTarget);
+    const res = await signIn("credentials", {
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("password") ?? ""),
+      redirect: false,
+    });
+    setLoading(false);
+    if (!res || res.error) {
+      setError(ERRORS[res?.code ?? ""] ?? ERRORS.invalid_credentials!);
+      return;
+    }
+    router.replace(callbackUrl);
+    router.refresh();
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+      {params.get("registered") && !error && (
+        <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">Account created. Sign in to continue.</p>
+      )}
+      {params.get("reset") && !error && (
+        <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">Password updated. Sign in with your new password.</p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <Field label="Email" htmlFor="email">
+        <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />
+      </Field>
+      <Field
+        label={
+          <span className="flex items-center justify-between">
+            Password
+            <Link href="/forgot-password" className="text-xs font-normal text-muted hover:text-ink">
+              Forgot password?
+            </Link>
+          </span>
+        }
+        htmlFor="password"
+      >
+        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+      </Field>
+      <Button type="submit" size="lg" loading={loading} className="mt-2">
+        Sign in
+      </Button>
+    </form>
+  );
+}

@@ -1,0 +1,44 @@
+// Pure helpers shared by server and client code.
+
+export type PhaseKey = "draft" | "archived" | "upcoming" | "registration" | "closed" | "live" | "judging" | "results";
+
+type Dates = {
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  registrationOpensAt: Date | string;
+  registrationClosesAt: Date | string;
+  startsAt: Date | string;
+  endsAt: Date | string;
+  resultsPublishedAt?: Date | string | null;
+};
+
+export const PHASE_LABEL: Record<PhaseKey, string> = {
+  draft: "Draft",
+  archived: "Archived",
+  upcoming: "Opening soon",
+  registration: "Registration open",
+  closed: "Registration closed",
+  live: "Live now",
+  judging: "Judging",
+  results: "Results out",
+};
+
+export function getPhase(h: Dates, now = new Date()): PhaseKey {
+  if (h.status === "DRAFT") return "draft";
+  if (h.status === "ARCHIVED") return "archived";
+  if (h.resultsPublishedAt) return "results";
+  const t = now.getTime();
+  const d = (v: Date | string) => new Date(v).getTime();
+  if (t < d(h.registrationOpensAt)) return "upcoming";
+  if (t <= d(h.registrationClosesAt) && t < d(h.endsAt)) return "registration";
+  if (t < d(h.startsAt)) return "closed";
+  if (t <= d(h.endsAt)) return "live";
+  return "judging";
+}
+
+export function isRegistrationOpen(h: Dates, now = new Date()) {
+  return (
+    h.status === "PUBLISHED" &&
+    now >= new Date(h.registrationOpensAt) &&
+    now <= new Date(h.registrationClosesAt)
+  );
+}

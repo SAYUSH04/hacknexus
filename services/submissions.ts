@@ -1,0 +1,110 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { badRequest, forbidden, notFound } from "@/lib/errors";
+import type { CurrentUser } from "@/lib/auth/session";
+import type { SubmissionInput } from "@/lib/validations/submission";
+import { notify } from "./notifications";
+
+export async function getTeamForSubmission(teamId: string, user: CurrentUser) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    include: {
+      hackathon: { include: { tracks: true, problemStatements: true } },
+      members: { include: { user: { select: { id: true, name: true } } } },
+      submission: { include: { versions: { orderBy: { version: "desc" }, take: 10, include: { createdBy: { select: { name: true } } } } } },
+    },
+  });
+  if (!team) throw notFound("Team not found.");
+  if (!team.members.some((m) => m.userId === user.id) && user.role !== "ADMIN") {
+    throw forbidden("Only team members can see this submission.");
+  }
+  return team;
+}
+
+/**
+ * Checks whether a team may submit right now and explains why not.
+ * Used both to render the form and to enforce on save.
+ */
+export async function submissionEligibility(teamId: string) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    include: { hackathon: true, members: true },
+  });
+  if (!team) return { ok: false, reasons: ["Team not found."] };
+  const h = team.hackathon;
+  const reasons: string[] = [];
+  const now = new Date();
+  if (h.status !== "PUBLISHED") reasons.push("The hackathon isn't active.");
+  if (now < h.startsAt) reasons.push("Submissions open when the hackathon starts.");
+  if (now > h.submissionDeadline) reasons.push("The submission deadline has passed.");
+  if (team.members.length < h.minTeamSize) reasons.push(`Teams need at least ${h.minTeamSize} members to submit.`);
+  const approved = await prisma.registration.count({
+    where: { hackathonId: h.id, status: "APPROVED", userId: { in: team.members.map((m) => m.userId) } },
+  });
+  if (approved < team.members.length) reasons.push("Every team member's registration must be approved.");
+  return { ok: reasons.length === 0, reasons };
+}
+
+function snapshot(s: Prisma.SubmissionGetPayload<object>) {
+  const { title, tagline, description, problem, solution, technologies, githubUrl, liveUrl, presentationUrl, videoUrl, screenshots, documents, trackId, problemStatementId, status } = s;
+  return { title, tagline, description, problem, solution, technologies, githubUrl, liveUrl, presentationUrl, videoUrl, screenshots, documents, trackId, problemStatementId, status };
+}
+
+export async function saveSubmission(user: CurrentUser, teamId: string, input: SubmissionInput) {
+  const team = await getTeamForSubmission(teamId, user);
+  if (!team.members.some((m) => m.userId === user.id)) throw forbidden("Only team members can edit the submission.");
+
+  const eligibility = await submissionEligibility(teamId);
+  if (!eligibility.ok) throw badRequest(eligibility.reasons[0]!, eligibility.reasons);
+
+  const h = team.hackathon;
+  if (input.trackId && !h.tracks.some((t) => t.id === input.trackId)) throw badRequest("Pick a track from this hackathon.");
+  if (input.problemStatementId && !h.problemStatements.some((p) => p.id === input.problemStatementId)) {
+    throw badRequest("Pick a problem statement from this hackathon.");
+  }
+
+  const { submit, ...fields } = input;
+  const technologies = [...new Set(fields.technologies.map((t) => t.trim()).filter(Boolean))];
+  const existing = team.submission;
+  // Once submitted it stays submitted; later edits (before the deadline) update the final version.
+  const status = submit || existing?.status === "SUBMITTED" ? "SUBMITTED" : "DRAFT";
+
+  const saved = await prisma.$transaction(async (tx) => {
+    const data = {
+      ...fields,
+      technologies,
+      trackId: fields.trackId ?? team.trackId ?? null,
+      status,
+      submittedAt: submit ? new Date() : existing?.submittedAt ?? null,
+    } as const;
+    const s = existing
+      ? await tx.submission.update({ where: { id: existing.id }, data: { ...data, version: { increment: 1 } } })
+      : await tx.submission.create({ data: { ...data, teamId, hackathonId: h.id } });
+    await tx.submissionVersion.create({
+      data: { submissionId: s.id, version: s.version, snapshot: snapshot(s), createdById: user.id },
+    });
+    return s;
+  });
+
+  if (submit) {
+    await notify(
+      team.members.map((m) => m.userId),
+      {
+        type: "SUBMISSION",
+        title: `${team.name} submitted "${saved.title}"`,
+        body: "You can keep editing until the deadline.",
+        link: `/teams/${teamId}/submission`,
+      },
+    );
+  }
+  return saved;
+}
+
+/** Projects visible on the public gallery once results are out. */
+export async function listGallery(hackathonId: string) {
+  return prisma.submission.findMany({
+    where: { hackathonId, status: "SUBMITTED" },
+    include: { team: { select: { name: true } }, track: { select: { name: true } }, result: true },
+    orderBy: { submittedAt: "asc" },
+  });
+}

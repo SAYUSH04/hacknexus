@@ -1,0 +1,25 @@
+import { orNotFound } from "@/lib/page";
+import Link from "next/link";
+import { getHackathonForAdmin } from "@/services/hackathons";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StaffManager } from "@/components/admin/StaffManager";
+
+export default async function PeoplePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const h = await orNotFound(getHackathonForAdmin(id));
+  return (
+    <>
+      <p className="mb-5 text-[13px] text-muted">Add people by their account email. They need the matching role first, which you can set in <Link href="/admin/users" className="underline">Users & roles</Link>.</p>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><div><CardTitle>Judges</CardTitle><CardDescription>Only these people can score this event&apos;s projects.</CardDescription></div></CardHeader>
+          <CardContent><StaffManager hackathonId={id} staff={h.staff} role="JUDGE" /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Volunteers</CardTitle><CardDescription>They can check people in, take tasks and answer help requests.</CardDescription></div></CardHeader>
+          <CardContent><StaffManager hackathonId={id} staff={h.staff} role="VOLUNTEER" /></CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,321 @@
+import { prisma } from "@/lib/prisma";
+import { audit } from "@/lib/audit";
+import { badRequest, forbidden, notFound } from "@/lib/errors";
+import type { CurrentUser } from "@/lib/auth/session";
+import { notify } from "./notifications";
+
+// ── Assignment ────────────────────────────────────────────────────────
+
+async function judgesOf(hackathonId: string) {
+  const staff = await prisma.eventStaff.findMany({ where: { hackathonId, role: "JUDGE" }, select: { userId: true } });
+  return staff.map((s) => s.userId);
+}
+
+export async function setAssignments(actor: CurrentUser, hackathonId: string, submissionId: string, judgeIds: string[]) {
+  const submission = await prisma.submission.findFirst({ where: { id: submissionId, hackathonId, status: "SUBMITTED" } });
+  if (!submission) throw notFound("Submitted project not found.");
+  const valid = new Set(await judgesOf(hackathonId));
+  const bad = judgeIds.filter((id) => !valid.has(id));
+  if (bad.length) throw badRequest("Only judges assigned to this hackathon can review its projects.");
+
+  const current = await prisma.judgeAssignment.findMany({ where: { submissionId }, include: { evaluation: true } });
+  const toRemove = current.filter((a) => !judgeIds.includes(a.judgeId));
+  if (toRemove.some((a) => a.evaluation?.status === "SUBMITTED")) {
+    throw badRequest("You can't unassign a judge who has already submitted scores.");
+  }
+  const toAdd = judgeIds.filter((id) => !current.some((a) => a.judgeId === id));
+  await prisma.$transaction([
+    prisma.judgeAssignment.deleteMany({ where: { id: { in: toRemove.map((a) => a.id) } } }),
+    prisma.judgeAssignment.createMany({ data: toAdd.map((judgeId) => ({ judgeId, submissionId, hackathonId })) }),
+  ]);
+  if (toAdd.length) {
+    await notify(toAdd, { type: "JUDGING", title: `New project to review: ${submission.title}`, link: "/judge" });
+  }
+  await audit(actor.id, "judging.assign", "Submission", submissionId, { added: toAdd, removed: toRemove.map((a) => a.judgeId) });
+}
+
+/**
+ * Balanced auto-assignment: gives every submitted project `perProject` judges,
+ * always picking the judges with the lightest load first.
+ */
+export async function autoAssign(actor: CurrentUser, hackathonId: string, perProject: number) {
+  const judges = await judgesOf(hackathonId);
+  if (judges.length === 0) throw badRequest("Add judges to this hackathon first.");
+  const k = Math.min(perProject, judges.length);
+  const submissions = await prisma.submission.findMany({
+    where: { hackathonId, status: "SUBMITTED" },
+    include: { assignments: true },
+    orderBy: { submittedAt: "asc" },
+  });
+  if (submissions.length === 0) throw badRequest("There are no submitted projects yet.");
+
+  const load = new Map(judges.map((j) => [j, 0]));
+  for (const s of submissions) for (const a of s.assignments) if (load.has(a.judgeId)) load.set(a.judgeId, load.get(a.judgeId)! + 1);
+
+  const created: { judgeId: string; submissionId: string; hackathonId: string }[] = [];
+  for (const s of submissions) {
+    const have = new Set(s.assignments.map((a) => a.judgeId));
+    const need = k - [...have].filter((j) => load.has(j)).length;
+    if (need <= 0) continue;
+    const pick = judges
+      .filter((j) => !have.has(j))
+      .sort((a, b) => load.get(a)! - load.get(b)! || a.localeCompare(b))
+      .slice(0, need);
+    for (const j of pick) {
+      created.push({ judgeId: j, submissionId: s.id, hackathonId });
+      load.set(j, load.get(j)! + 1);
+    }
+  }
+  if (created.length) {
+    await prisma.judgeAssignment.createMany({ data: created, skipDuplicates: true });
+    const per = new Map<string, number>();
+    for (const c of created) per.set(c.judgeId, (per.get(c.judgeId) ?? 0) + 1);
+    for (const [judgeId, n] of per) {
+      await notify(judgeId, { type: "JUDGING", title: `${n} new project${n > 1 ? "s" : ""} to review`, link: "/judge" });
+    }
+  }
+  await audit(actor.id, "judging.auto_assign", "Hackathon", hackathonId, { created: created.length, perProject: k });
+  return created.length;
+}
+
+// ── Evaluation ────────────────────────────────────────────────────────
+
+export async function getAssignmentForJudge(assignmentId: string, judge: CurrentUser) {
+  const a = await prisma.judgeAssignment.findUnique({
+    where: { id: assignmentId },
+    include: {
+      hackathon: { include: { criteria: { orderBy: { order: "asc" } } } },
+      submission: { include: { team: { select: { name: true } }, track: true, problemStatement: true } },
+      evaluation: { include: { scores: true } },
+    },
+  });
+  if (!a) throw notFound("Assignment not found.");
+  if (a.judgeId !== judge.id) throw forbidden("This project isn't assigned to you.");
+  return a;
+}
+
+export async function saveEvaluation(
+  judge: CurrentUser,
+  assignmentId: string,
+  input: { scores: Record<string, number>; comments?: string | null; submit: boolean },
+) {
+  const a = await getAssignmentForJudge(assignmentId, judge);
+  if (a.hackathon.resultsPublishedAt) throw badRequest("Results are published; scores are locked.");
+  if (a.evaluation?.status === "SUBMITTED") throw badRequest("You've already submitted this evaluation.");
+
+  const criteria = a.hackathon.criteria;
+  for (const [cid, value] of Object.entries(input.scores)) {
+    const c = criteria.find((x) => x.id === cid);
+    if (!c) throw badRequest("Unknown judging criterion.");
+    if (value < 0 || value > c.maxScore) throw badRequest(`${c.name} must be between 0 and ${c.maxScore}.`);
+  }
+  if (input.submit) {
+    const missing = criteria.filter((c) => input.scores[c.id] == null);
+    if (missing.length) throw badRequest(`Score every criterion before submitting (missing: ${missing.map((m) => m.name).join(", ")}).`);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const evaluation = await tx.evaluation.upsert({
+      where: { assignmentId },
+      create: {
+        assignmentId,
+        submissionId: a.submissionId,
+        judgeId: judge.id,
+        comments: input.comments ?? null,
+        status: input.submit ? "SUBMITTED" : "DRAFT",
+        submittedAt: input.submit ? new Date() : null,
+      },
+      update: {
+        comments: input.comments ?? null,
+        status: input.submit ? "SUBMITTED" : "DRAFT",
+        submittedAt: input.submit ? new Date() : null,
+      },
+    });
+    for (const [criterionId, value] of Object.entries(input.scores)) {
+      await tx.score.upsert({
+        where: { evaluationId_criterionId: { evaluationId: evaluation.id, criterionId } },
+        create: { evaluationId: evaluation.id, criterionId, value },
+        update: { value },
+      });
+    }
+  });
+}
+
+export async function listJudgeQueue(judgeId: string) {
+  return prisma.judgeAssignment.findMany({
+    where: { judgeId, hackathon: { status: { not: "DRAFT" } } },
+    include: {
+      hackathon: { select: { id: true, title: true, slug: true, resultsPublishedAt: true } },
+      submission: { select: { id: true, title: true, tagline: true, technologies: true, team: { select: { name: true } }, track: { select: { name: true } } } },
+      evaluation: { select: { status: true, submittedAt: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+}
+
+// ── Scoring & leaderboard ─────────────────────────────────────────────
+
+export type LeaderboardRow = {
+  submissionId: string;
+  title: string;
+  teamId: string;
+  teamName: string;
+  track: string | null;
+  score: number; // 0–100, weighted average across judges
+  evaluations: number;
+  assigned: number;
+  rank: number;
+  tied: boolean;
+  criteria: Record<string, number>; // average raw score per criterion
+};
+
+/**
+ * Weighted score for one evaluation, normalised to 0–100:
+ *   Σ (score / maxScore × weight) / Σ weight × 100
+ * A project's score is the mean across its submitted evaluations.
+ * Ties share a rank (standard competition ranking: 1, 2, 2, 4).
+ */
+export async function computeLeaderboard(hackathonId: string): Promise<LeaderboardRow[]> {
+  const [criteria, submissions] = await Promise.all([
+    prisma.judgingCriterion.findMany({ where: { hackathonId } }),
+    prisma.submission.findMany({
+      where: { hackathonId, status: "SUBMITTED" },
+      include: {
+        team: { select: { id: true, name: true } },
+        track: { select: { name: true } },
+        assignments: { select: { id: true } },
+        evaluations: { where: { status: "SUBMITTED" }, include: { scores: true } },
+      },
+    }),
+  ]);
+  const totalWeight = criteria.reduce((s, c) => s + c.weight, 0) || 1;
+
+  const rows = submissions.map((s) => {
+    const perEval = s.evaluations.map((e) => {
+      let sum = 0;
+      for (const c of criteria) {
+        const v = e.scores.find((x) => x.criterionId === c.id)?.value ?? 0;
+        sum += (v / c.maxScore) * c.weight;
+      }
+      return (sum / totalWeight) * 100;
+    });
+    const score = perEval.length ? perEval.reduce((a, b) => a + b, 0) / perEval.length : 0;
+    const criteriaAvg: Record<string, number> = {};
+    for (const c of criteria) {
+      const vals = s.evaluations.map((e) => e.scores.find((x) => x.criterionId === c.id)?.value ?? 0);
+      criteriaAvg[c.name] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+    }
+    return {
+      submissionId: s.id,
+      title: s.title,
+      teamId: s.team.id,
+      teamName: s.team.name,
+      track: s.track?.name ?? null,
+      score: Math.round(score * 100) / 100,
+      evaluations: s.evaluations.length,
+      assigned: s.assignments.length,
+      rank: 0,
+      tied: false,
+      criteria: criteriaAvg,
+    };
+  });
+
+  rows.sort((a, b) => b.score - a.score || b.evaluations - a.evaluations || a.title.localeCompare(b.title));
+  rows.forEach((r, i) => {
+    const prev = rows[i - 1];
+    r.rank = prev && prev.score === r.score ? prev.rank : i + 1;
+  });
+  const counts = new Map<number, number>();
+  rows.forEach((r) => counts.set(r.rank, (counts.get(r.rank) ?? 0) + 1));
+  rows.forEach((r) => (r.tied = (counts.get(r.rank) ?? 0) > 1));
+  return rows;
+}
+
+export async function judgingProgress(hackathonId: string) {
+  const [assigned, submitted, judges] = await Promise.all([
+    prisma.judgeAssignment.count({ where: { hackathonId } }),
+    prisma.evaluation.count({ where: { status: "SUBMITTED", assignment: { hackathonId } } }),
+    prisma.eventStaff.findMany({
+      where: { hackathonId, role: "JUDGE" },
+      include: { user: { select: { id: true, name: true } } },
+    }),
+  ]);
+  const perJudge = await Promise.all(
+    judges.map(async (j) => {
+      const [total, done] = await Promise.all([
+        prisma.judgeAssignment.count({ where: { hackathonId, judgeId: j.userId } }),
+        prisma.evaluation.count({ where: { judgeId: j.userId, status: "SUBMITTED", assignment: { hackathonId } } }),
+      ]);
+      return { id: j.userId, name: j.user.name, total, done };
+    }),
+  );
+  return { assigned, submitted, perJudge };
+}
+
+/** Freezes the current leaderboard into ResultEntry rows and announces winners. */
+export async function publishResults(
+  actor: CurrentUser,
+  hackathonId: string,
+  opts: { finalistCount: number; awards: { submissionId: string; award: string }[] },
+) {
+  const h = await prisma.hackathon.findUnique({ where: { id: hackathonId } });
+  if (!h) throw notFound("Hackathon not found.");
+  const board = await computeLeaderboard(hackathonId);
+  if (board.length === 0) throw badRequest("There are no submitted projects to rank.");
+  if (board.every((r) => r.evaluations === 0)) throw badRequest("No evaluations have been submitted yet.");
+
+  const awardBy = new Map(opts.awards.map((a) => [a.submissionId, a.award]));
+  await prisma.$transaction(async (tx) => {
+    await tx.resultEntry.deleteMany({ where: { hackathonId } });
+    await tx.resultEntry.createMany({
+      data: board.map((r) => ({
+        hackathonId,
+        submissionId: r.submissionId,
+        rank: r.rank,
+        score: r.score,
+        award: awardBy.get(r.submissionId) ?? null,
+        isFinalist: r.rank <= opts.finalistCount || awardBy.has(r.submissionId),
+      })),
+    });
+    await tx.hackathon.update({ where: { id: hackathonId }, data: { resultsPublishedAt: new Date() } });
+  });
+
+  const participants = await prisma.teamMember.findMany({ where: { hackathonId }, select: { userId: true } });
+  await notify(participants.map((p) => p.userId), {
+    type: "RESULT",
+    title: `Results are out for ${h.title}`,
+    body: "See the final leaderboard and winners.",
+    link: `/hackathons/${h.slug}/results`,
+  });
+  await prisma.announcement.create({
+    data: {
+      hackathonId,
+      authorId: actor.id,
+      title: "🏆 Results published",
+      body: `Final results for ${h.title} are live. Congratulations to every team!`,
+      audience: "EVERYONE",
+      pinned: true,
+    },
+  });
+  await audit(actor.id, "results.publish", "Hackathon", hackathonId, { awards: opts.awards, finalistCount: opts.finalistCount });
+}
+
+export async function unpublishResults(actor: CurrentUser, hackathonId: string) {
+  await prisma.$transaction([
+    prisma.resultEntry.deleteMany({ where: { hackathonId } }),
+    prisma.hackathon.update({ where: { id: hackathonId }, data: { resultsPublishedAt: null } }),
+  ]);
+  await audit(actor.id, "results.unpublish", "Hackathon", hackathonId);
+}
+
+export async function getPublishedResults(hackathonId: string) {
+  return prisma.resultEntry.findMany({
+    where: { hackathonId },
+    orderBy: [{ rank: "asc" }],
+    include: {
+      submission: {
+        select: { id: true, title: true, tagline: true, githubUrl: true, liveUrl: true, videoUrl: true, technologies: true, team: { select: { name: true } }, track: { select: { name: true } } },
+      },
+    },
+  });
+}

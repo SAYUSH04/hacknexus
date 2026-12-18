@@ -1,0 +1,194 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import QRCode from "qrcode";
+import { ArrowUpRight, FileCode2, LifeBuoy, Users } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/auth/session";
+import { announcementsFor } from "@/services/operations";
+import { listOpenTeams } from "@/services/teams";
+import { PageHeader, Section, EmptyState } from "@/components/common/page";
+import { PhaseBadge, StatusBadge } from "@/components/common/status";
+import { DateTime, RelativeTime } from "@/components/common/date-time";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Avatar } from "@/components/ui/misc";
+import { Badge } from "@/components/ui/badge";
+import { AnnouncementList } from "@/components/dashboard/Announcements";
+import { CancelRegistrationButton } from "@/components/public/RegisterPanel";
+import { HelpRequestDialog, ResolveHelpButton } from "@/components/participant/HelpRequestForm";
+import { CreateTeamDialog, RequestToJoinButton } from "@/components/teams/CreateTeamForm";
+
+export default async function EventSpacePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const user = await requireRole("PARTICIPANT");
+  const h = await prisma.hackathon.findUnique({ where: { slug }, include: { tracks: { orderBy: { order: "asc" } } } });
+  if (!h) notFound();
+  const reg = await prisma.registration.findUnique({
+    where: { hackathonId_userId: { hackathonId: h.id, userId: user.id } },
+    include: { attendance: { orderBy: { createdAt: "desc" }, take: 1 } },
+  });
+  if (!reg) notFound();
+
+  const [membership, announcements, help, openTeams] = await Promise.all([
+    prisma.teamMember.findFirst({
+      where: { userId: user.id, hackathonId: h.id },
+      include: { team: { include: { members: { include: { user: { select: { name: true } } } }, submission: true, track: true } } },
+    }),
+    announcementsFor(user, { hackathonId: h.id, take: 10 }),
+    prisma.helpRequest.findMany({ where: { hackathonId: h.id, requesterId: user.id }, orderBy: { createdAt: "desc" }, take: 5, include: { assignee: { select: { name: true } } } }),
+    listOpenTeams(h.id),
+  ]);
+  const team = membership?.team;
+  const active = reg.status === "APPROVED" || reg.status === "PENDING";
+  const qrSvg = reg.status === "APPROVED" ? await QRCode.toString(`hnx:${reg.checkInCode}`, { type: "svg", margin: 1, width: 220 }) : null;
+  const lastAttendance = reg.attendance[0];
+
+  return (
+    <>
+      <PageHeader
+        back={{ href: "/my/events", label: "My events" }}
+        title={h.title}
+        eyebrow={<div className="flex gap-2"><PhaseBadge hackathon={h} /><StatusBadge status={reg.status} /></div>}
+        description={<><DateTime value={h.startsAt} /> → <DateTime value={h.endsAt} /> · submissions due <DateTime value={h.submissionDeadline} /></>}
+        actions={
+          <>
+            <Button asChild variant="ghost"><Link href={`/hackathons/${h.slug}`}>Event page <ArrowUpRight /></Link></Button>
+            {reg.status === "APPROVED" && <HelpRequestDialog hackathonId={h.id} />}
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle className="flex items-center gap-2"><Users className="size-4 text-muted" /> Team</CardTitle>
+                <CardDescription>Teams of {h.minTeamSize}–{h.maxTeamSize}. Every member needs an approved registration before you can submit.</CardDescription>
+              </div>
+              {team && <Button asChild size="sm" variant="outline"><Link href={`/teams/${team.id}`}>Manage team</Link></Button>}
+            </CardHeader>
+            <CardContent>
+              {team ? (
+                <div>
+                  <p className="font-semibold">{team.name} {team.track && <Badge className="ml-1">{team.track.name}</Badge>}</p>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {team.members.map((m) => (
+                      <span key={m.id} className="flex items-center gap-2 text-sm"><Avatar name={m.user.name} size="sm" />{m.user.name}{m.role === "LEADER" && <span className="text-xs text-muted">(lead)</span>}</span>
+                    ))}
+                  </div>
+                </div>
+              ) : active ? (
+                <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-muted">You&apos;re not on a team yet. Create one, or accept an invite from a teammate.</p>
+                  <CreateTeamDialog hackathonId={h.id} tracks={h.tracks} />
+                </div>
+              ) : (
+                <p className="text-sm text-muted">Team formation is available once your registration is pending or approved.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {team && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2"><FileCode2 className="size-4 text-muted" /> Project submission</CardTitle>
+                  <CardDescription>Due <DateTime value={h.submissionDeadline} />. You can edit until the deadline.</CardDescription>
+                </div>
+                <Button asChild size="sm" variant={team.submission ? "outline" : "brand"}>
+                  <Link href={`/teams/${team.id}/submission`}>{team.submission ? "Edit submission" : "Start submission"}</Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {team.submission ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{team.submission.title}</p>
+                      <p className="text-xs text-muted">Version {team.submission.version} · updated <RelativeTime value={team.submission.updatedAt} /></p>
+                    </div>
+                    <StatusBadge status={team.submission.status} />
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted">Nothing saved yet. Start a draft any time once hacking begins.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {!team && active && openTeams.length > 0 && (
+            <Section title="Teams looking for members" description="Ask to join and the leader gets your details to send an invite.">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {openTeams.filter((t) => t.members.length < h.maxTeamSize).map((t) => (
+                  <Card key={t.id} className="p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-medium">{t.name}</p>
+                        <p className="text-xs text-muted">{t.members.length}/{h.maxTeamSize} members{t.track ? ` · ${t.track.name}` : ""}</p>
+                      </div>
+                      <RequestToJoinButton teamId={t.id} />
+                    </div>
+                    {t.description && <p className="mt-2 text-[13px] text-muted">{t.description}</p>}
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {[...new Set(t.members.flatMap((m) => m.user.skills))].slice(0, 6).map((s) => <Badge key={s}>{s}</Badge>)}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          <Section title="Announcements"><AnnouncementList items={announcements} empty="No announcements for this event yet." /></Section>
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader><CardTitle>Check-in pass</CardTitle></CardHeader>
+            <CardContent>
+              {qrSvg ? (
+                <div className="text-center">
+                  <div className="mx-auto w-[220px] rounded-lg border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                  <p className="mt-3 text-[13px] text-muted">Show this at the entrance. It&apos;s personal, so don&apos;t share it.</p>
+                  {lastAttendance && (
+                    <p className="mt-2 text-xs">
+                      <Badge tone={lastAttendance.type === "CHECK_IN" ? "success" : "neutral"} dot>{lastAttendance.type === "CHECK_IN" ? "Checked in" : "Checked out"}</Badge>{" "}
+                      <span className="text-muted"><RelativeTime value={lastAttendance.createdAt} /></span>
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">Your QR pass appears here once your registration is approved.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {help.length > 0 && (
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><LifeBuoy className="size-4 text-muted" /> Your help requests</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                {help.map((r) => (
+                  <div key={r.id} className="flex items-start justify-between gap-2 text-sm">
+                    <div>
+                      <p className="font-medium">{r.title}</p>
+                      <p className="text-xs text-muted">{r.assignee ? `${r.assignee.name} is helping` : "Waiting for a volunteer"}</p>
+                    </div>
+                    {r.status === "RESOLVED" ? <StatusBadge status="RESOLVED" /> : <ResolveHelpButton id={r.id} />}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {active && new Date() < h.endsAt && (
+            <Card className="p-5">
+              <p className="text-sm font-medium">Can&apos;t make it?</p>
+              <p className="mb-3 mt-1 text-[13px] text-muted">Cancelling frees your seat for someone on the waitlist.</p>
+              <CancelRegistrationButton hackathonId={h.id} />
+            </Card>
+          )}
+          {!active && reg.status !== "CANCELLED" && <EmptyState title={reg.status === "WAITLISTED" ? "You're on the waitlist" : "Registration not accepted"} />}
+        </div>
+      </div>
+    </>
+  );
+}
