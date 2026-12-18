@@ -1,0 +1,122 @@
+# HackNexus — The Hackathon Operating System
+
+HackNexus runs a hackathon end to end: registration with approvals and waitlists, teams and invitations, project submissions with version history, weighted judging, live leaderboards, QR check-in, announcements and notifications, results, and verifiable PDF certificates. Every role (participant, volunteer, judge, admin) has its own dashboard.
+
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn-style components (Radix) · PostgreSQL · Prisma 6.16.2 · Auth.js v5 · Zod · bcryptjs
+
+```
+Browser → Next.js pages (server components) ─┐
+Browser → fetch → Route Handlers (app/api) ──┼→ services/ (business rules) → Prisma → PostgreSQL
+                                              │
+proxy.ts: quick signed-in check before pages render; real authorization is in services + route handlers
+```
+
+---
+
+## 1. Run it locally
+
+You need **Node.js 20+** and **PostgreSQL 14+**.
+
+```bash
+git clone https://github.com/SAYUSH04/hacknexus.git
+cd hacknexus
+npm install                       # also runs `prisma generate`
+cp .env.example .env              # Windows PowerShell: copy .env.example .env
+```
+
+Edit `.env`:
+
+- `DATABASE_URL` and `DIRECT_URL`: your Postgres connection (both the same locally). The database name can stay `hackflow`.
+- `AUTH_SECRET`: run `npx auth secret` and paste the value.
+
+Then create the tables, load demo data and start:
+
+```bash
+npx prisma migrate dev            # creates all tables
+npm run db:seed                   # optional demo data (wipes the database first!)
+npm run dev                       # http://localhost:3000
+```
+
+### Demo accounts (after seeding, password `Password123`)
+
+| Role | Email |
+|---|---|
+| Admin | admin@hacknexus.dev |
+| Judge | judge1@hacknexus.dev (also judge2, judge3) |
+| Volunteer | volunteer1@hacknexus.dev (also volunteer2) |
+| Participant | participant1@hacknexus.dev … participant12 |
+
+The seed creates a finished event with results and certificates, a **live** event (hacking in progress), an event with registration open, and a draft.
+
+### Making yourself an admin (without seed data)
+
+Register normally at `/register`, then:
+
+```bash
+npm run make-admin -- you@example.com
+```
+
+Sign-up never grants a role. Only an admin can change roles, on the server.
+
+---
+
+## 2. Deploy (Vercel + Neon, free tiers)
+
+1. **Database:** create a project at [neon.tech](https://neon.tech). Copy the **pooled** connection string (host contains `-pooler`) and the **direct** one.
+2. **Vercel:** import the GitHub repo at [vercel.com/new](https://vercel.com/new). Framework: Next.js (auto-detected).
+3. **Environment variables** in Vercel → Settings → Environment Variables:
+   - `DATABASE_URL` = Neon pooled string (add `?sslmode=require` if missing)
+   - `DIRECT_URL` = Neon direct string
+   - `AUTH_SECRET` = output of `npx auth secret`
+   - `APP_URL` = `https://your-project.vercel.app` (or your domain)
+   - Optional: `RESEND_API_KEY` + `EMAIL_FROM`, `CLOUDINARY_*`
+4. **Deploy.** The `vercel-build` script (`scripts/vercel-build.mjs`) runs `prisma migrate deploy`, so tables are created automatically. Production builds stop with a clear message if `DATABASE_URL` is missing; preview builds skip migrations instead.
+5. **Create your admin:** register on the live site, then from your machine run
+   `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
+   (PowerShell: `$env:DATABASE_URL="..."; npm run make-admin -- you@example.com`).
+   To load demo data into production instead, run `npm run db:seed` the same way (it wipes the database).
+
+### Pre-hackathon checklist
+
+- [ ] Register, sign in, sign out, change password, reset password
+- [ ] As admin: create a hackathon, add tracks/criteria, add judges and volunteers, publish
+- [ ] As participant: register, create a team, invite a teammate, submit a project
+- [ ] As volunteer: open the volunteer desk on a phone and scan a participant's QR pass
+- [ ] As judge: score a project; as admin: publish results and issue certificates
+- [ ] Download a certificate and open its `/verify/...` link on another device
+- [ ] Try it on a phone (layout is responsive)
+
+---
+
+## 3. What's inside
+
+| Module | Where |
+|---|---|
+| Auth (Auth.js credentials, JWT sessions, roles) | `lib/auth/*`, `proxy.ts`, `app/(auth)/*`, `app/api/auth/*` |
+| Data access & authorization helpers | `lib/auth/session.ts` (`requireRole`, `apiRole`) |
+| Business rules | `services/*.ts` (one file per module) |
+| Validation | `lib/validations/*.ts` (Zod) |
+| API | `app/api/**/route.ts` (thin: auth → validate → service) |
+| Dashboards | `components/dashboard/*` |
+| Admin event console | `app/(dashboard)/admin/hackathons/[id]/*` |
+| Volunteer desk + QR scanner | `components/ops/*`, `app/(dashboard)/volunteer/*` |
+| Judging | `services/judging.ts`, `app/(dashboard)/judge/*` |
+| Certificates (PDF + verify) | `services/certificates.ts`, `app/(public)/verify/*` |
+| Database schema | `prisma/schema.prisma` |
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
+
+## 4. Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run build` / `npm start` | Production build / server |
+| `npm run lint` · `npm run typecheck` | ESLint · TypeScript |
+| `npm run db:migrate` | Create/apply a migration after editing the schema |
+| `npm run db:deploy` | Apply migrations in production |
+| `npm run db:seed` | Reset and load demo data |
+| `npm run db:studio` | Browse the database |
+| `npm run make-admin -- email` | Promote an account to admin |
+
+The original PHP prototype is kept in `legacy/` for reference and is not used by the app.

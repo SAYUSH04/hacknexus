@@ -1,0 +1,61 @@
+"use client";
+
+import { Trash2, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { Avatar } from "@/components/ui/misc";
+import { useAction } from "@/hooks/use-action";
+
+type Staff = { id: string; role: "JUDGE" | "VOLUNTEER"; responsibilities: string | null; user: { name: string; email: string } };
+
+export function StaffManager({ hackathonId, staff, role }: { hackathonId: string; staff: Staff[]; role: "JUDGE" | "VOLUNTEER" }) {
+  const { run, busy } = useAction();
+  const list = staff.filter((s) => s.role === role);
+  return (
+    <div className="space-y-4">
+      <ul className="divide-y divide-line rounded-md border border-line">
+        {list.length === 0 && <li className="px-3 py-4 text-sm text-muted">No {role === "JUDGE" ? "judges" : "volunteers"} yet.</li>}
+        {list.map((s) => (
+          <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Avatar name={s.user.name} size="sm" />
+              <div className="min-w-0"><p className="text-sm font-medium">{s.user.name}</p><p className="truncate text-xs text-muted">{s.user.email}{s.responsibilities ? ` · ${s.responsibilities}` : ""}</p></div>
+            </div>
+            <Button size="icon-sm" variant="ghost" aria-label={`Remove ${s.user.name}`} disabled={busy} onClick={() => confirm(`Remove ${s.user.name}?`) && run(`/api/hackathons/${hackathonId}/staff/${s.id}`, { method: "DELETE", success: "Removed" })}><Trash2 /></Button>
+          </li>
+        ))}
+      </ul>
+      <form className="grid gap-2 sm:grid-cols-[1.2fr_1fr_auto]" onSubmit={async (e) => {
+        e.preventDefault(); const form = e.currentTarget; const f = new FormData(form);
+        const ok = await run(`/api/hackathons/${hackathonId}/staff`, { body: { email: f.get("email"), role, responsibilities: f.get("responsibilities") }, success: role === "JUDGE" ? "Judge added" : "Volunteer added" });
+        if (ok) form.reset();
+      }}>
+        <Input name="email" type="email" placeholder="their@email.com" required aria-label="Email" />
+        <Input name="responsibilities" placeholder={role === "JUDGE" ? "Focus area (optional)" : "e.g. Registration desk"} aria-label="Responsibilities" />
+        <Button type="submit" variant="outline" loading={busy}><UserPlus /> Add</Button>
+      </form>
+    </div>
+  );
+}
+
+export function RoleSelect({ userId, role, disabled }: { userId: string; role: string; disabled?: boolean }) {
+  const { run, busy } = useAction();
+  return (
+    <Select
+      defaultValue={role}
+      disabled={busy || disabled}
+      className="h-8 w-36 text-[13px]"
+      aria-label="Role"
+      onChange={(e) => {
+        const next = e.target.value;
+        if (!confirm(`Change role to ${next.toLowerCase()}?`)) { e.target.value = role; return; }
+        run(`/api/admin/users/${userId}`, { method: "PATCH", body: { role: next }, success: "Role updated" });
+      }}
+    >
+      <option value="PARTICIPANT">Participant</option>
+      <option value="VOLUNTEER">Volunteer</option>
+      <option value="JUDGE">Judge</option>
+      <option value="ADMIN">Admin</option>
+    </Select>
+  );
+}

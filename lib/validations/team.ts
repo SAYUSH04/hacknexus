@@ -1,0 +1,26 @@
+import { z } from "zod";
+import { optionalText } from "./common";
+
+export const teamNameSchema = z
+  .string()
+  .trim()
+  .min(2, "Team name must be at least 2 characters.")
+  .max(50)
+  .regex(/^[\p{L}\p{N} _.'&-]+$/u, "Use letters, numbers, spaces and - _ . ' & only.");
+
+export const createTeamSchema = z.object({
+  hackathonId: z.string(),
+  name: teamNameSchema,
+  description: optionalText(300),
+  trackId: z.string().nullable().optional(),
+  lookingForMembers: z.boolean().optional(),
+});
+
+export const updateTeamSchema = createTeamSchema.omit({ hackathonId: true }).partial();
+
+export const inviteSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
+  message: optionalText(200),
+});
+
+export const respondInviteSchema = z.object({ accept: z.boolean() });
