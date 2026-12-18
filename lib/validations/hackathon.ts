@@ -33,7 +33,7 @@ export const hackathonSchema = z
     certificateSignatoryTitle: optionalText(80),
     certificateAccent: z
       .string()
-      .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour like #0E7C66.")
+      .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex colour like #4B58C8.")
       .optional(),
   })
   .superRefine((d, ctx) => {

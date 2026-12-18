@@ -23,7 +23,7 @@ export function AppShell({
       <div className="min-h-screen">
         <Sidebar groups={groups} open={open} onClose={() => setOpen(false)} roleLabel={user.role.toLowerCase()} />
         <div className="lg:pl-64">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-canvas/85 px-4 backdrop-blur sm:px-8">
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b-[1.5px] border-frame/15 bg-canvas/85 px-4 backdrop-blur sm:px-8">
             <button onClick={() => setOpen(true)} className="rounded-md p-2 text-muted hover:bg-sunken lg:hidden" aria-label="Open menu">
               <Menu className="size-5" />
             </button>

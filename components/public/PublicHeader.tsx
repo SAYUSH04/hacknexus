@@ -6,11 +6,11 @@ import { getCurrentUser } from "@/lib/auth/session";
 export async function PublicHeader() {
   const user = await getCurrentUser();
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b-[1.5px] border-frame/15 bg-canvas/85 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-8">
           <Logo />
-          <nav className="hidden items-center gap-5 text-[13.5px] text-muted sm:flex">
+          <nav className="hidden items-center gap-5 text-[13.5px] font-medium text-ink-2 sm:flex">
             <Link href="/hackathons" className="hover:text-ink">Hackathons</Link>
             <Link href="/verify" className="hover:text-ink">Verify a certificate</Link>
           </nav>
@@ -32,9 +32,9 @@ export async function PublicHeader() {
 
 export function PublicFooter() {
   return (
-    <footer className="mt-24 border-t border-line">
+    <footer className="mt-24 border-t-[1.5px] border-frame/15 bg-surface/60">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>HackNexus — the hackathon operating system.</p>
+        <p className="font-pixel text-[13px]">hacknexus :: the hackathon operating system</p>
         <div className="flex gap-5">
           <Link href="/hackathons" className="hover:text-ink">Hackathons</Link>
           <Link href="/verify" className="hover:text-ink">Verify certificate</Link>

@@ -28,7 +28,7 @@ export default async function RegistrationsPage({ params, searchParams }: { para
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {[undefined, ...STATUSES].map((s) => (
-            <Link key={s ?? "all"} href={href(s)} className={cn("rounded-full border px-3 py-1 text-[13px]", status === s ? "border-ink bg-ink text-white" : "border-line bg-surface text-muted hover:text-ink")}>
+            <Link key={s ?? "all"} href={href(s)} className={cn("rounded-full border px-3 py-1 text-[13px]", status === s ? "border-frame bg-brand-pastel font-semibold text-ink" : "border-line bg-surface text-muted hover:text-ink")}>
               {s ? s[0] + s.slice(1).toLowerCase() : "All"} <span className="tabular opacity-70">{count(s)}</span>
             </Link>
           ))}

@@ -22,7 +22,7 @@ function Logo({ s, size }: { s: ShowcaseSponsor["sponsor"]; size: "lg" | "sm" })
     return <img src={s.logoUrl} alt="" className={cn(box, "shrink-0 rounded-md border border-line bg-white object-contain p-1")} />;
   }
   return (
-    <span className={cn(box, "flex shrink-0 items-center justify-center rounded-md font-semibold text-white")} style={{ background: s.brandColor ?? "#1d2420" }}>
+    <span className={cn(box, "flex shrink-0 items-center justify-center rounded-md font-semibold text-white")} style={{ background: s.brandColor ?? "#4b58c8" }}>
       {initials(s.name)}
     </span>
   );
@@ -52,7 +52,7 @@ export function SponsorShowcase({ sponsors }: { sponsors: ShowcaseSponsor[] }) {
 
   return (
     <section ref={ref}>
-      <h2 className="mb-3 text-lg font-semibold">Sponsors</h2>
+      <h2 className="mb-3 text-lg font-bold">Sponsors</h2>
       <div className="space-y-3">
         {big.map((s) => (
           <div key={s.id} className="overflow-hidden rounded-lg border border-line bg-surface">
@@ -62,7 +62,7 @@ export function SponsorShowcase({ sponsors }: { sponsors: ShowcaseSponsor[] }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-[17px] font-semibold">{s.sponsor.name}</p>
-                  <span className="rounded bg-ink px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-white">{humanize(s.tier)} sponsor</span>
+                  <span className="rounded border border-frame/50 bg-butter px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-ink">{humanize(s.tier)} sponsor</span>
                 </div>
                 {s.sponsor.description && <p className="mt-1 text-sm text-muted">{s.sponsor.description}</p>}
                 {(s.challenge || s.prize || s.perks) && (

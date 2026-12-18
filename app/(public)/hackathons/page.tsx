@@ -19,7 +19,7 @@ export default async function HackathonsPage({ searchParams }: { searchParams: P
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Hackathons</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">Hackathons</h1>
           <p className="mt-1.5 text-muted">Find an event, register, and start building.</p>
         </div>
         <form className="relative w-full sm:w-72">

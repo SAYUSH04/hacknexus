@@ -26,7 +26,7 @@ export function PageHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           {eyebrow && <div className="mb-1.5">{eyebrow}</div>}
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight text-ink">{title}</h1>
           {description && <p className="mt-1.5 max-w-2xl text-sm text-muted">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -51,7 +51,7 @@ export function EmptyState({
   return (
     <div className={cn("flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-surface/60 px-6 py-12 text-center", className)}>
       {Icon && (
-        <div className="mb-3 flex size-10 items-center justify-center rounded-full bg-sunken text-muted">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-md border-[1.5px] border-frame/70 bg-lilac text-ink-2 shadow-[2px_2px_0_var(--color-shade)]">
           <Icon className="size-5" />
         </div>
       )}
@@ -60,6 +60,13 @@ export function EmptyState({
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
+}
+
+const STAT_TILES = ["bg-brand-pastel", "bg-pink", "bg-mint", "bg-butter", "bg-peach", "bg-lime", "bg-sky", "bg-lilac"];
+function tileOf(label: string) {
+  let n = 0;
+  for (const c of label) n = (n * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(n) % STAT_TILES.length;
 }
 
 export function StatCard({
@@ -76,12 +83,16 @@ export function StatCard({
   href?: string;
 }) {
   const body = (
-    <div className="flex h-full flex-col justify-between rounded-lg border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong">
-      <div className="flex items-center justify-between text-[13px] text-muted">
+    <div className="flex h-full flex-col rounded-lg border-[1.5px] border-frame/85 bg-surface p-4 shadow-card transition-transform hover:-translate-y-0.5">
+      <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-muted">
         <span>{label}</span>
-        {Icon && <Icon className="size-4 text-faint" />}
+        {Icon && (
+          <span className={cn("grid size-7 place-items-center rounded-md border border-frame/50 text-ink-2", STAT_TILES[tileOf(label)])}>
+            <Icon className="size-3.5" />
+          </span>
+        )}
       </div>
-      <div className="mt-3 text-[26px] font-semibold leading-none tracking-tight text-ink tabular">{value}</div>
+      <div className="mt-3 font-display text-[30px] font-extrabold leading-none tracking-tight text-ink tabular">{value}</div>
       {hint && <div className="mt-2 text-xs text-muted">{hint}</div>}
     </div>
   );
@@ -93,7 +104,7 @@ export function Section({ title, description, actions, children, className }: { 
     <section className={cn("mb-8", className)}>
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+          <h2 className="text-[15px] font-bold text-ink">{title}</h2>
           {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
         </div>
         {actions}
@@ -105,7 +116,7 @@ export function Section({ title, description, actions, children, className }: { 
 
 export function SubNav({ items, active }: { items: { href: string; label: string; count?: number }[]; active: string }) {
   return (
-    <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b border-line px-1">
+    <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto border-b-[1.5px] border-frame/25 px-1">
       {items.map((i) => {
         const on = i.href === active;
         return (
@@ -113,8 +124,8 @@ export function SubNav({ items, active }: { items: { href: string; label: string
             key={i.href}
             href={i.href}
             className={cn(
-              "relative -mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors",
-              on ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink",
+              "relative -mb-[1.5px] whitespace-nowrap rounded-t-md border-[1.5px] px-3 py-2 text-[13px] font-medium transition-colors",
+              on ? "border-frame/60 border-b-canvas bg-canvas font-semibold text-ink" : "border-transparent text-muted hover:bg-sunken hover:text-ink",
             )}
           >
             {i.label}

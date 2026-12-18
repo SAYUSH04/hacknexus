@@ -59,17 +59,17 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
   return (
     <>
-      <section className="relative border-b border-line bg-night text-white">
+      <section className="relative overflow-hidden border-b-[1.5px] border-frame/15 bg-[linear-gradient(135deg,#e3e7ff_0%,#efe5fb_50%,#e2f5ea_100%)]">
         {banner && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={banner} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+          <img src={banner} alt="" className="absolute inset-0 h-full w-full object-cover opacity-15 mix-blend-multiply" />
         )}
         <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          {h.status === "DRAFT" && <p className="mb-4 inline-block rounded bg-warning px-2 py-0.5 text-xs font-medium">Draft preview, only admins can see this page</p>}
+          {h.status === "DRAFT" && <p className="mb-4 inline-block rounded border border-frame/40 bg-butter px-2 py-0.5 text-xs font-medium text-ink">Draft preview, only admins can see this page</p>}
           <PhaseBadge hackathon={h} />
-          <h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">{h.title}</h1>
-          {h.tagline && <p className="mt-3 max-w-2xl text-lg text-white/70">{h.tagline}</p>}
-          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm text-white/75">
+          <h1 className="mt-4 max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">{h.title}</h1>
+          {h.tagline && <p className="mt-3 max-w-2xl text-lg text-ink-2">{h.tagline}</p>}
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm font-medium text-ink-2">
             <span className="flex items-center gap-2"><CalendarClock className="size-4" /><DateTime value={h.startsAt} /> → <DateTime value={h.endsAt} /></span>
             <span className="flex items-center gap-2"><MapPin className="size-4" />{h.mode === "ONLINE" ? "Online" : `${h.location ?? ""}${h.mode === "HYBRID" ? " · Hybrid" : ""}`}</span>
             <span className="flex items-center gap-2"><UsersRound className="size-4" />Teams of {h.minTeamSize === h.maxTeamSize ? h.maxTeamSize : `${h.minTeamSize}–${h.maxTeamSize}`}</span>
@@ -80,13 +80,13 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
       <div className="mx-auto grid grid-cols-1 max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-12">
           <section>
-            <h2 className="mb-3 text-lg font-semibold">About</h2>
+            <h2 className="mb-3 text-lg font-bold">About</h2>
             <div className="prose-plain text-[15px] text-ink-2">{h.description}</div>
           </section>
 
           {h.tracks.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">Tracks</h2>
+              <h2 className="mb-3 text-lg font-bold">Tracks</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {h.tracks.map((t) => (
                   <div key={t.id} className="rounded-lg border border-line bg-surface p-4">
@@ -100,7 +100,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
           {h.problemStatements.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">Problem statements</h2>
+              <h2 className="mb-3 text-lg font-bold">Problem statements</h2>
               <ol className="space-y-3">
                 {h.problemStatements.map((p, i) => (
                   <li key={p.id} className="rounded-lg border border-line bg-surface p-4">
@@ -118,7 +118,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
           {h.prizes && (
             <section>
-              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><Trophy className="size-5 text-brand" />Prizes</h2>
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><Trophy className="size-5 text-brand" />Prizes</h2>
               <div className="prose-plain rounded-lg border border-line bg-surface p-5 text-sm text-ink-2">{h.prizes}</div>
             </section>
           )}
@@ -127,7 +127,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
           {schedule.length > 0 && (
             <section>
-              <h2 className="mb-1 text-lg font-semibold">Schedule</h2>
+              <h2 className="mb-1 text-lg font-bold">Schedule</h2>
               <p className="mb-4 text-[13px] text-muted">Times are shown in your time zone.</p>
               <ScheduleTimeline items={schedule} />
             </section>
@@ -135,14 +135,14 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
           {h.rules && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">Rules and guidelines</h2>
+              <h2 className="mb-3 text-lg font-bold">Rules and guidelines</h2>
               <div className="prose-plain rounded-lg border border-line bg-surface p-5 text-sm text-ink-2">{h.rules}</div>
             </section>
           )}
 
           {h.criteria.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">How projects are judged</h2>
+              <h2 className="mb-3 text-lg font-bold">How projects are judged</h2>
               <div className="overflow-hidden rounded-lg border border-line bg-surface">
                 {h.criteria.map((c) => {
                   const total = h.criteria.reduce((s, x) => s + x.weight, 0);
@@ -164,7 +164,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
           )}
 
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Questions</h2>
+            <h2 className="mb-3 text-lg font-bold">Questions</h2>
             {faqs.length > 0 && (
               <div className="mb-4 divide-y divide-line rounded-lg border border-line bg-surface">
                 {faqs.map((f) => (
@@ -182,7 +182,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
           {announcements.length > 0 && (
             <section>
-              <h2 className="mb-3 text-lg font-semibold">Announcements</h2>
+              <h2 className="mb-3 text-lg font-bold">Announcements</h2>
               <ul className="space-y-3">
                 {announcements.map((a) => (
                   <li key={a.id} className="rounded-lg border border-line bg-surface p-4">

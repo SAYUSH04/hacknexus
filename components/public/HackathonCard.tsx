@@ -5,23 +5,30 @@ import { DateTime } from "@/components/common/date-time";
 import { humanize, safeUrl } from "@/lib/utils";
 import type { HackathonWithCounts } from "@/services/hackathons";
 
+const PASTELS = ["#dfe3ff", "#fad6ea", "#cdeedd", "#fff0b8", "#ffdcc8", "#e5dcfb"];
+function hashOf(s: string) {
+  let n = 0;
+  for (const c of s) n = (n * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(n);
+}
+
 export function HackathonCard({ h }: { h: HackathonWithCounts }) {
   const banner = safeUrl(h.bannerUrl);
   return (
-    <Link href={`/hackathons/${h.slug}`} className="group flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
-      <div className="relative h-32 overflow-hidden bg-night">
+    <Link href={`/hackathons/${h.slug}`} className="group flex flex-col overflow-hidden rounded-lg border-[1.5px] border-frame/85 bg-surface shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop">
+      <div className="relative h-32 overflow-hidden border-b-[1.5px] border-frame/85 bg-sunken">
         {banner ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={banner} alt="" className="h-full w-full object-cover opacity-90 transition-transform group-hover:scale-[1.02]" />
         ) : (
-          <div className="flex h-full items-end bg-[radial-gradient(circle_at_80%_20%,#1f6b5b_0,transparent_45%)] p-4">
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">{h.slug}</span>
+          <div className="bg-grid flex h-full items-end p-4" style={{ backgroundColor: PASTELS[hashOf(h.slug) % PASTELS.length] }}>
+            <span className="font-pixel text-[13px] text-ink/60">{h.slug}.exe</span>
           </div>
         )}
         <div className="absolute left-3 top-3"><PhaseBadge hackathon={h} /></div>
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="font-semibold leading-snug tracking-tight">{h.title}</h3>
+        <h3 className="font-display text-lg font-bold leading-snug tracking-tight">{h.title}</h3>
         {h.tagline && <p className="mt-1 line-clamp-2 text-[13px] text-muted">{h.tagline}</p>}
         <div className="mt-auto space-y-1.5 pt-4 text-[12.5px] text-muted">
           <p className="flex items-center gap-1.5"><CalendarDays className="size-3.5" /><DateTime value={h.startsAt} format="date" /> – <DateTime value={h.endsAt} format="date" /></p>

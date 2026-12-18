@@ -15,13 +15,13 @@ export default async function VerifyCodePage({ params }: { params: Promise<{ cod
       {!c ? (
         <div className="rounded-xl border border-danger/20 bg-surface p-8 text-center">
           <ShieldX className="mx-auto size-10 text-danger" />
-          <h1 className="mt-4 text-xl font-semibold">No certificate found</h1>
+          <h1 className="mt-4 text-xl font-extrabold">No certificate found</h1>
           <p className="mt-2 text-sm text-muted">There is no certificate with ID <span className="font-mono">{cleaned}</span>. Check the ID and try again.</p>
         </div>
       ) : c.revokedAt ? (
         <div className="rounded-xl border border-warning/30 bg-surface p-8 text-center">
           <ShieldAlert className="mx-auto size-10 text-warning" />
-          <h1 className="mt-4 text-xl font-semibold">This certificate was revoked</h1>
+          <h1 className="mt-4 text-xl font-extrabold">This certificate was revoked</h1>
           <p className="mt-2 text-sm text-muted">Certificate <span className="font-mono">{c.code}</span> is no longer valid.</p>
         </div>
       ) : (

@@ -11,7 +11,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto max-w-md px-4 py-20 text-center">
       <ShieldCheck className="mx-auto size-10 text-brand" />
-      <h1 className="mt-4 text-2xl font-semibold tracking-tight">Verify a certificate</h1>
+      <h1 className="mt-4 text-2xl font-extrabold tracking-tight">Verify a certificate</h1>
       <p className="mt-2 text-sm text-muted">Enter the ID printed on a HackNexus certificate, for example HNX-7K2P-QW9D.</p>
       <form className="mt-8 flex gap-2">
         <Input name="code" placeholder="HNX-XXXX-XXXX" className="font-mono uppercase" required aria-label="Certificate ID" />

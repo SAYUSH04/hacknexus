@@ -20,7 +20,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <Link href={`/hackathons/${h.slug}`} className="text-sm text-muted hover:text-ink">← {h.title}</Link>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight">Results</h1>
+      <h1 className="mt-3 text-3xl font-extrabold tracking-tight">Results</h1>
 
       {!h.resultsPublishedAt ? (
         <EmptyState className="mt-8" icon={Trophy} title="Results haven't been published yet" description="Judging may still be in progress. You'll be notified when they're out." />
@@ -29,11 +29,11 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
           {winners.length > 0 && (
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
               {winners.map((r) => (
-                <div key={r.id} className="relative overflow-hidden rounded-xl border border-line bg-night p-5 text-white">
-                  <Medal className="size-6 text-[#2bd4a4]" />
-                  <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-white/60">{r.award}</p>
+                <div key={r.id} className="relative overflow-hidden rounded-lg border-[1.5px] border-frame bg-[linear-gradient(140deg,#fff0b8,#fde3d3)] p-5 shadow-card">
+                  <Medal className="size-6 text-warning" />
+                  <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-ink-2">{r.award}</p>
                   <p className="mt-1 text-lg font-semibold leading-snug">{r.submission.title}</p>
-                  <p className="text-sm text-white/60">{r.submission.team.name}</p>
+                  <p className="text-sm text-ink-2">{r.submission.team.name}</p>
                 </div>
               ))}
             </div>

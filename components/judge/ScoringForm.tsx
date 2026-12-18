@@ -41,7 +41,7 @@ export function ScoringForm({ assignmentId, criteria, initialScores, initialComm
               {Array.from({ length: c.maxScore + 1 }, (_, i) => i).map((i) => (
                 <button key={i} type="button" role="radio" aria-checked={v === i} disabled={locked}
                   onClick={() => setScores({ ...scores, [c.id]: i })}
-                  className={`h-9 min-w-9 rounded-md border text-sm tabular transition-colors ${v === i ? "border-ink bg-ink text-white" : "border-line bg-surface hover:border-line-strong"} disabled:opacity-60`}>
+                  className={`h-9 min-w-9 rounded-md border text-sm tabular transition-colors ${v === i ? "border-frame bg-brand-pastel font-semibold text-ink" : "border-line bg-surface hover:border-line-strong"} disabled:opacity-60`}>
                   {i}
                 </button>
               ))}

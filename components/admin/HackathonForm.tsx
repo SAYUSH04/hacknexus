@@ -120,7 +120,7 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
         <CardContent className="grid gap-4 md:grid-cols-3">
           <Field label="Signatory name" htmlFor="certificateSignatory"><Input id="certificateSignatory" name="certificateSignatory" defaultValue={v?.certificateSignatory ?? ""} /></Field>
           <Field label="Signatory title" htmlFor="certificateSignatoryTitle"><Input id="certificateSignatoryTitle" name="certificateSignatoryTitle" defaultValue={v?.certificateSignatoryTitle ?? ""} placeholder="Lead Organiser" /></Field>
-          <Field label="Accent colour" htmlFor="certificateAccent" error={err("certificateAccent")}><Input id="certificateAccent" name="certificateAccent" type="color" defaultValue={v?.certificateAccent ?? "#0E7C66"} className="h-9 p-1" /></Field>
+          <Field label="Accent colour" htmlFor="certificateAccent" error={err("certificateAccent")}><Input id="certificateAccent" name="certificateAccent" type="color" defaultValue={v?.certificateAccent ?? "#4B58C8"} className="h-9 p-1" /></Field>
         </CardContent>
       </Card>
 
