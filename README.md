@@ -70,7 +70,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
    - `AUTH_SECRET` = output of `npx auth secret`
    - `APP_URL` = `https://your-project.vercel.app` (or your domain)
    - Optional: `RESEND_API_KEY` + `EMAIL_FROM`, `CLOUDINARY_*`
-4. **Deploy.** The `vercel-build` script runs `prisma migrate deploy`, so tables are created automatically.
+4. **Deploy.** The `vercel-build` script (`scripts/vercel-build.mjs`) runs `prisma migrate deploy`, so tables are created automatically. Production builds stop with a clear message if `DATABASE_URL` is missing; preview builds skip migrations instead.
 5. **Create your admin:** register on the live site, then from your machine run
    `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
    (PowerShell: `$env:DATABASE_URL="..."; npm run make-admin -- you@example.com`).
