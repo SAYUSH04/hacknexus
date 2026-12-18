@@ -93,13 +93,23 @@ export async function updateTeam(
   return prisma.team.update({ where: { id: teamId }, data: input });
 }
 
-export async function inviteToTeam(user: CurrentUser, teamId: string, email: string, message?: string | null) {
+export async function inviteToTeam(
+  user: CurrentUser,
+  teamId: string,
+  target: { email?: string; userId?: string },
+  message?: string | null,
+) {
   const team = await loadTeam(teamId);
   assertLeader(team, user);
   assertTeamsOpen(team.hackathon);
 
-  const invitee = await prisma.user.findUnique({ where: { email } });
-  if (!invitee) throw notFound("No HackNexus account uses that email. Ask them to sign up and register first.");
+  const invitee = target.userId
+    ? // Inviting by id comes from teammate suggestions, which only list people who opted in.
+      await prisma.user.findFirst({ where: { id: target.userId, lookingForTeam: true, isActive: true } })
+    : await prisma.user.findUnique({ where: { email: target.email ?? "" } });
+  if (!invitee) {
+    throw notFound(target.userId ? "That person isn't open to invites right now." : "No HackNexus account uses that email. Ask them to sign up and register first.");
+  }
   if (team.members.some((m) => m.userId === invitee.id)) throw conflict(`${invitee.name} is already on your team.`);
 
   const pendingCount = await prisma.teamInvitation.count({ where: { teamId, status: "PENDING" } });

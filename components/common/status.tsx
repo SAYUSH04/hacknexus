@@ -26,6 +26,12 @@ const TONES: Record<string, BadgeTone> = {
   JUDGE: "info",
   VOLUNTEER: "brand",
   PARTICIPANT: "neutral",
+  MENTOR: "warning",
+  SPONSOR: "info",
+  // mentoring & similarity
+  ACCEPTED: "info",
+  CLEARED: "success",
+  NEEDS_FOLLOW_UP: "danger",
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {

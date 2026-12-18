@@ -35,6 +35,25 @@
 - Notifications stream over **Server-Sent Events** (`/api/notifications/stream`): a new notification appears as a toast within ~3 seconds. Streams close after ~50 s and the browser reconnects, which works on serverless hosts.
 - Live desks (volunteer check-in, admin overview, judging) refresh their data every 20 s while visible.
 
-## Roadmap (not built yet)
+## AI helpers and fallbacks
 
-AI team matching, FAQ assistant, similarity detection and schedule assistant; mentor and sponsor portals; offline QR scanning with sync; email notifications for every event (only password reset emails exist today); Redis-backed rate limiting for multi-instance deployments.
+`lib/ai.ts` is the only place that calls Claude (`claude-opus-5-5`, structured JSON output validated with Zod). Every feature has a rule-based path used when `ANTHROPIC_API_KEY` is unset or a call fails:
+
+| Feature | With a key | Without |
+|---|---|---|
+| Event assistant | Answers from the event page, schedule and FAQ only | Weighted FAQ match, then keyword answers (deadline, team size, venue, prizes, schedule) |
+| Schedule drafter | Draft from the event dates and organizer notes, checked to fall inside the event window | Template schedule |
+| Team matching | Re-ranks the top candidates with a short reason | `fitScore`: missing skills, shared interests, experience mix, preferred role |
+| Similarity | Neutral summary of a flag for reviewers | TF-IDF cosine, shared 6-word passages and same repo/demo URL; the problem statement's own words are discounted |
+
+Flags are never automatic penalties: an organizer marks each one cleared or needs follow-up.
+
+## Mentors and sponsors
+
+- **Mentors** are event staff with the `MENTOR` role. They publish office-hour slots; a team books a slot with a conditional update so two teams can't take the same one, and may hold two upcoming bookings. Help requests go to every mentor of the event.
+- **Sponsors** are organizations with members who have the `SPONSOR` role. The public showcase counts anonymous views and link clicks. The talent export lists only approved participants who opted in with "share with sponsors".
+- **Offline check-in:** the scanner queues scans in the browser when offline and sends them with their original scan time when back online (accepted up to 24 hours late).
+
+## Not built yet
+
+Email notifications for every event (only password reset emails exist today); Redis-backed rate limiting for multi-instance deployments.

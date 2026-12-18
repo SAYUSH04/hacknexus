@@ -15,6 +15,12 @@ import { RegisterDialog, SignInToRegister } from "@/components/public/RegisterPa
 import { getPhase, isRegistrationOpen } from "@/lib/phase";
 import { humanize, percent, safeUrl } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
+import { aiEnabled } from "@/lib/ai";
+import { listFaq, listSchedule } from "@/services/schedule";
+import { eventSponsors } from "@/services/sponsors";
+import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
+import { SponsorShowcase } from "@/components/sponsors/SponsorShowcase";
+import { AskAssistant } from "@/components/assistant/AskAssistant";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -29,10 +35,13 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
   const h = await getHackathonBySlug(slug, user);
   if (!h) notFound();
 
-  const [registration, announcements, seatsTaken] = await Promise.all([
+  const [registration, announcements, seatsTaken, schedule, faqs, sponsors] = await Promise.all([
     user ? getMyRegistration(user.id, h.id) : null,
     publicAnnouncements(h.id),
     prisma.registration.count({ where: { hackathonId: h.id, status: { in: ["APPROVED", "PENDING"] } } }),
+    listSchedule(h.id),
+    listFaq(h.id),
+    eventSponsors(h.id),
   ]);
   const phase = getPhase(h);
   const open = isRegistrationOpen(h);
@@ -114,6 +123,16 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
             </section>
           )}
 
+          <SponsorShowcase sponsors={sponsors} />
+
+          {schedule.length > 0 && (
+            <section>
+              <h2 className="mb-1 text-lg font-semibold">Schedule</h2>
+              <p className="mb-4 text-[13px] text-muted">Times are shown in your time zone.</p>
+              <ScheduleTimeline items={schedule} />
+            </section>
+          )}
+
           {h.rules && (
             <section>
               <h2 className="mb-3 text-lg font-semibold">Rules and guidelines</h2>
@@ -143,6 +162,23 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
               </div>
             </section>
           )}
+
+          <section>
+            <h2 className="mb-3 text-lg font-semibold">Questions</h2>
+            {faqs.length > 0 && (
+              <div className="mb-4 divide-y divide-line rounded-lg border border-line bg-surface">
+                {faqs.map((f) => (
+                  <details key={f.id} className="group px-4 py-3">
+                    <summary className="cursor-pointer list-none text-sm font-medium marker:hidden">
+                      <span className="mr-2 inline-block text-muted transition-transform group-open:rotate-90">›</span>{f.question}
+                    </summary>
+                    <p className="prose-plain mt-2 pl-4 text-sm text-ink-2">{f.answer}</p>
+                  </details>
+                ))}
+              </div>
+            )}
+            <AskAssistant hackathonId={h.id} signedIn={!!user} loginHref={`/login?callbackUrl=/hackathons/${h.slug}`} aiEnabled={aiEnabled()} />
+          </section>
 
           {announcements.length > 0 && (
             <section>

@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { ArrowUpRight, FileCode2, LifeBuoy, Users } from "lucide-react";
+import { ArrowUpRight, FileCode2, GraduationCap, LifeBuoy, Users } from "lucide-react";
+import { aiEnabled } from "@/lib/ai";
+import { listSchedule } from "@/services/schedule";
+import { listMentors, listRequestsForTeam, listSlots } from "@/services/mentors";
+import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
+import { AskAssistant } from "@/components/assistant/AskAssistant";
+import { TeamSuggestions } from "@/components/matching/Suggestions";
+import { MentorRequestForm, SlotBooking, TeamRequestList } from "@/components/mentors/MentorTools";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/auth/session";
 import { announcementsFor } from "@/services/operations";
@@ -39,6 +46,13 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
     listOpenTeams(h.id),
   ]);
   const team = membership?.team;
+  const [schedule, mentors, slots, mentorRequests] = await Promise.all([
+    listSchedule(h.id),
+    listMentors(h.id),
+    listSlots(h.id, { from: new Date() }),
+    team ? listRequestsForTeam(team.id) : Promise.resolve([]),
+  ]);
+  const ai = aiEnabled();
   const active = reg.status === "APPROVED" || reg.status === "PENDING";
   const qrSvg = reg.status === "APPROVED" ? await QRCode.toString(`hnx:${reg.checkInCode}`, { type: "svg", margin: 1, width: 220 }) : null;
   const lastAttendance = reg.attendance[0];
@@ -116,6 +130,45 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
             </Card>
           )}
 
+          {!team && active && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Find a team that fits</CardTitle>
+                  <CardDescription>Matches your skills, interests and preferred role against teams with open spots. Fill in your <Link href="/profile" className="underline">profile</Link> for better matches.</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent><TeamSuggestions hackathonId={h.id} aiEnabled={ai} /></CardContent>
+            </Card>
+          )}
+
+          {mentors.length > 0 && reg.status === "APPROVED" && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2"><GraduationCap className="size-4 text-muted" /> Mentors</CardTitle>
+                  <CardDescription>{mentors.map((m) => m.name + (m.expertise ? ` (${m.expertise})` : "")).join(", ")}</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <SlotBooking slots={slots} teamId={team?.id ?? null} mentors={mentors} />
+                {team && (
+                  <div className="space-y-3 border-t border-line pt-4">
+                    <p className="text-sm font-medium">Stuck on something?</p>
+                    <MentorRequestForm hackathonId={h.id} teamId={team.id} mentors={mentors} />
+                    <TeamRequestList requests={mentorRequests} />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {schedule.length > 0 && (
+            <Section title="Schedule" description="In your time zone.">
+              <Card className="p-5"><ScheduleTimeline items={schedule} /></Card>
+            </Section>
+          )}
+
           {!team && active && openTeams.length > 0 && (
             <Section title="Teams looking for members" description="Ask to join and the leader gets your details to send an invite.">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -142,6 +195,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
         </div>
 
         <div className="space-y-6">
+          <AskAssistant hackathonId={h.id} signedIn loginHref="/login" aiEnabled={ai} />
           <Card>
             <CardHeader><CardTitle>Check-in pass</CardTitle></CardHeader>
             <CardContent>

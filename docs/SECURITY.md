@@ -17,4 +17,8 @@
 | Exports | CSV cells beginning with `= + - @` are escaped to prevent formula injection |
 | Certificates | Verification page shows no email or private data; PDFs downloadable only by the recipient or an admin |
 | Audit | Admin actions (event changes, approvals, role changes, staff, judging, results, exports, check-ins) are recorded in `AuditLog` |
+| AI prompts | User and event text is fenced as data in prompts and capped in length; replies must match a JSON schema and are validated again on the server; AI calls are rate limited per user and per event; no emails or passwords are ever sent to the model |
+| Matching privacy | Only people who turned on "looking for a team" are suggested; suggestions show name, skills and interests, never emails |
+| Sponsor privacy | Sponsors see only participants who opted in and were approved, only for events they sponsor; every talent export is audited; view and click counts are anonymous |
+| Mentor bookings | Slot booking and request acceptance use conditional updates, so races can't double-book; per-team limits on bookings and open requests |
 | Secrets | `.env*` git-ignored; only `.env.example` committed |

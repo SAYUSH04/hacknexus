@@ -69,7 +69,7 @@ export const criterionSchema = z.object({
 
 export const staffSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
-  role: z.enum(["JUDGE", "VOLUNTEER"]),
+  role: z.enum(["JUDGE", "VOLUNTEER", "MENTOR"]),
   responsibilities: optionalText(300),
 });
 

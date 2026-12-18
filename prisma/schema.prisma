@@ -17,6 +17,8 @@ enum Role {
   PARTICIPANT
   VOLUNTEER
   JUDGE
+  MENTOR
+  SPONSOR
   ADMIN
 }
 
@@ -43,6 +45,7 @@ enum RegistrationStatus {
 enum StaffRole {
   JUDGE
   VOLUNTEER
+  MENTOR
 }
 
 enum TeamRole {
@@ -72,6 +75,46 @@ enum AnnouncementAudience {
   PARTICIPANTS
   JUDGES
   VOLUNTEERS
+  MENTORS
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ScheduleKind {
+  CEREMONY
+  WORKSHOP
+  MEAL
+  MENTORING
+  DEADLINE
+  JUDGING
+  SOCIAL
+  OTHER
+}
+
+enum SponsorTier {
+  TITLE
+  PLATINUM
+  GOLD
+  SILVER
+  BRONZE
+  PARTNER
+}
+
+enum MentorRequestStatus {
+  OPEN
+  ACCEPTED
+  RESOLVED
+  CANCELLED
+}
+
+enum SimilarityStatus {
+  PENDING
+  CLEARED
+  NEEDS_FOLLOW_UP
 }
 
 enum NotificationType {
@@ -83,6 +126,7 @@ enum NotificationType {
   ANNOUNCEMENT
   VOLUNTEER
   CERTIFICATE
+  MENTORING
   SYSTEM
 }
 
@@ -112,20 +156,26 @@ enum CertificateType {
 // ─────────────────────────────── Users ───────────────────────────────
 
 model User {
-  id                String    @id @default(cuid())
+  id                String           @id @default(cuid())
   name              String
-  email             String    @unique
+  email             String           @unique
   password          String
-  role              Role      @default(PARTICIPANT)
-  isActive          Boolean   @default(true)
+  role              Role             @default(PARTICIPANT)
+  isActive          Boolean          @default(true)
   bio               String?
   organization      String?
-  skills            String[]  @default([])
+  skills            String[]         @default([])
   githubUrl         String?
   linkedinUrl       String?
+  interests         String[]         @default([])
+  experienceLevel   ExperienceLevel?
+  preferredRole     String?
+  lookingForTeam    Boolean          @default(true)
+  shareWithSponsors Boolean          @default(false)
+  sponsorId         String?
   passwordChangedAt DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   hackathonsCreated    Hackathon[]          @relation("HackathonCreator")
   registrations        Registration[]       @relation("RegistrationUser")
@@ -150,6 +200,12 @@ model User {
   passwordResetTokens  PasswordResetToken[]
   submissionVersions   SubmissionVersion[]
   StoredFile           StoredFile[]
+  sponsor              Sponsor?             @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
+  mentorSessions       MentorSession[]      @relation("SessionMentor")
+  mentorRequests       MentorRequest[]      @relation("MentorRequester")
+  mentorRequestsTaken  MentorRequest[]      @relation("MentorAssigned")
+  assistantQuestions   AssistantQuestion[]
+  similarityReviews    SimilarityFlag[]
 }
 
 model PasswordResetToken {
@@ -199,22 +255,30 @@ model Hackathon {
   createdAt                 DateTime        @default(now())
   updatedAt                 DateTime        @updatedAt
 
-  createdBy         User               @relation("HackathonCreator", fields: [createdById], references: [id])
-  tracks            Track[]
-  problemStatements ProblemStatement[]
-  criteria          JudgingCriterion[]
-  staff             EventStaff[]
-  registrations     Registration[]
-  teams             Team[]
-  teamMembers       TeamMember[]
-  submissions       Submission[]
-  judgeAssignments  JudgeAssignment[]
-  announcements     Announcement[]
-  attendance        Attendance[]
-  tasks             VolunteerTask[]
-  helpRequests      HelpRequest[]
-  certificates      Certificate[]
-  results           ResultEntry[]
+  createdBy          User                @relation("HackathonCreator", fields: [createdById], references: [id])
+  tracks             Track[]
+  problemStatements  ProblemStatement[]
+  criteria           JudgingCriterion[]
+  staff              EventStaff[]
+  registrations      Registration[]
+  teams              Team[]
+  teamMembers        TeamMember[]
+  submissions        Submission[]
+  judgeAssignments   JudgeAssignment[]
+  announcements      Announcement[]
+  attendance         Attendance[]
+  tasks              VolunteerTask[]
+  helpRequests       HelpRequest[]
+  certificates       Certificate[]
+  results            ResultEntry[]
+  scheduleItems      ScheduleItem[]
+  faqs               FaqEntry[]
+  sponsors           HackathonSponsor[]
+  mentorSessions     MentorSession[]
+  mentorRequests     MentorRequest[]
+  assistantQuestions AssistantQuestion[]
+  similarityFlags    SimilarityFlag[]
+  sponsorEvents      SponsorEvent[]
 
   @@index([status, startsAt])
 }
@@ -315,13 +379,15 @@ model Team {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  hackathon    Hackathon        @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
-  leader       User             @relation("TeamLeader", fields: [leaderId], references: [id])
-  track        Track?           @relation(fields: [trackId], references: [id], onDelete: SetNull)
-  members      TeamMember[]
-  invitations  TeamInvitation[]
-  submission   Submission?
-  helpRequests HelpRequest[]
+  hackathon      Hackathon        @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  leader         User             @relation("TeamLeader", fields: [leaderId], references: [id])
+  track          Track?           @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  members        TeamMember[]
+  invitations    TeamInvitation[]
+  submission     Submission?
+  helpRequests   HelpRequest[]
+  mentorSessions MentorSession[]
+  mentorRequests MentorRequest[]
 
   @@unique([hackathonId, name])
 }
@@ -391,6 +457,8 @@ model Submission {
   track            Track?              @relation(fields: [trackId], references: [id], onDelete: SetNull)
   problemStatement ProblemStatement?   @relation(fields: [problemStatementId], references: [id], onDelete: SetNull)
   versions         SubmissionVersion[]
+  similarityA      SimilarityFlag[]    @relation("SimilarityA")
+  similarityB      SimilarityFlag[]    @relation("SimilarityB")
   assignments      JudgeAssignment[]
   evaluations      Evaluation[]
   result           ResultEntry?
@@ -614,4 +682,176 @@ model StoredFile {
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId])
+}
+
+// ───────────────────────────── Schedule & FAQ ─────────────────────────
+
+model ScheduleItem {
+  id          String       @id @default(cuid())
+  hackathonId String
+  title       String
+  description String?
+  kind        ScheduleKind @default(OTHER)
+  location    String?
+  startsAt    DateTime
+  endsAt      DateTime?
+  createdAt   DateTime     @default(now())
+
+  hackathon Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+
+  @@index([hackathonId, startsAt])
+}
+
+model FaqEntry {
+  id          String   @id @default(cuid())
+  hackathonId String
+  question    String
+  answer      String
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  hackathon Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+
+  @@index([hackathonId, order])
+}
+
+/// Questions asked to the event assistant, kept so organizers can see
+/// what people are confused about and add official FAQ answers.
+model AssistantQuestion {
+  id          String   @id @default(cuid())
+  hackathonId String
+  userId      String?
+  question    String
+  answer      String
+  answered    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  hackathon Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([hackathonId, createdAt])
+}
+
+// ─────────────────────────────── Mentors ─────────────────────────────
+
+/// A bookable slot a mentor offers during an event. One team per slot.
+model MentorSession {
+  id          String    @id @default(cuid())
+  hackathonId String
+  mentorId    String
+  topic       String?
+  startsAt    DateTime
+  endsAt      DateTime
+  location    String?
+  teamId      String?
+  bookedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  hackathon Hackathon       @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  mentor    User            @relation("SessionMentor", fields: [mentorId], references: [id], onDelete: Cascade)
+  team      Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  requests  MentorRequest[]
+
+  @@index([hackathonId, startsAt])
+  @@index([mentorId])
+}
+
+model MentorRequest {
+  id          String              @id @default(cuid())
+  hackathonId String
+  teamId      String
+  requesterId String
+  mentorId    String?
+  topic       String
+  details     String
+  status      MentorRequestStatus @default(OPEN)
+  sessionId   String?
+  response    String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  hackathon Hackathon      @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  team      Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  requester User           @relation("MentorRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  mentor    User?          @relation("MentorAssigned", fields: [mentorId], references: [id], onDelete: SetNull)
+  session   MentorSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([hackathonId, status])
+  @@index([mentorId])
+}
+
+// ─────────────────────────────── Sponsors ────────────────────────────
+
+model Sponsor {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  websiteUrl  String?
+  logoUrl     String?
+  brandColor  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members    User[]
+  hackathons HackathonSponsor[]
+}
+
+model HackathonSponsor {
+  id          String      @id @default(cuid())
+  hackathonId String
+  sponsorId   String
+  tier        SponsorTier @default(PARTNER)
+  prize       String?
+  challenge   String?
+  perks       String?
+  order       Int         @default(0)
+  createdAt   DateTime    @default(now())
+
+  hackathon Hackathon      @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  sponsor   Sponsor        @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
+  events    SponsorEvent[]
+
+  @@unique([hackathonId, sponsorId])
+}
+
+/// Anonymous engagement counters: profile views and website clicks.
+model SponsorEvent {
+  id                 String   @id @default(cuid())
+  hackathonId        String
+  hackathonSponsorId String
+  kind               String
+  createdAt          DateTime @default(now())
+
+  hackathon        Hackathon        @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  hackathonSponsor HackathonSponsor @relation(fields: [hackathonSponsorId], references: [id], onDelete: Cascade)
+
+  @@index([hackathonSponsorId, kind])
+}
+
+// ───────────────────────── Project similarity ────────────────────────
+
+/// A pair of submissions that read alike. Only a prompt for a human to look;
+/// it never changes scores or eligibility by itself.
+model SimilarityFlag {
+  id            String           @id @default(cuid())
+  hackathonId   String
+  submissionAId String
+  submissionBId String
+  score         Float
+  signals       String[]         @default([])
+  aiSummary     String?
+  status        SimilarityStatus @default(PENDING)
+  reviewNote    String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  hackathon   Hackathon  @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  submissionA Submission @relation("SimilarityA", fields: [submissionAId], references: [id], onDelete: Cascade)
+  submissionB Submission @relation("SimilarityB", fields: [submissionBId], references: [id], onDelete: Cascade)
+  reviewedBy  User?      @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([submissionAId, submissionBId])
+  @@index([hackathonId, status])
 }

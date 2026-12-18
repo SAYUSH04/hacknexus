@@ -36,7 +36,18 @@ export async function lookupAttendee(hackathonId: string, rawCode: string) {
  * Prevents double check-ins and check-outs without a matching check-in,
  * and only approved registrations may enter.
  */
-export async function recordAttendance(actor: CurrentUser, hackathonId: string, rawCode: string, type?: AttendanceType, note?: string | null) {
+export async function recordAttendance(
+  actor: CurrentUser,
+  hackathonId: string,
+  rawCode: string,
+  type?: AttendanceType,
+  note?: string | null,
+  scannedAt?: Date,
+) {
+  if (scannedAt) {
+    const age = Date.now() - scannedAt.getTime();
+    if (age < -2 * 60_000 || age > 24 * 3_600_000) throw badRequest("Offline scans must be synced within 24 hours.");
+  }
   const info = await lookupAttendee(hackathonId, rawCode);
   if (info.status !== "APPROVED") throw badRequest(`Registration is ${info.status.toLowerCase()}, not approved. Don't admit.`);
   const next: AttendanceType = type ?? (info.isInside ? "CHECK_OUT" : "CHECK_IN");
@@ -44,9 +55,13 @@ export async function recordAttendance(actor: CurrentUser, hackathonId: string, 
   if (next === "CHECK_OUT" && !info.isInside) throw badRequest(`${info.user.name} isn't checked in.`);
 
   const rec = await prisma.attendance.create({
-    data: { hackathonId, registrationId: info.registrationId, userId: info.user.id, type: next, recordedById: actor.id, note: note ?? null },
+    data: {
+      hackathonId, registrationId: info.registrationId, userId: info.user.id, type: next, recordedById: actor.id,
+      note: note ?? (scannedAt ? "Scanned offline" : null),
+      ...(scannedAt ? { createdAt: scannedAt } : {}),
+    },
   });
-  await audit(actor.id, `attendance.${next.toLowerCase()}`, "Registration", info.registrationId);
+  await audit(actor.id, `attendance.${next.toLowerCase()}`, "Registration", info.registrationId, scannedAt ? { offline: true } : undefined);
   return { ...info, isInside: next === "CHECK_IN", recorded: rec, reentry: next === "CHECK_IN" && info.entries > 0 };
 }
 

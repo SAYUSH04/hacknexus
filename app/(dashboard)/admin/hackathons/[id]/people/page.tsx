@@ -19,6 +19,10 @@ export default async function PeoplePage({ params }: { params: Promise<{ id: str
           <CardHeader><div><CardTitle>Volunteers</CardTitle><CardDescription>They can check people in, take tasks and answer help requests.</CardDescription></div></CardHeader>
           <CardContent><StaffManager hackathonId={id} staff={h.staff} role="VOLUNTEER" /></CardContent>
         </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader><div><CardTitle>Mentors</CardTitle><CardDescription>They publish office-hour slots and pick up help requests from teams. Add their expertise so teams know who to ask.</CardDescription></div></CardHeader>
+          <CardContent><StaffManager hackathonId={id} staff={h.staff} role="MENTOR" /></CardContent>
+        </Card>
       </div>
     </>
   );

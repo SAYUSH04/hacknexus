@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
 import { ParticipantDashboard } from "@/components/dashboard/ParticipantDashboard";
 import { AdminDashboard } from "@/components/dashboard/AdminDashboard";
@@ -10,6 +11,9 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const user = await requireUser();
   const { denied } = await searchParams;
+  // Mentors and sponsors have one main screen each, so it is their home.
+  if (user.role === "MENTOR") redirect("/mentor");
+  if (user.role === "SPONSOR") redirect("/sponsor");
   return (
     <>
       {denied && (

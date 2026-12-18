@@ -28,7 +28,7 @@ async function main() {
   console.log("Clearing existing data…");
   await prisma.$transaction([
     prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.certificate.deleteMany(),
-    prisma.hackathon.deleteMany(), prisma.passwordResetToken.deleteMany(), prisma.user.deleteMany(),
+    prisma.hackathon.deleteMany(), prisma.passwordResetToken.deleteMany(), prisma.user.deleteMany(), prisma.sponsor.deleteMany(),
   ]);
 
   const password = await bcrypt.hash("Password123", 12);
@@ -51,9 +51,25 @@ async function main() {
     ["Neha Joshi", ["Next.js", "TypeScript"]], ["Arjun Mehta", ["Rust", "WebAssembly"]], ["Sara Ali", ["Data viz", "D3"]],
     ["Dev Patel", ["Solidity", "Web3"]], ["Tara Singh", ["Swift", "iOS"]], ["Omar Farooq", ["Kotlin", "Android"]],
   ] as const;
+  const profiles: [string[], "BEGINNER" | "INTERMEDIATE" | "ADVANCED", string][] = [
+    [["Health", "Accessibility"], "ADVANCED", "Frontend"], [["Fintech", "Open data"], "INTERMEDIATE", "Backend"], [["Health", "Climate"], "ADVANCED", "ML"],
+    [["Fintech", "Education"], "BEGINNER", "Mobile"], [["Education", "Health"], "INTERMEDIATE", "Design"], [["Climate", "Infrastructure"], "ADVANCED", "DevOps"],
+    [["Fintech", "Developer tools"], "INTERMEDIATE", "Full stack"], [["Developer tools", "Climate"], "ADVANCED", "Systems"], [["Climate", "Civic tech"], "BEGINNER", "Data"],
+    [["Fintech", "Web3"], "INTERMEDIATE", "Smart contracts"], [["Health", "Education"], "BEGINNER", "Mobile"], [["Education", "Civic tech"], "INTERMEDIATE", "Mobile"],
+  ];
   const participants = await Promise.all(
-    people.map(([name, skills], i) => mk(name, `participant${i + 1}@hacknexus.dev`, "PARTICIPANT", { skills: [...skills], organization: i % 2 ? "IIT Bombay" : "BITS Pilani" })),
+    people.map(([name, skills], i) =>
+      mk(name, `participant${i + 1}@hacknexus.dev`, "PARTICIPANT", {
+        skills: [...skills], organization: i % 2 ? "IIT Bombay" : "BITS Pilani",
+        interests: profiles[i]![0], experienceLevel: profiles[i]![1], preferredRole: profiles[i]![2], shareWithSponsors: i % 3 !== 2,
+      }),
+    ),
   );
+  const mentors = await Promise.all([
+    mk("Leela Menon", "mentor1@hacknexus.dev", "MENTOR", { organization: "Former CTO, ClinicFlow", skills: ["Product", "Health tech", "Pitching"], bio: "Helps teams cut scope and tell a clear story." }),
+    mk("Jonas Weber", "mentor2@hacknexus.dev", "MENTOR", { organization: "Staff engineer", skills: ["Backend", "PostgreSQL", "ML ops"], bio: "Debugging, data models and getting demos to run." }),
+  ]);
+  const sponsorRep = await mk("Maya Sponsor", "sponsor1@hacknexus.dev", "SPONSOR");
 
   // ── 1. Finished event with published results ──────────────────────────
   const past = await prisma.hackathon.create({
@@ -200,6 +216,69 @@ async function main() {
     ],
   });
 
+  // Mentors on the live event: office hours and a request
+  await prisma.eventStaff.createMany({
+    data: [
+      { hackathonId: live.id, userId: mentors[0]!.id, role: "MENTOR", responsibilities: "Product and pitching" },
+      { hackathonId: live.id, userId: mentors[1]!.id, role: "MENTOR", responsibilities: "Backend and data" },
+    ],
+  });
+  const slotStart = Math.ceil(Date.now() / (30 * 60_000)) * 30 * 60_000;
+  await prisma.mentorSession.createMany({
+    data: [0, 1, 2, 3].flatMap((n) => [
+      { hackathonId: live.id, mentorId: mentors[0]!.id, startsAt: new Date(slotStart + (2 + n * 0.5) * HOUR), endsAt: new Date(slotStart + (2.5 + n * 0.5) * HOUR), topic: "Pitch and scope", location: "Room 204" },
+      { hackathonId: live.id, mentorId: mentors[1]!.id, startsAt: new Date(slotStart + (4 + n * 0.5) * HOUR), endsAt: new Date(slotStart + (4.5 + n * 0.5) * HOUR), topic: "Backend help", location: "Room 204 or online" },
+    ]),
+  });
+  const firstSlot = await prisma.mentorSession.findFirst({ where: { hackathonId: live.id, mentorId: mentors[0]!.id }, orderBy: { startsAt: "asc" } });
+  await prisma.mentorSession.update({ where: { id: firstSlot!.id }, data: { teamId: liveTeams[0]!.id, bookedAt: new Date() } });
+  await prisma.mentorRequest.create({
+    data: { hackathonId: live.id, teamId: liveTeams[1]!.id, requesterId: participants[3]!.id, topic: "Picking a database for offline sync", details: "We need the app to work without signal and sync later. SQLite on device and Postgres on the server, or something simpler?" },
+  });
+
+  // Schedule and FAQ for the live event
+  const ls = live.startsAt.getTime();
+  await prisma.scheduleItem.createMany({
+    data: [
+      { title: "Opening ceremony", kind: "CEREMONY", startsAt: new Date(ls), endsAt: new Date(ls + 0.5 * HOUR), location: "Campus Auditorium" },
+      { title: "Team formation", kind: "OTHER", startsAt: new Date(ls + 0.5 * HOUR), endsAt: new Date(ls + 1.5 * HOUR), location: "Auditorium foyer" },
+      { title: "Lunch", kind: "MEAL", startsAt: new Date(ls + 4 * HOUR), endsAt: new Date(ls + 5 * HOUR), location: "Cafeteria" },
+      { title: "Workshop: shipping a demo that works", kind: "WORKSHOP", startsAt: new Date(ls + 5 * HOUR), endsAt: new Date(ls + 6 * HOUR), location: "Room 101" },
+      { title: "Mentor office hours", kind: "MENTORING", startsAt: new Date(ls + 8 * HOUR), endsAt: new Date(ls + 12 * HOUR), location: "Room 204", description: "Book a slot from your event space." },
+      { title: "Dinner", kind: "MEAL", startsAt: new Date(ls + 11 * HOUR), endsAt: new Date(ls + 12 * HOUR), location: "Cafeteria" },
+      { title: "Midnight snacks and quiz", kind: "SOCIAL", startsAt: new Date(ls + 18 * HOUR), endsAt: new Date(ls + 19 * HOUR), location: "Auditorium foyer" },
+      { title: "Submissions close", kind: "DEADLINE", startsAt: live.submissionDeadline },
+      { title: "Judging", kind: "JUDGING", startsAt: new Date(live.submissionDeadline.getTime() + 0.25 * HOUR), endsAt: new Date(live.endsAt.getTime() - HOUR), location: "Expo hall" },
+      { title: "Closing ceremony and results", kind: "CEREMONY", startsAt: new Date(live.endsAt.getTime() - HOUR), endsAt: live.endsAt, location: "Campus Auditorium" },
+    ].map((x) => ({ ...x, hackathonId: live.id })) as Prisma.ScheduleItemCreateManyInput[],
+  });
+  await prisma.faqEntry.createMany({
+    data: [
+      { question: "Can we use code we wrote before the event?", answer: "Open-source libraries and boilerplate are fine. The project itself must be built during the 48 hours; say in your submission what you reused." },
+      { question: "Is there Wi-Fi and power at the tables?", answer: "Yes. Network: NexusHack, password on your badge. Every table has a power strip; bring your own adapters." },
+      { question: "Can online participants win prizes?", answer: "Yes. Online and in-person teams are judged together on the same criteria." },
+    ].map((x, order) => ({ ...x, order, hackathonId: live.id })),
+  });
+
+  // Sponsors
+  const [lumen, fernbank, quarry] = await Promise.all([
+    prisma.sponsor.create({ data: { name: "Lumen Cloud", description: "Managed Postgres and edge functions for teams that ship fast.", websiteUrl: "https://example.com/lumen", brandColor: "#2B59C3" } }),
+    prisma.sponsor.create({ data: { name: "Fernbank Capital", description: "Early-stage fund backing student founders.", websiteUrl: "https://example.com/fernbank", brandColor: "#7A3E9D" } }),
+    prisma.sponsor.create({ data: { name: "Quarry Labs", description: "Developer tools for data teams.", websiteUrl: "https://example.com/quarry", brandColor: "#C2571A" } }),
+  ]);
+  await prisma.user.update({ where: { id: sponsorRep.id }, data: { sponsorId: lumen.id } });
+  const lumenLive = await prisma.hackathonSponsor.create({ data: { hackathonId: live.id, sponsorId: lumen.id, tier: "TITLE", prize: "₹1,00,000 and a year of credits for the best use of Lumen", challenge: "Build something that keeps working offline and syncs cleanly when the network returns.", perks: "Credits for every team; interviews for standout builders" } });
+  await prisma.hackathonSponsor.createMany({
+    data: [
+      { hackathonId: live.id, sponsorId: fernbank.id, tier: "GOLD", prize: "Pre-seed office hours for the top fintech team", order: 1 },
+      { hackathonId: live.id, sponsorId: quarry.id, tier: "SILVER", order: 2 },
+      { hackathonId: upcoming.id, sponsorId: lumen.id, tier: "PARTNER" },
+    ],
+  });
+  await prisma.sponsorEvent.createMany({
+    data: [...Array(42)].map((_, i) => ({ hackathonId: live.id, hackathonSponsorId: lumenLive.id, kind: i < 34 ? "view" : "click" })),
+  });
+
   // Upcoming: 4 of 8 seats taken
   await register(upcoming, participants.slice(8, 12), "APPROVED", 2);
 
@@ -214,6 +293,7 @@ async function main() {
 
   console.log("✔ Seeded. Sign in with any of these (password: Password123):");
   console.log("  admin@hacknexus.dev · judge1@hacknexus.dev · volunteer1@hacknexus.dev · participant1@hacknexus.dev");
+  console.log("  mentor1@hacknexus.dev · sponsor1@hacknexus.dev");
 }
 
 main()

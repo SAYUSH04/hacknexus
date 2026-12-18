@@ -182,7 +182,7 @@ export async function assignStaff(
   ]);
   if (!hackathon) throw notFound("Hackathon not found.");
   if (!user) throw notFound("No account uses that email. Ask them to sign up first.");
-  const allowed = input.role === "JUDGE" ? ["JUDGE", "ADMIN"] : ["VOLUNTEER", "ADMIN"];
+  const allowed = [input.role, "ADMIN"];
   if (!allowed.includes(user.role)) {
     throw badRequest(`${user.name} needs the ${input.role.toLowerCase()} role first. Change it under Users.`);
   }
@@ -195,10 +195,10 @@ export async function assignStaff(
     data: { hackathonId, userId: user.id, role: input.role, responsibilities: input.responsibilities },
   });
   await notify(user.id, {
-    type: input.role === "JUDGE" ? "JUDGING" : "VOLUNTEER",
+    type: input.role === "JUDGE" ? "JUDGING" : input.role === "MENTOR" ? "MENTORING" : "VOLUNTEER",
     title: `You're a ${input.role.toLowerCase()} for ${hackathon.title}`,
     body: input.responsibilities ?? undefined,
-    link: input.role === "JUDGE" ? "/judge" : "/volunteer",
+    link: input.role === "JUDGE" ? "/judge" : input.role === "MENTOR" ? `/mentor/${hackathonId}` : "/volunteer",
   });
   await audit(actor.id, "staff.assign", "Hackathon", hackathonId, { userId: user.id, role: input.role });
   return staff;
