@@ -7,7 +7,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
   const { token } = await searchParams;
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight">Choose a new password</h1>
       <p className="mb-8 mt-1.5 text-sm text-muted">Reset links work once and expire after 30 minutes.</p>
       {token ? (
         <ResetPasswordForm token={token} />

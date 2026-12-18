@@ -15,7 +15,7 @@ export type ScheduleEntry = {
 };
 
 const KIND_STYLE: Record<string, string> = {
-  CEREMONY: "bg-ink text-white",
+  CEREMONY: "bg-lilac text-ink",
   WORKSHOP: "bg-info-soft text-info",
   MEAL: "bg-warning-soft text-warning",
   MENTORING: "bg-brand-soft text-brand-ink",

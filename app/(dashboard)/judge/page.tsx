@@ -26,7 +26,7 @@ export default async function JudgeQueuePage() {
       ) : (
         [...byEvent.values()].map((items) => (
           <section key={items[0]!.hackathon.id} className="mb-8">
-            <h2 className="mb-3 text-[15px] font-semibold">{items[0]!.hackathon.title}</h2>
+            <h2 className="mb-3 text-[15px] font-bold">{items[0]!.hackathon.title}</h2>
             <div className="overflow-hidden rounded-lg border border-line bg-surface">
               <Table>
                 <THead><tr><TH>Project</TH><TH>Track</TH><TH>Tech</TH><TH>Status</TH><TH /></tr></THead>

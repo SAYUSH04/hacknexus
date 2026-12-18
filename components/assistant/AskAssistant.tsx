@@ -54,7 +54,7 @@ export function AskAssistant({ hackathonId, signedIn, loginHref, aiEnabled }: { 
         )}
         {turns.map((t, i) => (
           <div key={i} className="space-y-1.5 text-sm">
-            <p className="ml-auto w-fit max-w-[85%] rounded-lg rounded-br-sm bg-ink px-3 py-1.5 text-white">{t.q}</p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-lg rounded-br-sm border border-frame/40 bg-brand-pastel px-3 py-1.5 text-ink">{t.q}</p>
             {t.a ? (
               <div className={cn("max-w-[92%] rounded-lg rounded-bl-sm px-3 py-2", t.a.answered ? "bg-sunken" : "bg-warning-soft")}>
                 <p className="prose-plain text-ink-2">{t.a.answer}</p>

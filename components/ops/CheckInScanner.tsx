@@ -192,7 +192,7 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
               <p className="text-sm">Camera is off</p>
             </div>
           )}
-          {scanning && <div className="pointer-events-none absolute inset-[18%] rounded-xl border-2 border-[#2bd4a4]/80" />}
+          {scanning && <div className="pointer-events-none absolute inset-[18%] rounded-xl border-2 border-lime" />}
           <canvas ref={canvasRef} className="hidden" />
         </div>
         <div className="mt-3 flex gap-2">

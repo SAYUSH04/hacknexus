@@ -25,7 +25,7 @@ export default async function AdminCertificatesPage({ params }: { params: Promis
           <IssueCertificates hackathonId={id} disabled={!h.resultsPublishedAt} />
         </CardHeader>
         <CardContent className="text-[13px] text-muted">
-          {!h.resultsPublishedAt ? "Publish results first, under Judging & results." : <>Template: signed by <b className="text-ink">{h.certificateSignatory ?? "Organising Committee"}</b>, accent <span className="inline-block size-3 rounded-sm align-middle" style={{ background: h.certificateAccent ?? "#0E7C66" }} />. Change it under <Link className="underline" href={`/admin/hackathons/${id}/edit`}>Details</Link>.</>}
+          {!h.resultsPublishedAt ? "Publish results first, under Judging & results." : <>Template: signed by <b className="text-ink">{h.certificateSignatory ?? "Organising Committee"}</b>, accent <span className="inline-block size-3 rounded-sm align-middle" style={{ background: h.certificateAccent ?? "#4B58C8" }} />. Change it under <Link className="underline" href={`/admin/hackathons/${id}/edit`}>Details</Link>.</>}
         </CardContent>
       </Card>
       {certs.length > 0 && (

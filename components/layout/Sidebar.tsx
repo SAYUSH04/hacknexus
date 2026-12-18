@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/common/logo";
+import { PixelIcon } from "@/components/common/retro";
 import type { NavGroup } from "./nav";
 
 const ICONS = {
@@ -18,28 +19,29 @@ export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup
   const pathname = usePathname();
   return (
     <>
-      <div className={cn("fixed inset-0 z-40 bg-ink/40 lg:hidden", open ? "block" : "hidden")} onClick={onClose} aria-hidden />
+      <div className={cn("fixed inset-0 z-40 bg-ink/25 lg:hidden", open ? "block" : "hidden")} onClick={onClose} aria-hidden />
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-night text-white transition-transform lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-[1.5px] border-frame bg-[linear-gradient(180deg,#eceaff_0%,#f3eefc_100%)] transition-transform lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
         <div className="flex h-14 items-center justify-between px-5">
-          <Logo href="/dashboard" invert />
-          <button onClick={onClose} className="rounded p-1 text-white/60 hover:text-white lg:hidden" aria-label="Close menu">
+          <Logo href="/dashboard" />
+          <button onClick={onClose} className="rounded p-1 text-muted hover:text-ink lg:hidden" aria-label="Close menu">
             <X className="size-4" />
           </button>
         </div>
-        <div className="px-5 pb-3">
-          <span className="rounded-full border border-night-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-white/50">
-            {roleLabel}
+        <div className="px-5 pb-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-frame/60 bg-surface px-2.5 py-0.5 font-pixel text-[12px] text-ink-2">
+            <span className="size-1.5 rounded-full bg-[#7fcf9a]" aria-hidden />
+            {roleLabel}.mode
           </span>
         </div>
-        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
           {groups.map((g, i) => (
             <div key={i}>
-              {g.label && <p className="mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-white/35">{g.label}</p>}
+              {g.label && <p className="mb-1.5 px-2 font-pixel text-[12px] text-faint">{g.label.toLowerCase()}/</p>}
               <ul className="space-y-0.5">
                 {g.items.map((item) => {
                   const Icon = ICONS[item.icon as keyof typeof ICONS] ?? LayoutGrid;
@@ -49,12 +51,17 @@ export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup
                       <Link
                         href={item.href}
                         onClick={onClose}
+                        aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px] transition-colors",
-                          active ? "bg-white/10 text-white" : "text-white/60 hover:bg-white/5 hover:text-white",
+                          "flex items-center gap-2.5 rounded-md border-[1.5px] px-2 py-1.5 text-[13.5px] transition-colors",
+                          active
+                            ? "border-frame bg-surface font-semibold text-ink shadow-[2px_2px_0_var(--color-shade)]"
+                            : "border-transparent text-ink-2 hover:bg-white/60 hover:text-ink",
                         )}
                       >
-                        <Icon className={cn("size-4", active ? "text-[#2bd4a4]" : "")} />
+                        <span className={cn("grid size-6 place-items-center rounded-[5px]", active ? "bg-lime" : "")}>
+                          <Icon className="size-4" />
+                        </span>
                         {item.label}
                       </Link>
                     </li>
@@ -64,7 +71,10 @@ export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup
             </div>
           ))}
         </nav>
-        <div className="border-t border-night-line px-5 py-4 text-[11px] text-white/35">HackNexus · Hackathon OS</div>
+        <div className="flex items-center gap-2 border-t border-dashed border-line-strong px-5 py-3 font-pixel text-[12px] text-faint">
+          <PixelIcon name="heart" className="size-4" />
+          hacknexus v2.0
+        </div>
       </aside>
     </>
   );
