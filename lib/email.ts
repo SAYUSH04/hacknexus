@@ -5,6 +5,11 @@ import "server-only";
  * Without them (local development) it prints the message to the server log,
  * so flows like password reset still work end to end.
  */
+/** True when Resend is configured, so emails really leave the server. */
+export function emailEnabled() {
+  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+}
+
 export async function sendEmail({ to, subject, text }: { to: string; subject: string; text: string }) {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;

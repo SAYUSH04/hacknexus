@@ -9,7 +9,7 @@ export const POST = route(async (req) => {
   const { ids } = await parseBody(req, sponsorEngagementSchema);
   const key = `sponsor-view:${clientIp(req)}:${[...ids].sort().join(",")}`;
   try {
-    rateLimit(key, 1, 30 * 60_000);
+    await rateLimit(key, 1, 30 * 60_000);
   } catch {
     return ok({ counted: false });
   }

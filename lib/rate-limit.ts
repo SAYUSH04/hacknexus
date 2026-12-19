@@ -1,25 +1,30 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
 import { AppError } from "@/lib/errors";
 
 /**
- * Small fixed-window rate limiter kept in memory.
- * Good enough for a single server or a hackathon-sized deployment; for many
- * serverless instances, swap the Map for Redis (e.g. Upstash) with the same API.
+ * Fixed-window rate limiter stored in PostgreSQL, so every server instance
+ * (Vercel runs many) shares the same counters. One atomic upsert per call:
+ * a window that has expired starts again at 1.
  */
-const buckets = new Map<string, { count: number; resetAt: number }>();
+export async function rateLimit(key: string, limit: number, windowMs: number) {
+  const resetAt = new Date(Date.now() + windowMs);
+  const rows = await prisma.$queryRaw<{ count: number; resetAt: Date }[]>`
+    INSERT INTO "RateLimit" ("key", "count", "resetAt")
+    VALUES (${key}, 1, ${resetAt})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count"   = CASE WHEN "RateLimit"."resetAt" < NOW() THEN 1 ELSE "RateLimit"."count" + 1 END,
+      "resetAt" = CASE WHEN "RateLimit"."resetAt" < NOW() THEN EXCLUDED."resetAt" ELSE "RateLimit"."resetAt" END
+    RETURNING "count", "resetAt"`;
+  const row = rows[0];
 
-export function rateLimit(key: string, limit: number, windowMs: number) {
-  const now = Date.now();
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.resetAt < now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    if (buckets.size > 10_000) {
-      for (const [k, b] of buckets) if (b.resetAt < now) buckets.delete(k);
-    }
-    return;
+  // Now and then, clear out windows that ended more than a day ago.
+  if (Math.random() < 0.01) {
+    prisma.rateLimit.deleteMany({ where: { resetAt: { lt: new Date(Date.now() - 86_400_000) } } }).catch(() => {});
   }
-  bucket.count += 1;
-  if (bucket.count > limit) {
-    const seconds = Math.ceil((bucket.resetAt - now) / 1000);
+
+  if (row && row.count > limit) {
+    const seconds = Math.max(1, Math.ceil((row.resetAt.getTime() - Date.now()) / 1000));
     throw new AppError(429, `Too many attempts. Try again in ${seconds}s.`);
   }
 }

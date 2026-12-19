@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const POST = route<Ctx>(async (req, { params }) => {
   const user = await apiUser();
-  rateLimit(`mentor-book:${user.id}`, 20, 60 * 60_000);
+  await rateLimit(`mentor-book:${user.id}`, 20, 60 * 60_000);
   const { id } = await params;
   const { teamId } = await parseBody(req, bookSessionSchema);
   await bookSlot(user, id, teamId);

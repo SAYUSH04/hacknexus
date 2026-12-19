@@ -125,8 +125,8 @@ function contextDocument(h: Ctx) {
 const replySchema = z.object({ answer: z.string().min(1).max(3000), answered: z.boolean(), sources: z.array(z.string().max(80)).max(6) });
 
 export async function askAssistant(user: CurrentUser, hackathonId: string, question: string): Promise<AssistantAnswer> {
-  rateLimit(`assistant:${user.id}`, 8, 5 * 60_000);
-  rateLimit(`assistant-event:${hackathonId}`, 300, 60 * 60_000);
+  await rateLimit(`assistant:${user.id}`, 8, 5 * 60_000);
+  await rateLimit(`assistant-event:${hackathonId}`, 300, 60 * 60_000);
   const h = await eventContext(hackathonId);
   if (h.status === "DRAFT" && user.role !== "ADMIN") throw notFound("Hackathon not found.");
 

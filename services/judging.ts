@@ -284,6 +284,7 @@ export async function publishResults(
   await notify(participants.map((p) => p.userId), {
     type: "RESULT",
     title: `Results are out for ${h.title}`,
+    email: true,
     body: "See the final leaderboard and winners.",
     link: `/hackathons/${h.slug}/results`,
   });

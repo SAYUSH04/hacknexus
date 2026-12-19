@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import { maybeSendReminders } from "@/services/reminders";
 
 /**
  * Server-Sent Events stream of the signed-in user's unread count.
@@ -10,6 +11,9 @@ import { prisma } from "@/lib/prisma";
 export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
+  // Every open tab keeps this stream alive, so it doubles as a cheap clock
+  // for deadline reminders (throttled, and each reminder is sent once).
+  maybeSendReminders();
 
   const encoder = new TextEncoder();
   let last = -1;

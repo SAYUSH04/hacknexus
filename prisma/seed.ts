@@ -27,7 +27,7 @@ const CRITERIA = [
 async function main() {
   console.log("Clearing existing data…");
   await prisma.$transaction([
-    prisma.auditLog.deleteMany(), prisma.notification.deleteMany(), prisma.certificate.deleteMany(),
+    prisma.auditLog.deleteMany(), prisma.rateLimit.deleteMany(), prisma.notification.deleteMany(), prisma.certificate.deleteMany(),
     prisma.hackathon.deleteMany(), prisma.passwordResetToken.deleteMany(), prisma.user.deleteMany(), prisma.sponsor.deleteMany(),
   ]);
 

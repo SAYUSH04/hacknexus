@@ -63,7 +63,7 @@ export async function registerForHackathon(
       };
       await notify(
         user.id,
-        { type: "REGISTRATION", title: `${h.title}: ${status.toLowerCase()}`, body: messages[status], link: `/hackathons/${h.slug}` },
+        { type: "REGISTRATION", title: `${h.title}: ${status.toLowerCase()}`, body: messages[status], link: `/hackathons/${h.slug}`, email: true },
         tx,
       );
       return registration;
@@ -132,6 +132,7 @@ export async function promoteFromWaitlist(tx: Prisma.TransactionClient, hackatho
       {
         type: "REGISTRATION",
         title: `A spot opened at ${h.title}`,
+        email: true,
         body: status === "APPROVED" ? "You've been moved off the waitlist and you're in." : "You're off the waitlist and awaiting approval.",
         link: `/hackathons/${h.slug}`,
       },
@@ -177,6 +178,7 @@ export async function decideRegistrations(
       {
         type: "REGISTRATION",
         title: titles[status]!,
+        email: true,
         body: note ?? (status === "APPROVED" ? "Next step: form or join a team." : undefined),
         link: `/hackathons/${h.slug}`,
       },

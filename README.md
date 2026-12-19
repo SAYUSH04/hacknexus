@@ -71,7 +71,9 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
    - `DIRECT_URL` = Neon direct string
    - `AUTH_SECRET` = output of `npx auth secret`
    - `APP_URL` = `https://your-project.vercel.app` (or your domain)
-   - Optional: `RESEND_API_KEY` + `EMAIL_FROM`, `CLOUDINARY_*`, `ANTHROPIC_API_KEY` (AI helpers; everything works without it)
+   - `CRON_SECRET` = any long random string (protects the daily reminder job in `vercel.json`)
+   - Recommended: `RESEND_API_KEY` + `EMAIL_FROM` so password resets and key notifications are emailed. `EMAIL_FROM` must use a domain you verified in Resend (the `onboarding@resend.dev` test sender only reaches your own address).
+   - Optional: `CLOUDINARY_*`, `ANTHROPIC_API_KEY` (AI helpers; everything works without it)
 4. **Deploy.** The `vercel-build` script (`scripts/vercel-build.mjs`) runs `prisma migrate deploy`, so tables are created automatically. Production builds stop with a clear message if `DATABASE_URL` is missing; preview builds skip migrations instead.
 5. **Create your admin:** register on the live site, then from your machine run
    `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
@@ -131,5 +133,22 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md]
 | `npm run db:seed` | Reset and load demo data |
 | `npm run db:studio` | Browse the database |
 | `npm run make-admin -- email` | Promote an account to admin |
+| `npm run test:e2e` | End-to-end tests (needs a seeded DB and `npm start` running; see below) |
+
+### Tests
+
+`tests/e2e/` has three browser suites (core journeys, API/permission checks, and the mentor/sponsor/AI features), about 100 checks in all. They run on every pull request in GitHub Actions (`.github/workflows/ci.yml`). To run them locally:
+
+```bash
+npm run db:seed          # wipes the database
+npm run build && npm start
+npm run test:e2e         # in another terminal
+```
+
+Screenshots and other artifacts go to your temp folder (`hacknexus-e2e`).
+
+### Reminders
+
+Teams that haven't made a final submission get a reminder 24 hours and 1 hour before the deadline, in the app and by email when email is set up. Reminders are checked whenever someone has HackNexus open (at most every 5 minutes) and once a day by Vercel Cron, and each one is sent only once.
 
 The original PHP prototype is kept in `legacy/` for reference and is not used by the app.
