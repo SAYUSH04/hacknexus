@@ -105,7 +105,7 @@ export function comparePairs(subs: Sub[], problemText: Map<string, string>) {
 
 /** Re-runs the check for one event. Keeps human reviews; drops stale unreviewed flags. */
 export async function scanSimilarity(actor: CurrentUser, hackathonId: string) {
-  rateLimit(`similarity:${hackathonId}`, 10, 10 * 60_000);
+  await rateLimit(`similarity:${hackathonId}`, 10, 10 * 60_000);
   const h = await prisma.hackathon.findUnique({ where: { id: hackathonId }, include: { problemStatements: true } });
   if (!h) throw notFound("Hackathon not found.");
   const subs = await prisma.submission.findMany({
@@ -157,7 +157,7 @@ const summarySchema = z.object({ summary: z.string().min(1).max(1500) });
 
 /** A neutral side-by-side summary to speed up a human review. Never a verdict. */
 export async function explainFlag(actor: CurrentUser, flagId: string) {
-  rateLimit(`similarity-ai:${actor.id}`, 20, 10 * 60_000);
+  await rateLimit(`similarity-ai:${actor.id}`, 20, 10 * 60_000);
   const flag = await prisma.similarityFlag.findUnique({ where: { id: flagId }, include: { submissionA: true, submissionB: true } });
   if (!flag) throw notFound("Flag not found.");
   if (!aiEnabled()) return flag;

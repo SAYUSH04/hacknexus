@@ -6,7 +6,7 @@ import { createPasswordReset } from "@/services/users";
 import { appUrl, sendEmail } from "@/lib/email";
 
 export const POST = route(async (req) => {
-  rateLimit(`forgot:${clientIp(req)}`, 5, 15 * 60 * 1000);
+  await rateLimit(`forgot:${clientIp(req)}`, 5, 15 * 60 * 1000);
   const { email } = await parseBody(req, forgotPasswordSchema);
   const user = await prisma.user.findUnique({ where: { email } });
   // Same response whether or not the account exists, so emails can't be probed.

@@ -10,7 +10,7 @@
 | CSRF | Same-origin check on all state-changing API requests, SameSite cookies, Auth.js CSRF tokens on its own endpoints |
 | XSS | React escaping; user text rendered as plain text; user links only rendered if http(s) and opened with `rel="noopener noreferrer nofollow"`; strict Content-Security-Policy |
 | Clickjacking / sniffing | `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`; HSTS in production |
-| Rate limiting | Login, sign-up, password reset/change, registration, invites, help requests and uploads (in-memory; use Redis when running many instances) |
+| Rate limiting | Login (per address+account and per account), sign-up, password reset/change, registration, invites, help requests, uploads and AI calls. Counters live in PostgreSQL (`RateLimit`), so they hold across every serverless instance. |
 | Account enumeration | Login and forgot-password give the same response whether or not an account exists; login timing equalised |
 | Reset tokens | 32 random bytes, only a SHA-256 hash stored, single use, 30-minute expiry |
 | Uploads | Size limits; file type detected from the file's bytes (not the browser's claim); only PNG/JPEG/WebP/PDF; served with `nosniff` and a sandboxing CSP |

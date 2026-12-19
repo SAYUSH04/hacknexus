@@ -13,7 +13,7 @@ export const GET = route<{ params: Promise<{ hsId: string }> }>(async (req, { pa
   const target = safeUrl(hs?.sponsor.websiteUrl);
   if (!hs || !target) throw notFound("Sponsor link not found.");
   try {
-    rateLimit(`sponsor-click:${clientIp(req)}:${hsId}`, 1, 30 * 60_000);
+    await rateLimit(`sponsor-click:${clientIp(req)}:${hsId}`, 1, 30 * 60_000);
     await recordEngagement([hsId], "click");
   } catch {
     // Repeat clicks still redirect; they just aren't counted twice.

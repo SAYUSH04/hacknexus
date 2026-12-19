@@ -6,7 +6,7 @@ import { inviteToTeam } from "@/services/teams";
 
 export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   const user = await apiUser();
-  rateLimit(`invite:${user.id}`, 30, 60 * 60 * 1000);
+  await rateLimit(`invite:${user.id}`, 30, 60 * 60 * 1000);
   const { id } = await params;
   const { email, userId, message } = await parseBody(req, inviteSchema);
   const invite = await inviteToTeam(user, id, { email, userId }, message);

@@ -7,7 +7,7 @@ import { storeFile, UPLOAD_PURPOSES, validateUpload, type UploadPurpose } from "
 
 export const POST = route(async (req) => {
   const user = await apiUser();
-  rateLimit(`upload:${user.id}`, 30, 60 * 60 * 1000);
+  await rateLimit(`upload:${user.id}`, 30, 60 * 60 * 1000);
   const form = await req.formData().catch(() => null);
   if (!form) throw badRequest("Send the file as multipart form data.");
   const purpose = String(form.get("purpose") ?? "") as UploadPurpose;

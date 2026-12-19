@@ -55,6 +55,7 @@ export async function issueCertificates(actor: CurrentUser, hackathonId: string)
   await notify(recipients, {
     type: "CERTIFICATE",
     title: `Your ${h.title} certificate is ready`,
+    email: true,
     body: "Download it or share the verification link.",
     link: "/my/certificates",
   });

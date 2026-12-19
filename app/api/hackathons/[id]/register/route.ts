@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const POST = route<Ctx>(async (req, { params }) => {
   const user = await apiUser();
-  rateLimit(`reg:${user.id}`, 20, 60 * 60 * 1000);
+  await rateLimit(`reg:${user.id}`, 20, 60 * 60 * 1000);
   const { id } = await params;
   const registration = await registerForHackathon(user, id, await parseBody(req, registrationSchema));
   return ok({ registration: { id: registration.id, status: registration.status } }, 201);

@@ -388,6 +388,7 @@ model Team {
   helpRequests   HelpRequest[]
   mentorSessions MentorSession[]
   mentorRequests MentorRequest[]
+  reminders      SubmissionReminder[]
 
   @@unique([hackathonId, name])
 }
@@ -854,4 +855,25 @@ model SimilarityFlag {
 
   @@unique([submissionAId, submissionBId])
   @@index([hackathonId, status])
+}
+
+/// Fixed-window rate-limit counters, shared by every server instance.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+/// One row per team and reminder kind, so a reminder is never sent twice.
+model SubmissionReminder {
+  id     String   @id @default(cuid())
+  teamId String
+  kind   String
+  sentAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, kind])
 }

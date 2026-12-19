@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardCheck, FileCode2, Gavel, Plus, Trophy, UserCheck, Users, UsersRound } from "lucide-react";
+import { ClipboardCheck, FileCode2, Gavel, MailWarning, Plus, Trophy, UserCheck, Users, UsersRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import type { CurrentUser } from "@/lib/auth/session";
 import { platformStats } from "@/services/analytics";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { percent } from "@/lib/utils";
+import { emailEnabled } from "@/lib/email";
 
 export async function AdminDashboard({ user }: { user: CurrentUser }) {
   const [stats, hackathons, recent] = await Promise.all([
@@ -43,6 +44,16 @@ export async function AdminDashboard({ user }: { user: CurrentUser }) {
           </Button>
         }
       />
+      {!emailEnabled() && (
+        <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border-[1.5px] border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
+          <MailWarning className="mt-0.5 size-4 shrink-0 text-warning" />
+          <p>
+            <b className="text-ink">Email isn&apos;t set up.</b> Notifications only appear inside HackNexus, and password reset links are written to the
+            server log instead of being emailed. Add <code className="font-mono text-[12px]">RESEND_API_KEY</code> and{" "}
+            <code className="font-mono text-[12px]">EMAIL_FROM</code> in your hosting settings to turn email on. Until then, you can create reset links under Users &amp; roles.
+          </p>
+        </div>
+      )}
       <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Hackathons" value={stats.hackathons} hint={`${stats.published} published`} icon={Trophy} href="/admin/hackathons" />
         <StatCard label="Participants" value={stats.participants} hint={`${stats.users} accounts total`} icon={Users} href="/admin/users" />

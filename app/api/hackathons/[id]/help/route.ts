@@ -6,7 +6,7 @@ import { createHelpRequest } from "@/services/operations";
 
 export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   const user = await apiUser();
-  rateLimit(`help:${user.id}`, 10, 60 * 60 * 1000);
+  await rateLimit(`help:${user.id}`, 10, 60 * 60 * 1000);
   const { id } = await params;
   return ok({ request: await createHelpRequest(user, id, await parseBody(req, helpRequestSchema)) }, 201);
 });

@@ -30,7 +30,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const ip = request?.headers?.get("x-forwarded-for")?.split(",")[0] ?? "local";
         try {
-          rateLimit(`login:${ip}:${email}`, 8, 10 * 60 * 1000);
+          await rateLimit(`login:${ip}:${email}`, 8, 10 * 60 * 1000);
+          // Also cap attempts on one account from any number of addresses.
+          await rateLimit(`login-account:${email}`, 30, 15 * 60 * 1000);
         } catch {
           throw new TooManyAttempts();
         }

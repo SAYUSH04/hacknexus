@@ -56,4 +56,4 @@ Flags are never automatic penalties: an organizer marks each one cleared or need
 
 ## Not built yet
 
-Email notifications for every event (only password reset emails exist today); Redis-backed rate limiting for multi-instance deployments.
+Email for every notification type (today: password reset, registration decisions, team invites, deadline reminders, results and certificates). Advanced cross-event analytics and multi-organization (SaaS) support.

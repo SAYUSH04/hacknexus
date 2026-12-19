@@ -127,6 +127,7 @@ export async function inviteToTeam(
   await notify(invitee.id, {
     type: "TEAM",
     title: `${user.name} invited you to join ${team.name}`,
+    email: true,
     body: message ?? `For ${team.hackathon.title}.`,
     link: "/teams",
   });

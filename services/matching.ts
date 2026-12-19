@@ -163,7 +163,7 @@ export async function suggestTeammates(user: CurrentUser, teamId: string, useAi:
   });
   if (!team) throw notFound("Team not found.");
   if (!team.members.some((m) => m.userId === user.id) && user.role !== "ADMIN") throw forbidden();
-  if (useAi) rateLimit(`match-ai:${user.id}`, 6, 10 * 60_000);
+  if (useAi) await rateLimit(`match-ai:${user.id}`, 6, 10 * 60_000);
 
   const h = team.hackathon;
   const openSlots = h.maxTeamSize - team.members.length - team.invitations.length;
@@ -209,7 +209,7 @@ export async function suggestTeams(user: CurrentUser, hackathonId: string, useAi
   ]);
   if (!me || !h) throw notFound("Hackathon not found.");
   if (!reg || !["APPROVED", "PENDING"].includes(reg.status)) throw badRequest("Register for this event to see team suggestions.");
-  if (useAi) rateLimit(`match-ai:${user.id}`, 6, 10 * 60_000);
+  if (useAi) await rateLimit(`match-ai:${user.id}`, 6, 10 * 60_000);
 
   const teams = await prisma.team.findMany({
     where: { hackathonId, lookingForMembers: true, members: { none: { userId: user.id } } },
