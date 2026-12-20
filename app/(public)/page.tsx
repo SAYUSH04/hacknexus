@@ -3,6 +3,7 @@ import { ArrowRight, Award, ClipboardCheck, Gavel, QrCode, UsersRound, FileCode2
 import { Button } from "@/components/ui/button";
 import { listPublicHackathons } from "@/services/hackathons";
 import { HackathonCard } from "@/components/public/HackathonCard";
+import { Mascot } from "@/components/common/mascot";
 import { Eyebrow, PixelIcon, Starburst, Sticker, Window, type Pastel } from "@/components/common/retro";
 
 const FEATURES: { icon: typeof Award; title: string; body: string; tone: Pastel }[] = [
@@ -70,6 +71,7 @@ export default async function HomePage() {
               </ul>
             </Window>
             <Sticker tone="pink" tilt={-6} className="absolute -bottom-5 -left-3">made for hackers ♥</Sticker>
+            <Mascot mood="wave" className="absolute -bottom-10 -right-4 z-10 size-28 sm:-right-10" title="Nexi, the HackNexus mascot" />
           </div>
         </div>
       </section>

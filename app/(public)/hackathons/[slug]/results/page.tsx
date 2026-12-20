@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getHackathonBySlug } from "@/services/hackathons";
 import { getPublishedResults } from "@/services/judging";
 import { Badge } from "@/components/ui/badge";
+import { Mascot } from "@/components/common/mascot";
 import { EmptyState } from "@/components/common/page";
 import { safeUrl } from "@/lib/utils";
 
@@ -20,7 +21,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <Link href={`/hackathons/${h.slug}`} className="text-sm text-muted hover:text-ink">← {h.title}</Link>
-      <h1 className="mt-3 text-3xl font-extrabold tracking-tight">Results</h1>
+      <h1 className="mt-3 flex items-center gap-3 text-3xl font-extrabold tracking-tight">{h.resultsPublishedAt && <Mascot mood="cheer" className="size-16 shrink-0" title="Nexi celebrating" />}Results</h1>
 
       {!h.resultsPublishedAt ? (
         <EmptyState className="mt-8" icon={Trophy} title="Results haven't been published yet" description="Judging may still be in progress. You'll be notified when they're out." />

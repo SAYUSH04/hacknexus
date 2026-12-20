@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Expand, Megaphone, Siren, WifiOff } from "lucide-react";
 import { PixelIcon, Starburst, Sticker, Window } from "@/components/common/retro";
 import { Mascot } from "@/components/common/mascot";
@@ -21,6 +21,11 @@ type Data = {
 };
 
 const POLL_MS = 3000;
+
+// The clock and "5 min ago" labels only render in the browser, so the server's
+// HTML never disagrees with the first client render.
+const noop = () => () => {};
+const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
 
 function useNow(offset: number) {
   const [now, setNow] = useState(() => Date.now() + offset);
@@ -60,6 +65,7 @@ export function ProjectorScreen({ slug, displayKey, initial }: { slug: string; d
   const [idle, setIdle] = useState(false);
   const now = useNow(offset);
   const idleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hydrated = useHydrated();
 
   const load = useCallback(async () => {
     try {
@@ -108,7 +114,7 @@ export function ProjectorScreen({ slug, displayKey, initial }: { slug: string; d
     );
   }
 
-  const clock = new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const clock = hydrated ? new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--:--";
 
   return (
     <main className={cn("relative flex h-screen flex-col overflow-hidden bg-canvas bg-grid p-[2.2vw] text-ink", idle && "cursor-none")}>
@@ -134,7 +140,7 @@ export function ProjectorScreen({ slug, displayKey, initial }: { slug: string; d
       </header>
 
       <div className="relative z-10 min-h-0 flex-1">
-        {data.mode === "results" ? <Results data={data} /> : data.mode === "message" && data.message ? <Message text={data.message} /> : <Auto data={data} now={now} />}
+        {data.mode === "results" ? <Results data={data} /> : data.mode === "message" && data.message ? <Message text={data.message} /> : <Auto data={data} now={now} hydrated={hydrated} />}
       </div>
 
       <footer className="relative z-10 mt-[1.2vw] flex items-center justify-between font-pixel text-[clamp(11px,0.95vw,20px)] text-muted">
@@ -154,7 +160,7 @@ export function ProjectorScreen({ slug, displayKey, initial }: { slug: string; d
   );
 }
 
-function Auto({ data, now }: { data: Data; now: number }) {
+function Auto({ data, now, hydrated }: { data: Data; now: number; hydrated: boolean }) {
   const target = data.countdown.target ? new Date(data.countdown.target).getTime() : null;
   const left = target ? target - now : 0;
   const t = split(left);
@@ -169,7 +175,9 @@ function Auto({ data, now }: { data: Data; now: number }) {
     <div className="grid h-full grid-cols-[1.55fr_1fr] gap-[1.6vw]">
       <Window title="countdown.exe" tone={urgentSoon ? "peach" : "lime"} className="flex flex-col shadow-[0.4vw_0.4vw_0_var(--color-frame)]" bodyClassName="flex flex-1 flex-col justify-center px-[3vw] py-[2vw]">
         <p className="font-pixel text-[clamp(18px,2.1vw,46px)] text-brand-ink">&gt; {data.countdown.label}</p>
-        {target && left > 0 ? (
+        {!hydrated ? (
+          <div className="mt-[1.4vw] h-[clamp(60px,10vw,260px)]" />
+        ) : target && left > 0 ? (
           <div className="mt-[1.4vw] flex items-end gap-[1.1vw]">
             {units.map((u, i) => (
               <div key={u.l} className="flex items-end gap-[1.1vw]">
@@ -211,7 +219,7 @@ function Auto({ data, now }: { data: Data; now: number }) {
                 <div className="flex items-center gap-2 font-pixel text-[clamp(11px,0.95vw,20px)] text-muted">
                   {a.urgent && <span className="rounded border border-danger/50 bg-danger-soft px-1.5 text-danger">URGENT</span>}
                   {i === 0 && !a.urgent && <span className="rounded border border-frame/40 bg-lime px-1.5 text-ink">NEW</span>}
-                  {ago(a.createdAt, now)}
+                  {hydrated ? ago(a.createdAt, now) : ""}
                 </div>
                 <p className="mt-1 font-display text-[clamp(18px,1.75vw,38px)] font-bold leading-tight">{a.title}</p>
                 <p className="mt-1 line-clamp-3 text-[clamp(13px,1.15vw,25px)] leading-snug text-ink-2">{a.body}</p>
@@ -246,7 +254,7 @@ function Results({ data }: { data: Data }) {
         <Starburst tone="lime" points={18} className="size-[22vw] animate-spin-slow">
           <span className="block font-pixel text-[3.6vw] leading-none">TOP {total || "?"}</span>
         </Starburst>
-        <p className="flex items-center gap-[1.5vw] font-display text-[clamp(40px,5.5vw,140px)] font-extrabold leading-none tracking-tight"><Mascot mood="think" className="size-[9vw]" />And the results are…</p>
+        <p className="flex items-center gap-[1.5vw] font-display text-[clamp(40px,5.5vw,140px)] font-extrabold leading-none tracking-tight"><Mascot mood="think" interactive={false} className="size-[9vw]" />And the results are…</p>
         {provisional && <Sticker tone="peach" tilt={-2} className="text-[clamp(12px,1.1vw,22px)]">ranking from judges&apos; scores so far</Sticker>}
       </div>
     );
@@ -257,7 +265,7 @@ function Results({ data }: { data: Data }) {
     <div className="grid h-full grid-cols-[1.7fr_1fr] gap-[1.6vw]">
       <div key={`${hero.place}-${hero.title}`} className="hnx-pop relative flex items-center justify-center">
         {hero.place === 1 && done && <Confetti />}
-        {hero.place === 1 && done && <Mascot mood="cheer" className="absolute -right-[1vw] -top-[2vw] z-30 size-[11vw]" />}
+        {hero.place === 1 && done && <Mascot mood="cheer" interactive={false} className="absolute -right-[1vw] -top-[2vw] z-30 size-[11vw]" />}
         <Window title={`${ordinal(hero.place).toLowerCase()}_place.exe`} tone={tone} className="relative w-full shadow-[0.5vw_0.5vw_0_var(--color-frame)]">
           <div className="flex items-center gap-[2.4vw] px-[3vw] py-[3.4vw]">
             <Starburst tone={tone} points={16} className="size-[15vw] shrink-0">
