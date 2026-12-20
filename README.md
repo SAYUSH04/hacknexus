@@ -74,6 +74,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
    - `CRON_SECRET` = any long random string (protects the daily reminder job in `vercel.json`)
    - Recommended: `RESEND_API_KEY` + `EMAIL_FROM` so password resets and key notifications are emailed. `EMAIL_FROM` must use a domain you verified in Resend (the `onboarding@resend.dev` test sender only reaches your own address).
    - Optional: `CLOUDINARY_*`, `ANTHROPIC_API_KEY` (AI helpers; everything works without it)
+   - **Region:** `vercel.json` runs the server functions in Singapore (`sin1`), next to a Neon database in `ap-southeast-1`. If your database lives elsewhere, change `regions` to the Vercel region closest to it: every page makes several database round trips, so a far-away region makes each one seconds slower.
 4. **Deploy.** The `vercel-build` script (`scripts/vercel-build.mjs`) runs `prisma migrate deploy`, so tables are created automatically. Production builds stop with a clear message if `DATABASE_URL` is missing; preview builds skip migrations instead.
 5. **Create your admin:** register on the live site, then from your machine run
    `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
@@ -81,6 +82,8 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
    To load demo data into production instead, run `npm run db:seed` the same way (it wipes the database).
 
 ### Pre-hackathon checklist
+
+**Automated rehearsal.** `tests/e2e/live-rehearsal.js` runs a whole mock event (setup, staff accounts, registration and approval, teams, desk check-in and walk-ins, help and mentor requests, submission, judging, results, certificates, plus a few permission checks) and loads every role's pages on the way. Everything it creates is named `[TEST]`/`TEST …` and uses `@hnx.local` addresses, which are never emailed. Locally: `npm run test:rehearsal` (server running, `DATABASE_URL` set). On the live site: sign out, open the site, paste the file into the browser console and run `await hnxRehearsal({ sponsorId: "<a sponsor id>" })`; it signs in as the demo accounts in turn and returns a log. Archive the test event afterwards.
 
 - [ ] Register, sign in, sign out, change password, reset password
 - [ ] As admin: create a hackathon, add tracks/criteria, add judges and volunteers, publish

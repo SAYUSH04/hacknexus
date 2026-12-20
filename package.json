@@ -15,6 +15,7 @@
     "db:studio": "prisma studio",
     "make-admin": "tsx scripts/make-admin.ts",
     "vercel-build": "node scripts/vercel-build.mjs",
+    "test:rehearsal": "node tests/e2e/rehearsal.cjs",
     "test:e2e": "node tests/e2e/core.cjs && node tests/e2e/api.cjs && npm run db:seed && node tests/e2e/features.cjs && npm run db:seed && node tests/e2e/staff.cjs"
   },
   "dependencies": {
