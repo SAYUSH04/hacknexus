@@ -121,7 +121,7 @@ export function WalkInForm({ hackathonId }: { hackathonId: string }) {
               <p className="flex items-center gap-2 font-mono">Password: <b>{done.tempPassword}</b>
                 <Button type="button" size="icon-sm" variant="ghost" aria-label="Copy password" onClick={() => navigator.clipboard.writeText(done.tempPassword!).then(() => toast.success("Copied"))}><Copy /></Button>
               </p>
-              <p className="text-xs text-muted">Shown once. Ask them to change it under Profile &amp; security.</p>
+              <p className="text-xs text-muted">Shown once. They choose their own password the first time they sign in.</p>
             </div>
           ) : (
             <p className="mt-1 text-muted">They already had an account, so they sign in with their own password.</p>

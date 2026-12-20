@@ -10,15 +10,18 @@ import { CheckInScanner } from "./CheckInScanner";
 import { TaskBoard } from "./TaskBoard";
 import { HelpQueue } from "./HelpQueue";
 import { AttendeeLookup, WalkInForm } from "./DeskTools";
+import { PerkScanner } from "./PerkScanner";
+import { listPerks } from "@/services/perks";
 
 /** Check-in, tasks, help queue and attendance log for one event. Shared by volunteers and admins. */
 export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string; user: CurrentUser }) {
-  const [summary, recent, tasks, help, volunteers] = await Promise.all([
+  const [summary, recent, tasks, help, volunteers, perks] = await Promise.all([
     attendanceSummary(hackathonId),
     recentAttendance(hackathonId, 15),
     listTasks(hackathonId),
     listHelpRequests(hackathonId),
     prisma.eventStaff.findMany({ where: { hackathonId, role: "VOLUNTEER" }, include: { user: { select: { id: true, name: true } } } }),
+    listPerks(hackathonId),
   ]);
   const openHelp = help.filter((h) => h.status !== "RESOLVED").length;
   return (
@@ -43,6 +46,10 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
           <CardContent><WalkInForm hackathonId={hackathonId} /></CardContent>
         </Card>
       </div>
+      <Card>
+        <CardHeader><div><CardTitle>Meals &amp; swag</CardTitle><CardDescription>Pick what you&apos;re handing out and scan each pass. Everyone gets each item once.</CardDescription></div></CardHeader>
+        <CardContent><PerkScanner hackathonId={hackathonId} perks={perks.perks} approved={perks.approved} isAdmin={user.role === "ADMIN"} /></CardContent>
+      </Card>
       <Section title="Help requests"><HelpQueue requests={help} meId={user.id} /></Section>
       <Section title="Tasks"><TaskBoard hackathonId={hackathonId} tasks={tasks} volunteers={volunteers.map((v) => v.user)} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>
       <Section title="Recent attendance">

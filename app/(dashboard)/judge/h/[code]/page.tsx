@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Search, Users } from "lucide-react";
+import { Printer, Search, Users } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { listTeamsForJudge } from "@/services/judge-portal";
 import { PageHeader, EmptyState, StatCard } from "@/components/common/page";
@@ -11,12 +11,13 @@ import { hackathonOrBack } from "../_lookup";
 
 export const metadata = { title: "Teams to evaluate" };
 
-type MyStatus = "none" | "todo" | "draft" | "done";
+type MyStatus = "none" | "todo" | "draft" | "done" | "conflict";
 const STATUS: Record<MyStatus, { label: string; tone: "neutral" | "warning" | "success" | "brand" }> = {
   none: { label: "No submission yet", tone: "neutral" },
   todo: { label: "Ready to score", tone: "brand" },
   draft: { label: "Your draft", tone: "warning" },
   done: { label: "You scored this", tone: "success" },
+  conflict: { label: "Conflict declared", tone: "neutral" },
 };
 
 export default async function JudgeTeamsPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ q?: string; track?: string; show?: string }> }) {
@@ -29,7 +30,7 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
   const rows = teams.map((t) => {
     const s = t.submission;
     const mine = s?.assignments[0];
-    const my: MyStatus = !s || s.status !== "SUBMITTED" ? "none" : mine?.evaluation?.status === "SUBMITTED" ? "done" : mine?.evaluation ? "draft" : "todo";
+    const my: MyStatus = s?.judgeConflicts.length ? "conflict" : !s || s.status !== "SUBMITTED" ? "none" : mine?.evaluation?.status === "SUBMITTED" ? "done" : mine?.evaluation ? "draft" : "todo";
     return { ...t, my, assigned: !!mine };
   });
   const q = sp.q?.trim().toLowerCase() ?? "";
@@ -38,7 +39,7 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
     (!sp.track || r.track?.id === sp.track) &&
     (sp.show === "all" || r.my !== "none" || !!q),
   );
-  const ready = rows.filter((r) => r.my !== "none").length;
+  const ready = rows.filter((r) => r.my !== "none" && r.my !== "conflict").length;
   const done = rows.filter((r) => r.my === "done").length;
   const base = `/judge/h/${encodeURIComponent(h.slug)}`;
 
@@ -49,6 +50,7 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
         title={h.title}
         eyebrow={<span className="text-xs text-muted">Hackathon ID <code className="rounded bg-butter px-1.5 py-0.5 font-mono font-semibold text-ink">{h.slug}</code></span>}
         description="Pick a team to see its problem statement, proposed solution and members, then score it against the event's criteria. Other judges' scores stay hidden from you."
+        actions={<Button asChild variant="outline"><Link href={`${base}/sheet`}><Printer /> Printable score sheet</Link></Button>}
       />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Teams" value={rows.length} />

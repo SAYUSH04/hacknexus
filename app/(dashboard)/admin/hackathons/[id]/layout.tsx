@@ -12,6 +12,7 @@ export default async function AdminEventLayout({ children, params }: { children:
   const pending = await prisma.registration.count({ where: { hackathonId: id, status: "PENDING" } });
   return (
     <>
+      <div className="print:hidden">
       <PageHeader
         back={{ href: "/admin/hackathons", label: "Hackathons" }}
         title={h.title}
@@ -19,6 +20,7 @@ export default async function AdminEventLayout({ children, params }: { children:
         actions={<StatusActions id={h.id} slug={h.slug} status={h.status} />}
       />
       <EventNav id={h.id} pending={pending} />
+      </div>
       {children}
     </>
   );

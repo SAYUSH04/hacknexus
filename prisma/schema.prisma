@@ -156,26 +156,28 @@ enum CertificateType {
 // ─────────────────────────────── Users ───────────────────────────────
 
 model User {
-  id                String           @id @default(cuid())
-  name              String
-  email             String           @unique
-  password          String
-  role              Role             @default(PARTICIPANT)
-  isActive          Boolean          @default(true)
-  bio               String?
-  organization      String?
-  skills            String[]         @default([])
-  githubUrl         String?
-  linkedinUrl       String?
-  interests         String[]         @default([])
-  experienceLevel   ExperienceLevel?
-  preferredRole     String?
-  lookingForTeam    Boolean          @default(true)
-  shareWithSponsors Boolean          @default(false)
-  sponsorId         String?
-  passwordChangedAt DateTime?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
+  id                 String           @id @default(cuid())
+  name               String
+  email              String           @unique
+  password           String
+  role               Role             @default(PARTICIPANT)
+  isActive           Boolean          @default(true)
+  bio                String?
+  organization       String?
+  skills             String[]         @default([])
+  githubUrl          String?
+  linkedinUrl        String?
+  interests          String[]         @default([])
+  experienceLevel    ExperienceLevel?
+  preferredRole      String?
+  lookingForTeam     Boolean          @default(true)
+  shareWithSponsors  Boolean          @default(false)
+  sponsorId          String?
+  passwordChangedAt  DateTime?
+  /// Set on accounts made with a temporary password (staff, walk-ins); cleared when they choose their own.
+  mustChangePassword Boolean          @default(false)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
   hackathonsCreated    Hackathon[]          @relation("HackathonCreator")
   registrations        Registration[]       @relation("RegistrationUser")
@@ -206,6 +208,9 @@ model User {
   mentorRequestsTaken  MentorRequest[]      @relation("MentorAssigned")
   assistantQuestions   AssistantQuestion[]
   similarityReviews    SimilarityFlag[]
+  judgeConflicts       JudgeConflict[]
+  perksReceived        PerkRedemption[]     @relation("PerkUser")
+  perksHandedOut       PerkRedemption[]     @relation("PerkRecorder")
 }
 
 model PasswordResetToken {
@@ -279,6 +284,9 @@ model Hackathon {
   assistantQuestions AssistantQuestion[]
   similarityFlags    SimilarityFlag[]
   sponsorEvents      SponsorEvent[]
+  judgeConflicts     JudgeConflict[]
+  perks              Perk[]
+  perkRedemptions    PerkRedemption[]
 
   @@index([status, startsAt])
 }
@@ -357,10 +365,11 @@ model Registration {
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  hackathon  Hackathon    @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
-  user       User         @relation("RegistrationUser", fields: [userId], references: [id], onDelete: Cascade)
-  decidedBy  User?        @relation("RegistrationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  hackathon  Hackathon        @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  user       User             @relation("RegistrationUser", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy  User?            @relation("RegistrationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
   attendance Attendance[]
+  perks      PerkRedemption[]
 
   @@unique([hackathonId, userId])
   @@index([hackathonId, status])
@@ -379,9 +388,9 @@ model Team {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  hackathon      Hackathon        @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
-  leader         User             @relation("TeamLeader", fields: [leaderId], references: [id])
-  track          Track?           @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  hackathon      Hackathon            @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  leader         User                 @relation("TeamLeader", fields: [leaderId], references: [id])
+  track          Track?               @relation(fields: [trackId], references: [id], onDelete: SetNull)
   members        TeamMember[]
   invitations    TeamInvitation[]
   submission     Submission?
@@ -463,6 +472,7 @@ model Submission {
   assignments      JudgeAssignment[]
   evaluations      Evaluation[]
   result           ResultEntry?
+  judgeConflicts   JudgeConflict[]
 
   @@index([hackathonId, status])
 }
@@ -876,4 +886,63 @@ model SubmissionReminder {
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, kind])
+}
+
+// ─────────────────── Judge conflicts, meals & swag ───────────────────
+
+/// A judge declares they can't fairly score a project (friend, colleague, mentor...).
+model JudgeConflict {
+  id           String   @id @default(cuid())
+  hackathonId  String
+  submissionId String
+  judgeId      String
+  reason       String?
+  createdAt    DateTime @default(now())
+
+  hackathon  Hackathon  @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  judge      User       @relation(fields: [judgeId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, judgeId])
+  @@index([hackathonId])
+}
+
+enum PerkKind {
+  MEAL
+  SWAG
+  OTHER
+}
+
+/// Something handed out once per participant: a meal, a T-shirt, a goodie bag.
+model Perk {
+  id          String   @id @default(cuid())
+  hackathonId String
+  name        String
+  kind        PerkKind @default(MEAL)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  hackathon   Hackathon        @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  redemptions PerkRedemption[]
+
+  @@unique([hackathonId, name])
+}
+
+model PerkRedemption {
+  id             String   @id @default(cuid())
+  perkId         String
+  hackathonId    String
+  registrationId String
+  userId         String
+  recordedById   String
+  createdAt      DateTime @default(now())
+
+  perk         Perk         @relation(fields: [perkId], references: [id], onDelete: Cascade)
+  hackathon    Hackathon    @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  user         User         @relation("PerkUser", fields: [userId], references: [id], onDelete: Cascade)
+  recordedBy   User         @relation("PerkRecorder", fields: [recordedById], references: [id], onDelete: Cascade)
+
+  @@unique([perkId, registrationId])
+  @@index([hackathonId, createdAt])
 }

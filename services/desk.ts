@@ -79,7 +79,7 @@ export async function walkInRegister(
         if (!user.isActive) throw badRequest("That account is deactivated. Ask an organiser.");
       } else {
         user = await tx.user.create({
-          data: { name: input.name, email: input.email, organization: input.organization ?? null, password: hash, role: "PARTICIPANT" },
+          data: { name: input.name, email: input.email, organization: input.organization ?? null, password: hash, role: "PARTICIPANT", mustChangePassword: true },
           select: { id: true, name: true, role: true, isActive: true },
         });
         createdAccount = true;

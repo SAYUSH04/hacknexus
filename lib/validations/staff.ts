@@ -38,3 +38,18 @@ export const deskCheckInSchema = z.object({
   registrationId: z.string().min(1).max(40),
   type: z.enum(["CHECK_IN", "CHECK_OUT"]).optional(),
 });
+
+export const conflictSchema = z.object({
+  submissionId: z.string().min(1).max(40),
+  reason: optionalText(200),
+});
+
+export const perkSchema = z.object({
+  name: z.string().trim().min(2, "Name it, e.g. Lunch day 1.").max(60),
+  kind: z.enum(["MEAL", "SWAG", "OTHER"]).default("MEAL"),
+});
+
+export const redeemSchema = z.object({
+  perkId: z.string().min(1).max(40),
+  code: z.string().trim().min(6).max(200),
+});

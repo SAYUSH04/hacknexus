@@ -40,6 +40,7 @@ export async function listTeamsForJudge(hackathonId: string, judgeId: string) {
           status: true,
           problemStatement: { select: { title: true } },
           assignments: { where: { judgeId }, select: { id: true, evaluation: { select: { status: true } } } },
+          judgeConflicts: { where: { judgeId }, select: { id: true } },
         },
       },
     },
@@ -64,6 +65,7 @@ export async function getTeamForJudge(hackathonId: string, teamId: string, judge
           track: true,
           problemStatement: true,
           assignments: { where: { judgeId }, include: { evaluation: { include: { scores: true } } } },
+          judgeConflicts: { where: { judgeId }, select: { id: true, reason: true } },
         },
       },
     },
@@ -86,9 +88,39 @@ export async function claimSubmission(user: CurrentUser, hackathonId: string, su
   if (h.resultsPublishedAt) throw badRequest("Results are published; judging is closed.");
   if (s.status !== "SUBMITTED") throw badRequest("This team hasn't submitted its project yet.");
 
+  const conflict = await prisma.judgeConflict.findUnique({ where: { submissionId_judgeId: { submissionId, judgeId: user.id } } });
+  if (conflict) throw badRequest("You declared a conflict of interest with this team, so you can't score it.");
   const existing = await prisma.judgeAssignment.findUnique({ where: { submissionId_judgeId: { submissionId, judgeId: user.id } } });
   if (existing) return existing;
   const a = await prisma.judgeAssignment.create({ data: { hackathonId, submissionId, judgeId: user.id } });
   await audit(user.id, "judging.self_assign", "Submission", submissionId);
   return a;
+}
+
+/**
+ * A judge says they can't score a team fairly (friend, classmate, colleague,
+ * mentor). Their unsubmitted scorecard for it is dropped and nobody, including
+ * auto-assignment, can give them that project again until they withdraw it.
+ */
+export async function declareConflict(user: CurrentUser, hackathonId: string, submissionId: string, reason?: string | null) {
+  if (!(await canActAs(user, hackathonId, "JUDGE"))) throw forbidden("You're not a judge for this hackathon.");
+  const s = await prisma.submission.findFirst({ where: { id: submissionId, hackathonId }, select: { id: true, title: true } });
+  if (!s) throw notFound("Project not found.");
+  const mine = await prisma.judgeAssignment.findUnique({ where: { submissionId_judgeId: { submissionId, judgeId: user.id } }, include: { evaluation: true } });
+  if (mine?.evaluation?.status === "SUBMITTED") throw badRequest("You've already submitted scores for this team. Ask an organiser to review them.");
+  await prisma.$transaction(async (tx) => {
+    if (mine) await tx.judgeAssignment.delete({ where: { id: mine.id } });
+    await tx.judgeConflict.upsert({
+      where: { submissionId_judgeId: { submissionId, judgeId: user.id } },
+      create: { hackathonId, submissionId, judgeId: user.id, reason: reason ?? null },
+      update: { reason: reason ?? null },
+    });
+  });
+  await audit(user.id, "judging.conflict_declared", "Submission", submissionId, { reason: reason ?? null });
+}
+
+export async function withdrawConflict(user: CurrentUser, hackathonId: string, submissionId: string) {
+  if (!(await canActAs(user, hackathonId, "JUDGE"))) throw forbidden("You're not a judge for this hackathon.");
+  await prisma.judgeConflict.deleteMany({ where: { hackathonId, submissionId, judgeId: user.id } });
+  await audit(user.id, "judging.conflict_withdrawn", "Submission", submissionId);
 }

@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ScoringForm } from "@/components/judge/ScoringForm";
 import { ProjectDossier, TeamMembersCard } from "@/components/judge/ProjectDossier";
 import { StartScoring } from "@/components/judge/StartScoring";
+import { DeclareConflict, WithdrawConflict } from "@/components/judge/ConflictControls";
 import { hackathonOrBack } from "../../_lookup";
 
 export const metadata = { title: "Evaluate team" };
@@ -21,11 +22,19 @@ export default async function JudgeTeamPage({ params }: { params: Promise<{ code
   const team = await orNotFound(getTeamForJudge(h.id, teamId, user.id));
   const s = team.submission;
   const mine = s?.assignments[0];
+  const conflict = s?.judgeConflicts[0];
   const back = `/judge/h/${encodeURIComponent(h.slug)}`;
   const status = mine?.evaluation?.status;
 
   let panel: React.ReactNode;
-  if (!s || s.status !== "SUBMITTED") {
+  if (s && conflict) {
+    panel = (
+      <Card>
+        <CardHeader><div><CardTitle>You stepped aside</CardTitle><CardDescription>You declared a conflict of interest with this team{conflict.reason ? `: “${conflict.reason}”` : "."} Organisers can see this and won&apos;t assign it to you.</CardDescription></div></CardHeader>
+        {!h.resultsPublishedAt && <CardContent><WithdrawConflict hackathonId={h.id} submissionId={s.id} /></CardContent>}
+      </Card>
+    );
+  } else if (!s || s.status !== "SUBMITTED") {
     panel = <Card><CardHeader><div><CardTitle>Not ready to score</CardTitle><CardDescription>{s ? "This team's project is still a draft. It can be scored once they submit it." : "This team hasn't started a submission yet."}</CardDescription></div></CardHeader></Card>;
   } else if (!mine) {
     panel = h.resultsPublishedAt ? (
@@ -62,7 +71,10 @@ export default async function JudgeTeamPage({ params }: { params: Promise<{ code
           {s ? <ProjectDossier s={s} /> : team.description ? <Card><CardHeader><CardTitle>About the team</CardTitle></CardHeader><CardContent><p className="prose-plain text-sm text-ink-2">{team.description}</p></CardContent></Card> : null}
           <TeamMembersCard teamName={team.name} members={team.members} />
         </div>
-        <div className="xl:sticky xl:top-4 xl:self-start">{panel}</div>
+        <div className="space-y-3 xl:sticky xl:top-4 xl:self-start">
+          {panel}
+          {s && !conflict && status !== "SUBMITTED" && !h.resultsPublishedAt && <DeclareConflict hackathonId={h.id} submissionId={s.id} teamName={team.name} />}
+        </div>
       </div>
     </>
   );

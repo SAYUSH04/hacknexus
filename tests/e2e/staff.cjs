@@ -24,6 +24,20 @@ async function login(page, email, password = "Password123") {
   await page.click("button[type=submit]");
   await page.waitForURL("**/dashboard", { timeout: 15000 });
 }
+/** First sign-in with a temporary password: forced to choose a new one, then lands on the dashboard. */
+async function firstLogin(page, ctx, email, temp, next) {
+  await page.goto(`${BASE}/login`);
+  await page.fill("#email", email); await page.fill("#password", temp);
+  await page.click("button[type=submit]");
+  await page.waitForURL("**/set-password", { timeout: 15000 });
+  const blocked = await ctx.request.get(`${BASE}/api/notifications`);
+  ok(blocked.status() === 403, `${email.split("@")[0]}: APIs are blocked until the password is changed`);
+  await page.goto(`${BASE}/judge`); await page.waitForURL("**/set-password");
+  await page.fill("#currentPassword", temp); await page.fill("#newPassword", next); await page.fill("#confirm", next);
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.waitForURL("**/dashboard", { timeout: 15000 });
+  ok(sql(`select "mustChangePassword" from "User" where email='${email}'`) === "f", `${email.split("@")[0]}: chose a new password and carried on signed in`);
+}
 
 const SLUG = "nexus-hack-winter";
 const hid = sql(`select id from "Hackathon" where slug='${SLUG}'`);
@@ -84,7 +98,7 @@ ok(adminReset.status() === 403, "temp passwords can't be issued for admin accoun
 // 3. Judge signs in with the generated login and opens the event by its ID.
 {
   const { ctx, page } = await ctxPage();
-  await login(page, judges[0].email, judges[0].password);
+  await firstLogin(page, ctx, judges[0].email, judges[0].password, "MyJudgePass99");
   await page.goto(`${BASE}/judge`); await shot(page, "judge-home");
   await page.fill("#hackathon-code", "no-such-event");
   await page.getByRole("button", { name: "Open teams" }).click();
@@ -115,13 +129,44 @@ ok(adminReset.status() === 403, "temp passwords can't be issued for admin accoun
   ok(sql(`select status from "Evaluation" where "judgeId"='${judges[0].id}'`) === "SUBMITTED", "evaluation stored as submitted");
   const other = await ctx.request.post(`${BASE}/api/hackathons/${sql(`select id from "Hackathon" where slug='greenstack-2027'`)}/judging/claim`, { data: { submissionId: "x" } });
   ok(other.status() === 403, "a judge can't claim projects in another event");
+  await page.goto(`${BASE}/judge/h/${SLUG}/sheet`); await page.waitForLoadState("networkidle");
+  ok(await page.getByText("Judge score sheet").isVisible(), "judge sees a printable score sheet");
+  await shot(page, "judge-sheet");
   await ctx.close();
+}
+
+// 3b. Second judge declares a conflict of interest; it blocks scoring and assignment.
+const subId = sql(`select id from "Submission" where "teamId"='${teamId}'`);
+{
+  const { ctx, page } = await ctxPage();
+  await firstLogin(page, ctx, judges[1].email, judges[1].password, "SecondJudge99");
+  await page.goto(`${BASE}/judge/h/${SLUG}/${teamId}`);
+  await page.getByText(/conflict of interest with this team/).click();
+  await page.fill("#coi-reason", "Team lead is my classmate");
+  await page.getByRole("button", { name: "Step aside from this team" }).click();
+  await page.getByText("You stepped aside").waitFor({ timeout: 10000 });
+  ok(true, "judge declares a conflict of interest");
+  await shot(page, "judge-conflict");
+  const claim = await ctx.request.post(`${BASE}/api/hackathons/${hid}/judging/claim`, { data: { submissionId: subId } });
+  ok(claim.status() === 400, "a conflicted judge can't start scoring that team");
+  await ctx.close();
+}
+{
+  const r = await actx.request.post(`${BASE}/api/hackathons/${hid}/judging/assign`, { data: { mode: "manual", submissionId: subId, judgeIds: [judges[1].id] } });
+  ok(r.status() === 400, "admin can't assign a judge who declared a conflict");
+  await admin.goto(`${BASE}/admin/hackathons/${hid}/judging`); await admin.waitForLoadState("networkidle");
+  ok(await admin.getByText("Score spread").isVisible(), "admin sees the score spread");
+  ok(await admin.getByText(/conflict of interest/).first().isVisible(), "admin sees the conflict on the assignments table");
+  await shot(admin, "admin-judging");
+  await admin.goto(`${BASE}/admin/hackathons/${hid}/judging/sheet`); await admin.waitForLoadState("networkidle");
+  ok(await admin.getByText("Official score sheet").isVisible() && await admin.getByText("Team lead is my classmate").isVisible(), "admin score sheet lists scores and conflicts");
+  await shot(admin, "admin-sheet");
 }
 
 // 4. Volunteer desk: search, manual check-in, walk-in.
 {
   const { ctx, page } = await ctxPage();
-  await login(page, volEmail, volPassword);
+  await firstLogin(page, ctx, volEmail, volPassword, "MyVolPass99");
   await page.goto(`${BASE}/volunteer/${hid}`); await page.waitForLoadState("networkidle");
   const p = sql(`select u.name from "Registration" r join "User" u on u.id=r."userId" where r."hackathonId"='${hid}' and r.status='APPROVED' and not exists (select 1 from "Attendance" a where a."registrationId"=r.id) limit 1`);
   await page.getByLabel("Find a participant").fill(p.slice(0, 6));
@@ -142,6 +187,27 @@ ok(adminReset.status() === 403, "temp passwords can't be issued for admin accoun
   ok(again.status() === 409, "registering the same walk-in twice is refused");
   const otherEvent = await ctx.request.get(`${BASE}/api/hackathons/${sql(`select id from "Hackathon" where slug='greenstack-2027'`)}/desk/search?q=ab`);
   ok(otherEvent.status() === 403, "a volunteer can't use another event's desk");
+
+  // Meals & swag: only admins define items; volunteers scan.
+  const noAdd = await ctx.request.post(`${BASE}/api/hackathons/${hid}/perks`, { data: { name: "Dinner" } });
+  ok(noAdd.status() === 403, "volunteers can't add meal/swag items");
+  const add = await actx.request.post(`${BASE}/api/hackathons/${hid}/perks`, { data: { name: "Lunch day 1", kind: "MEAL" } });
+  ok(add.status() === 201, "admin adds a meal");
+  const perkId = (await add.json()).perk.id;
+  const passCode = sql(`select "checkInCode" from "Registration" where "hackathonId"='${hid}' and status='APPROVED' limit 1`);
+  await page.reload(); await page.waitForLoadState("networkidle");
+  await page.getByLabel("Pass code for meals and swag").fill(`hnx:${passCode}`);
+  await page.getByRole("button", { name: "Hand out" }).click();
+  await page.getByText(/Give Lunch day 1/).waitFor({ timeout: 10000 });
+  ok(true, "first scan hands out lunch");
+  await page.getByLabel("Pass code for meals and swag").fill(passCode);
+  await page.getByRole("button", { name: "Hand out" }).click();
+  await page.getByText(/already collected Lunch day 1/).waitFor({ timeout: 10000 });
+  ok(true, "second scan for the same lunch is refused");
+  await shot(page, "desk-perks");
+  ok(Number(sql(`select count(*) from "PerkRedemption" where "perkId"='${perkId}'`)) === 1, "exactly one lunch recorded");
+  const bad = await ctx.request.post(`${BASE}/api/hackathons/${hid}/perks/redeem`, { data: { perkId, code: "not-a-real-code" } });
+  ok(bad.status() === 404, "an unknown pass is refused");
   await ctx.close();
 }
 
