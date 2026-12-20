@@ -7,6 +7,8 @@ import { Sidebar } from "./Sidebar";
 import { NotificationBell } from "./NotificationBell";
 import { UserMenu } from "./UserMenu";
 import type { NavGroup } from "./nav";
+import { AlertsButton, InstallBanner, OfflineBanner } from "@/components/pwa/PhoneSetup";
+import { ThemeToggle } from "@/components/common/theme";
 
 export function AppShell({
   user,
@@ -29,11 +31,14 @@ export function AppShell({
             </button>
             <div className="hidden lg:block" />
             <div className="flex items-center gap-1.5">
+              <AlertsButton />
+              <ThemeToggle />
               <NotificationBell />
               <UserMenu name={user.name} email={user.email} />
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
+          <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8 print:max-w-none print:p-0"><InstallBanner />{children}</main>
+          <OfflineBanner />
         </div>
       </div>
     </SessionProvider>

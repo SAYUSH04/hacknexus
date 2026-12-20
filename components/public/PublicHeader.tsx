@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/common/logo";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/session";
+import { ThemeToggle } from "@/components/common/theme";
 
 export async function PublicHeader() {
   const user = await getCurrentUser();
@@ -16,6 +17,7 @@ export async function PublicHeader() {
           </nav>
         </div>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           {user ? (
             <Button asChild size="sm"><Link href="/dashboard">Dashboard</Link></Button>
           ) : (

@@ -106,7 +106,7 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
                 {board.map((r) => (
                   <TR key={r.submissionId}>
                     <TD className="font-mono tabular">{r.rank}{r.tied && <Badge tone="warning" className="ml-1">tie</Badge>}</TD>
-                    <TD><p className="font-medium">{r.title}</p><p className="text-xs text-muted">{r.teamName}{r.track ? ` · ${r.track}` : ""}</p></TD>
+                    <TD><p className="font-medium">{r.title}</p><p className="text-xs text-muted">{r.teamName}{r.track ? ` · ${r.track}` : ""}</p>{r.tieBreak && <p className="mt-0.5 text-[11.5px] text-brand-ink">⚖ {r.tieBreak}</p>}</TD>
                     {h.criteria.map((c) => <TD key={c.id} className="text-right tabular text-[13px] text-muted">{r.evaluations ? r.criteria[c.name]?.toFixed(1) : "—"}</TD>)}
                     <TD className="text-right tabular text-[13px]">{r.evaluations}/{r.assigned}</TD>
                     <TD className="text-right font-semibold tabular">{r.evaluations ? r.score.toFixed(1) : "—"}</TD>

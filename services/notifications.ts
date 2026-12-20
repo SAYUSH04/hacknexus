@@ -2,6 +2,7 @@ import type { NotificationType, Prisma } from "@prisma/client";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { appUrl, emailEnabled, sendEmail } from "@/lib/email";
+import { sendPush } from "@/lib/push";
 
 type NotifyInput = {
   type: NotificationType;
@@ -10,18 +11,32 @@ type NotifyInput = {
   link?: string;
   /** Also email it, when email is set up. Keep this for things people must not miss. */
   email?: boolean;
+  /** Also send a Web Push alert to the users' phones that turned alerts on. */
+  push?: boolean;
+  /** Urgent: shown as a full-screen alert in open tabs and pushed at high priority. */
+  urgent?: boolean;
 };
 
 /** Sends the same in-app notification (and optionally an email) to one or many users. */
 export async function notify(
   userIds: string | string[],
-  { email, ...input }: NotifyInput,
+  { email, push, urgent, ...input }: NotifyInput,
   tx: Prisma.TransactionClient = prisma,
 ) {
   const ids = [...new Set(Array.isArray(userIds) ? userIds : [userIds])];
   if (ids.length === 0) return;
-  await tx.notification.createMany({ data: ids.map((userId) => ({ userId, ...input })) });
+  await tx.notification.createMany({ data: ids.map((userId) => ({ userId, ...input, urgent: !!urgent })) });
   if (email && emailEnabled()) queueEmails(ids, input);
+  if (push || urgent) queuePush(ids, { ...input, urgent });
+}
+
+function queuePush(ids: string[], input: { title: string; body?: string; link?: string; urgent?: boolean }) {
+  const job = () => sendPush(ids, input).catch((e) => console.error("[push] batch failed", e));
+  try {
+    after(job);
+  } catch {
+    void job();
+  }
 }
 
 /**

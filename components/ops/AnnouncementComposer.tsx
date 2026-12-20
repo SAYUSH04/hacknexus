@@ -11,8 +11,8 @@ export function AnnouncementComposer({ hackathonId, hackathons }: { hackathonId?
     <form className="grid gap-3" onSubmit={async (e) => {
       e.preventDefault(); const form = e.currentTarget; const f = new FormData(form);
       const ok = await run("/api/announcements", {
-        body: { hackathonId: hackathonId ?? (f.get("hackathonId") || null), title: f.get("title"), body: f.get("body"), audience: f.get("audience"), pinned: f.get("pinned") === "on", notify: f.get("notify") === "on" },
-        success: "Announcement posted",
+        body: { hackathonId: hackathonId ?? (f.get("hackathonId") || null), title: f.get("title"), body: f.get("body"), audience: f.get("audience"), pinned: f.get("pinned") === "on", notify: f.get("notify") === "on", urgent: f.get("urgent") === "on" },
+        success: f.get("urgent") === "on" ? "Urgent alert sent to every phone" : "Announcement posted",
       });
       if (ok) form.reset();
     }}>
@@ -32,6 +32,10 @@ export function AnnouncementComposer({ hackathonId, hackathons }: { hackathonId?
         <Checkbox name="notify" defaultChecked label="Send as a notification" />
         <Checkbox name="pinned" label="Pin to top" />
       </div>
+      <label className="flex items-start gap-2.5 rounded-md border-[1.5px] border-frame/40 bg-peach/50 px-3 py-2.5 text-[13px]">
+        <input type="checkbox" name="urgent" className="mt-0.5 size-4 accent-[var(--color-danger)]" />
+        <span><span className="font-semibold text-ink">Urgent: alert every phone</span><span className="block text-muted">Buzzes phones that turned on alerts, pops up a full-screen notice in every open tab, and takes over the projector screen. Use it for things like &ldquo;submissions close in 30 minutes&rdquo;.</span></span>
+      </label>
       <div><Button type="submit" loading={busy}><Megaphone /> Post announcement</Button></div>
     </form>
   );

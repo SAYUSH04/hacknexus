@@ -8,6 +8,7 @@ type A = {
   title: string;
   body: string;
   pinned: boolean;
+  urgent?: boolean;
   createdAt: Date;
   hackathon: { title: string; slug: string } | null;
   author?: { name: string };
@@ -20,6 +21,7 @@ export function AnnouncementList({ items, empty = "No announcements yet." }: { i
       {items.map((a) => (
         <li key={a.id} className="px-4 py-3.5">
           <div className="flex items-center gap-2 text-[11.5px] text-muted">
+            {a.urgent && <span className="rounded border border-danger/40 bg-danger-soft px-1.5 py-px font-semibold uppercase tracking-wide text-danger">Urgent</span>}
             {a.pinned && <Pin className="size-3 text-brand" aria-label="Pinned" />}
             {a.hackathon ? (
               <Link href={`/hackathons/${a.hackathon.slug}`} className="font-medium text-ink-2 hover:underline">

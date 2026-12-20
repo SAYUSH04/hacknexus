@@ -184,18 +184,27 @@ export type LeaderboardRow = {
   assigned: number;
   rank: number;
   tied: boolean;
+  /** Why this project is ahead of one with the same score, when a tie was broken. */
+  tieBreak: string | null;
   criteria: Record<string, number>; // average raw score per criterion
+  /** Average share of each criterion's max (0–1), used for tie-breaks. */
+  criteriaShare: Record<string, number>;
+  submittedAt: Date | null;
 };
 
 /**
  * Weighted score for one evaluation, normalised to 0–100:
  *   Σ (score / maxScore × weight) / Σ weight × 100
  * A project's score is the mean across its submitted evaluations.
- * Ties share a rank (standard competition ranking: 1, 2, 2, 4).
+ *
+ * Equal scores: with the event's automatic tie-break on (the default), the
+ * project with the higher average on the heaviest criterion wins, then the
+ * next heaviest, and so on; if every criterion is level, the earlier
+ * submission wins. With it off, ties share a rank (1, 2, 2, 4).
  */
 export async function computeLeaderboard(hackathonId: string): Promise<LeaderboardRow[]> {
-  const [criteria, submissions] = await Promise.all([
-    prisma.judgingCriterion.findMany({ where: { hackathonId } }),
+  const [criteria, submissions, event] = await Promise.all([
+    prisma.judgingCriterion.findMany({ where: { hackathonId }, orderBy: { order: "asc" } }),
     prisma.submission.findMany({
       where: { hackathonId, status: "SUBMITTED" },
       include: {
@@ -205,6 +214,7 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
         evaluations: { where: { status: "SUBMITTED" }, include: { scores: true } },
       },
     }),
+    prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { autoTieBreak: true } }),
   ]);
   const totalWeight = criteria.reduce((s, c) => s + c.weight, 0) || 1;
 
@@ -219,9 +229,11 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
     });
     const score = perEval.length ? perEval.reduce((a, b) => a + b, 0) / perEval.length : 0;
     const criteriaAvg: Record<string, number> = {};
+    const criteriaShare: Record<string, number> = {};
     for (const c of criteria) {
       const vals = s.evaluations.map((e) => e.scores.find((x) => x.criterionId === c.id)?.value ?? 0);
       criteriaAvg[c.name] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      criteriaShare[c.name] = criteriaAvg[c.name] / c.maxScore;
     }
     return {
       submissionId: s.id,
@@ -234,13 +246,42 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
       assigned: s.assignments.length,
       rank: 0,
       tied: false,
+      tieBreak: null as string | null,
       criteria: criteriaAvg,
+      criteriaShare,
+      submittedAt: s.submittedAt,
     };
   });
 
-  rows.sort((a, b) => b.score - a.score || b.evaluations - a.evaluations || a.title.localeCompare(b.title));
+  const autoTieBreak = event?.autoTieBreak ?? true;
+  // Heaviest criterion first; equal weights keep the rubric's order.
+  const cascade = [...criteria].sort((a, b) => b.weight - a.weight || a.order - b.order);
+  const EPS = 1e-9;
+  /** Negative when a ranks above b on the tie-break, with the reason. */
+  const breakTie = (a: LeaderboardRow, b: LeaderboardRow): { cmp: number; reason: string | null } => {
+    if (!autoTieBreak || !a.evaluations || !b.evaluations) return { cmp: 0, reason: null };
+    for (const c of cascade) {
+      const d = (b.criteriaShare[c.name] ?? 0) - (a.criteriaShare[c.name] ?? 0);
+      if (Math.abs(d) > EPS) return { cmp: d, reason: `a higher ${c.name} average` };
+    }
+    const ta = a.submittedAt?.getTime() ?? Infinity;
+    const tb = b.submittedAt?.getTime() ?? Infinity;
+    if (ta !== tb) return { cmp: ta - tb, reason: "an earlier submission" };
+    return { cmp: 0, reason: null };
+  };
+
+  rows.sort((a, b) => b.score - a.score || breakTie(a, b).cmp || b.evaluations - a.evaluations || a.title.localeCompare(b.title));
   rows.forEach((r, i) => {
     const prev = rows[i - 1];
+    if (prev && prev.score === r.score && r.evaluations && prev.evaluations) {
+      const t = breakTie(prev, r);
+      if (t.cmp !== 0) {
+        r.rank = i + 1;
+        // Explain on the winner of the tie.
+        prev.tieBreak ??= `Tie with ${r.title} broken by ${t.reason}`;
+        return;
+      }
+    }
     r.rank = prev && prev.score === r.score ? prev.rank : i + 1;
   });
   const counts = new Map<number, number>();
@@ -303,6 +344,7 @@ export async function publishResults(
     type: "RESULT",
     title: `Results are out for ${h.title}`,
     email: true,
+    push: true,
     body: "See the final leaderboard and winners.",
     link: `/hackathons/${h.slug}/results`,
   });

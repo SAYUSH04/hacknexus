@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { clearDeviceData } from "@/components/pwa/device";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -14,6 +15,8 @@ const ERRORS: Record<string, string> = {
 };
 
 export function LoginForm() {
+  // A new sign-in on a shared device must never see the last person's saved pages.
+  useEffect(() => { void clearDeviceData({ unsubscribe: false }); }, []);
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);

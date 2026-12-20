@@ -40,8 +40,14 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  // Failed navigations wait and retry when the connection returns (weak venue Wi-Fi).
+  experimental: { useOffline: true },
   async headers() {
-    return [{ source: "/((?!api/files).*)", headers: securityHeaders }];
+    return [
+      { source: "/((?!api/files).*)", headers: securityHeaders },
+      // The service worker must never be cached, or fixes would take days to reach phones.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] },
+    ];
   },
 };
 

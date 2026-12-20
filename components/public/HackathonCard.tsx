@@ -5,7 +5,7 @@ import { DateTime } from "@/components/common/date-time";
 import { humanize, safeUrl } from "@/lib/utils";
 import type { HackathonWithCounts } from "@/services/hackathons";
 
-const PASTELS = ["#dfe3ff", "#fad6ea", "#cdeedd", "#fff0b8", "#ffdcc8", "#e5dcfb"];
+const PASTELS = ["var(--color-brand-soft)", "var(--color-pink)", "var(--color-mint)", "var(--color-butter)", "var(--color-peach)", "var(--color-lilac)"];
 function hashOf(s: string) {
   let n = 0;
   for (const c of s) n = (n * 31 + c.charCodeAt(0)) | 0;

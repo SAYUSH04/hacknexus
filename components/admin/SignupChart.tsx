@@ -13,7 +13,7 @@ export function SignupChart({ data }: { data: { day: string; n: number }[] }) {
         {data.map((d) => (
           <div key={d.day} className="group relative flex h-full flex-1 items-end">
             <div className="w-full rounded-t-[4px] bg-brand transition-opacity group-hover:opacity-80" style={{ height: `${Math.max(2, (d.n / max) * 100)}%` }} />
-            <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-[11px] text-white shadow-pop group-hover:block">
+            <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-[11px] text-canvas shadow-pop group-hover:block">
               {fmt(d.day)} · <span className="tabular font-medium">{d.n}</span> sign-up{d.n === 1 ? "" : "s"}
             </div>
           </div>

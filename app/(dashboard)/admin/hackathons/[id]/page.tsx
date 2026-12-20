@@ -66,7 +66,15 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         )}
       </Section>
 
-      <Section title="Data exports" description="CSV files for spreadsheets. Values starting with = + - @ are escaped.">
+      <Section title="Backup & exports" description="Take a backup before the event and again before judging, so you can keep going from a laptop if the internet drops.">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border-[1.5px] border-frame bg-mint/60 px-4 py-3 shadow-[3px_3px_0_var(--color-shade)]">
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold text-ink">Full event backup</p>
+            <p className="text-[13px] text-muted">One Excel file: registrations with check-in codes, teams, submissions, every judge&apos;s scores, the ranking, check-ins, meals, staff and the schedule.</p>
+          </div>
+          <Button asChild variant="brand"><a href={`/api/hackathons/${id}/backup`} download><Download /> Download backup (.xlsx)</a></Button>
+        </div>
+        <p className="mb-2 text-xs text-muted">Single CSV files. Values starting with = + - @ are escaped.</p>
         <div className="flex flex-wrap gap-2">
           {["registrations", "teams", "submissions", "attendance", "results"].map((t) => (
             <Button key={t} asChild variant="outline" size="sm"><a href={`/api/hackathons/${id}/export?type=${t}`}><Download /> {t[0]!.toUpperCase() + t.slice(1)}</a></Button>

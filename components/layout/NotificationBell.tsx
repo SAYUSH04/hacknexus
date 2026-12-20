@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { RelativeTime } from "@/components/common/date-time";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
+import { UrgentAlert, type UrgentItem } from "@/components/pwa/UrgentAlert";
 
 type Item = { id: string; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string };
 
@@ -16,6 +17,7 @@ export function NotificationBell() {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const [unread, setUnread] = useState(0);
+  const [urgent, setUrgent] = useState<UrgentItem | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,10 +39,11 @@ export function NotificationBell() {
     }
     const es = new EventSource("/api/notifications/stream");
     es.addEventListener("update", (e) => {
-      const data = JSON.parse((e as MessageEvent).data) as { unread: number; newest: { title: string; body: string | null } | null };
+      const data = JSON.parse((e as MessageEvent).data) as { unread: number; newest: (UrgentItem & { urgent?: boolean; readAt?: string | null }) | null };
       setUnread(data.unread);
       if (data.newest) {
-        toast(data.newest.title, { description: data.newest.body ?? undefined });
+        if (data.newest.urgent) setUrgent(data.newest);
+        else toast(data.newest.title, { description: data.newest.body ?? undefined });
         load();
         router.refresh();
       }
@@ -54,6 +57,17 @@ export function NotificationBell() {
   }
 
   return (
+    <>
+    {urgent && (
+      <UrgentAlert
+        item={urgent}
+        onClose={() => {
+          const id = urgent.id;
+          setUrgent(null);
+          api("/api/notifications/read", { body: { ids: [id] } }).then(load, () => {});
+        }}
+      />
+    )}
     <DropdownMenu onOpenChange={(o) => o && load()}>
       <DropdownMenuTrigger className="relative rounded-md p-2 text-muted hover:bg-sunken hover:text-ink" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
         <Bell className="size-[18px]" />
@@ -99,5 +113,6 @@ export function NotificationBell() {
         </Link>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }

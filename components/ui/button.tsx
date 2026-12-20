@@ -13,11 +13,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: `${sticker} bg-brand-pastel text-ink hover:bg-[#bfc8ff]`,
-        brand: `${sticker} bg-lime text-ink hover:bg-[#d0ec8c]`,
+        default: `${sticker} bg-brand-pastel text-ink hover:brightness-95 dark:hover:brightness-125`,
+        brand: `${sticker} bg-lime text-ink hover:brightness-95 dark:hover:brightness-125`,
         outline: `${sticker} bg-surface text-ink hover:bg-sunken`,
         ghost: "text-ink-2 hover:bg-sunken hover:text-ink",
-        danger: `${sticker} bg-danger-soft text-danger hover:bg-[#fbd5d5]`,
+        danger: `${sticker} bg-danger-soft text-danger hover:brightness-95 dark:hover:brightness-125`,
         "danger-outline": "border-[1.5px] border-danger/40 text-danger bg-surface hover:bg-danger-soft",
         link: "text-brand underline-offset-4 hover:underline px-0 h-auto",
       },

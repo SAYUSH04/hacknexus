@@ -119,6 +119,12 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Similarity checks | `services/similarity.ts`, `components/similarity/*` |
 | Mentors (office hours, help requests) | `services/mentors.ts`, `app/(dashboard)/mentor/*` |
 | Sponsors (showcase, portal, talent export) | `services/sponsors.ts`, `app/(dashboard)/sponsor/*`, `app/(dashboard)/admin/sponsors` |
+| Projector screen + results reveal | `services/screen.ts`, `app/screen/[slug]`, `components/screen/*`, admin tab "Projector" |
+| Urgent announcements + Web Push | `services/operations.ts`, `lib/push.ts`, `app/api/push`, `components/pwa/UrgentAlert.tsx` |
+| Rubric presets + automatic tie-breaks | `lib/rubrics.ts`, `services/rubrics.ts`, `computeLeaderboard` in `services/judging.ts` |
+| One-click Excel backup | `services/backup.ts`, `lib/xlsx.ts`, `app/api/hackathons/[id]/backup` |
+| Install on phone (PWA, offline pages) | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `app/offline` |
+| Light / dark mode | `.dark` tokens in `app/globals.css`, `components/common/theme.tsx` |
 | Claude calls (optional) | `lib/ai.ts` |
 | Database schema | `prisma/schema.prisma` |
 
