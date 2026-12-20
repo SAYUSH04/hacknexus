@@ -29,11 +29,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} ${pixelify.variable} h-full antialiased`} suppressHydrationWarning>
-      <head>
-        {/* Sets light/dark before first paint. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-      </head>
       <body className="min-h-full">
+        {/* Sets light/dark before first paint. It sits at the top of <body>, not in a
+            hand-written <head>: a custom <head> made hydration fail intermittently
+            once the service worker was serving pages. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}
         <ServiceWorker />
         <Toaster position="bottom-right" toastOptions={{ className: "!rounded-md !border-2 !border-frame !text-sm !shadow-[3px_3px_0_var(--color-frame)]" }} />
