@@ -11,6 +11,8 @@ export function emailEnabled() {
 }
 
 export async function sendEmail({ to, subject, text }: { to: string; subject: string; text: string }) {
+  // Generated staff logins (name@hnx.local) are not real mailboxes.
+  if (to.toLowerCase().endsWith(".local")) return { delivered: false };
   const key = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!key || !from) {

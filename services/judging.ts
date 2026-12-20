@@ -85,7 +85,22 @@ export async function getAssignmentForJudge(assignmentId: string, judge: Current
     where: { id: assignmentId },
     include: {
       hackathon: { include: { criteria: { orderBy: { order: "asc" } } } },
-      submission: { include: { team: { select: { name: true } }, track: true, problemStatement: true } },
+      submission: {
+        include: {
+          team: {
+            select: {
+              id: true,
+              name: true,
+              members: {
+                orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
+                select: { role: true, user: { select: { id: true, name: true, organization: true, skills: true, experienceLevel: true, preferredRole: true, githubUrl: true, linkedinUrl: true } } },
+              },
+            },
+          },
+          track: true,
+          problemStatement: true,
+        },
+      },
       evaluation: { include: { scores: true } },
     },
   });

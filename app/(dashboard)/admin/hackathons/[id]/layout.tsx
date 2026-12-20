@@ -15,7 +15,7 @@ export default async function AdminEventLayout({ children, params }: { children:
       <PageHeader
         back={{ href: "/admin/hackathons", label: "Hackathons" }}
         title={h.title}
-        eyebrow={<div className="flex gap-2"><StatusBadge status={h.status} /><PhaseBadge hackathon={h} /></div>}
+        eyebrow={<div className="flex flex-wrap items-center gap-2"><StatusBadge status={h.status} /><PhaseBadge hackathon={h} /><span className="text-xs text-muted">Hackathon ID <code className="rounded bg-butter px-1.5 py-0.5 font-mono font-semibold text-ink">{h.slug}</code></span></div>}
         actions={<StatusActions id={h.id} slug={h.slug} status={h.status} />}
       />
       <EventNav id={h.id} pending={pending} />
