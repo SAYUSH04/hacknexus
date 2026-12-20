@@ -67,6 +67,17 @@ async function hnxRehearsal(opts) {
     const s = await (await fetch("/api/auth/session")).json();
     return check(s && s.user && s.user.email === email.toLowerCase(), `sign in as ${email}`, JSON.stringify(s).slice(0, 120));
   }
+  /** Signs in with a generated staff login; if the site asks for a new password first, sets one. */
+  async function staffSignIn(cred) {
+    if (!(await signIn(cred.email, cred.password))) return false;
+    const res = await fetch("/dashboard");
+    if (!res.url.includes("/set-password")) return true;
+    const next = `${cred.password}-Rehearsal9`;
+    const r = await call("POST", "/api/me/password", { currentPassword: cred.password, newPassword: next });
+    if (!check(r.status === 200, `${cred.name} chooses a new password at first sign-in`, err(r))) return false;
+    cred.password = next;
+    return signIn(cred.email, cred.password);
+  }
   /** Loads pages as the signed-in user and checks they render. */
   async function pages(who, paths) {
     for (const p of paths) {
@@ -225,7 +236,7 @@ async function hnxRehearsal(opts) {
     check(r.status === 200, "event assistant answers", err(r));
 
     // ---------- Volunteer desk ----------
-    if (vol && (await signIn(vol.email, vol.password))) {
+    if (vol && (await staffSignIn(vol))) {
       await pages("volunteer", ["/dashboard", "/volunteer", `/volunteer/${hid}`]);
       r = await call("GET", `/api/hackathons/${hid}/desk/search?q=TEST Participant 1`);
       const hit = r.json && r.json.results && r.json.results[0];
@@ -249,7 +260,7 @@ async function hnxRehearsal(opts) {
     }
 
     // ---------- Mentor ----------
-    if (mentor && (await signIn(mentor.email, mentor.password))) {
+    if (mentor && (await staffSignIn(mentor))) {
       await pages("mentor", ["/dashboard", "/mentor", `/mentor/${hid}`]);
       if (mreqId) {
         r = await call("PATCH", `/api/mentor-requests/${mreqId}`, { action: "accept", response: "TEST: see you at table 4" });
@@ -280,7 +291,7 @@ async function hnxRehearsal(opts) {
     r = await call("POST", `/api/hackathons/${hid}/judging/assign`, { mode: "auto", judgesPerProject: 2 });
     check(r.status === 200, "admin auto-assigns judges", err(r));
     for (const j of judges) {
-      if (!(await signIn(j.email, j.password))) continue;
+      if (!(await staffSignIn(j))) continue;
       await pages(`judge ${j.name}`, ["/dashboard", "/judge", `/judge/h/${slug}`]);
       // Assigned already, or claim it from the judge portal.
       r = await call("POST", `/api/hackathons/${hid}/judging/claim`, { submissionId });
