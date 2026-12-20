@@ -30,7 +30,7 @@ export async function notify(
  */
 function queueEmails(ids: string[], input: Omit<NotifyInput, "email">) {
   const job = async () => {
-    const users = await prisma.user.findMany({ where: { id: { in: ids }, isActive: true }, select: { email: true, name: true } });
+    const users = await prisma.user.findMany({ where: { id: { in: ids }, isActive: true, NOT: { email: { endsWith: "@hnx.local" } } }, select: { email: true, name: true } });
     const link = input.link ? `${appUrl()}${input.link}` : appUrl();
     for (let i = 0; i < users.length; i += 5) {
       await Promise.all(

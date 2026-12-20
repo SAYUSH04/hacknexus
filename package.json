@@ -15,7 +15,7 @@
     "db:studio": "prisma studio",
     "make-admin": "tsx scripts/make-admin.ts",
     "vercel-build": "node scripts/vercel-build.mjs",
-    "test:e2e": "node tests/e2e/core.cjs && node tests/e2e/api.cjs && npm run db:seed && node tests/e2e/features.cjs"
+    "test:e2e": "node tests/e2e/core.cjs && node tests/e2e/api.cjs && npm run db:seed && node tests/e2e/features.cjs && npm run db:seed && node tests/e2e/staff.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

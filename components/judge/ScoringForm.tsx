@@ -9,7 +9,7 @@ import { useAction } from "@/hooks/use-action";
 
 type Criterion = { id: string; name: string; description: string | null; weight: number; maxScore: number };
 
-export function ScoringForm({ assignmentId, criteria, initialScores, initialComments, locked }: { assignmentId: string; criteria: Criterion[]; initialScores: Record<string, number>; initialComments: string; locked: boolean }) {
+export function ScoringForm({ assignmentId, criteria, initialScores, initialComments, locked, doneHref = "/judge" }: { assignmentId: string; criteria: Criterion[]; initialScores: Record<string, number>; initialComments: string; locked: boolean; doneHref?: string }) {
   const router = useRouter();
   const { run, busy } = useAction();
   const [scores, setScores] = useState<Record<string, number>>(initialScores);
@@ -24,7 +24,7 @@ export function ScoringForm({ assignmentId, criteria, initialScores, initialComm
   async function save(submit: boolean) {
     if (submit && !confirm("Submit this evaluation? You won't be able to change it afterwards.")) return;
     const ok = await run(`/api/evaluations/${assignmentId}`, { method: "PUT", body: { scores, comments, submit }, success: submit ? "Evaluation submitted" : "Draft saved" });
-    if (ok && submit) router.push("/judge");
+    if (ok && submit) router.push(doneHref);
   }
 
   return (

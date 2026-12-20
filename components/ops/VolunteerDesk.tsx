@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckInScanner } from "./CheckInScanner";
 import { TaskBoard } from "./TaskBoard";
 import { HelpQueue } from "./HelpQueue";
+import { AttendeeLookup, WalkInForm } from "./DeskTools";
 
 /** Check-in, tasks, help queue and attendance log for one event. Shared by volunteers and admins. */
 export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string; user: CurrentUser }) {
@@ -32,6 +33,16 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
         <CardHeader><div><CardTitle>Check-in</CardTitle><CardDescription>Scan the QR pass from the participant&apos;s event page. Duplicate check-ins are blocked and re-entries are counted.</CardDescription></div></CardHeader>
         <CardContent><CheckInScanner hackathonId={hackathonId} /></CardContent>
       </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader><div><CardTitle>Find a participant</CardTitle><CardDescription>No phone or QR pass? Search by name, email or team and check them in by hand.</CardDescription></div></CardHeader>
+          <CardContent><AttendeeLookup hackathonId={hackathonId} /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><div><CardTitle>Walk-in registration</CardTitle><CardDescription>Register someone at the desk. Their registration is approved on the spot, within the seat limit.</CardDescription></div></CardHeader>
+          <CardContent><WalkInForm hackathonId={hackathonId} /></CardContent>
+        </Card>
+      </div>
       <Section title="Help requests"><HelpQueue requests={help} meId={user.id} /></Section>
       <Section title="Tasks"><TaskBoard hackathonId={hackathonId} tasks={tasks} volunteers={volunteers.map((v) => v.user)} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>
       <Section title="Recent attendance">
