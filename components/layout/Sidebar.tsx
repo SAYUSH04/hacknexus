@@ -22,7 +22,7 @@ export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup
       <div className={cn("fixed inset-0 z-40 bg-scrim/25 lg:hidden", open ? "block" : "hidden")} onClick={onClose} aria-hidden />
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-[1.5px] border-frame bg-[linear-gradient(180deg,#eceaff_0%,#f3eefc_100%)] dark:bg-[linear-gradient(180deg,#22264a_0%,#1e2036_100%)] transition-transform lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-[1.5px] border-frame bg-[linear-gradient(180deg,#eceaff_0%,#f3eefc_100%)] dark:bg-[linear-gradient(180deg,#1e2260_0%,#15173a_100%)] transition-transform lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
