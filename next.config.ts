@@ -40,8 +40,6 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
-  // Failed navigations wait and retry when the connection returns (weak venue Wi-Fi).
-  experimental: { useOffline: true },
   async headers() {
     return [
       { source: "/((?!api/files).*)", headers: securityHeaders },

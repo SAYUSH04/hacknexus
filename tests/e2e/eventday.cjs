@@ -22,6 +22,12 @@ async function ctxPage(viewport = { width: 1360, height: 900 }) {
   return { ctx, page };
 }
 async function shot(page, name) { await page.waitForLoadState("networkidle").catch(() => {}); await page.screenshot({ path: `${out}/eventday-${String(++step).padStart(2, "0")}-${name}.png` }); }
+/** The projector link once "Show link" is pressed. Next can keep a hidden copy of the previous render, so read every match. */
+async function projectorLink(page) {
+  await page.getByRole("button", { name: "Show link" }).first().click();
+  await page.waitForFunction(() => [...document.querySelectorAll('input[aria-label="Projector link"]')].some((i) => !i.value.includes("•")));
+  return page.evaluate(() => [...document.querySelectorAll('input[aria-label="Projector link"]')].map((i) => i.value).find((v) => !v.includes("•")));
+}
 async function login(page, email) {
   await page.goto(`${BASE}/login`);
   await page.fill("#email", email); await page.fill("#password", "Password123");
@@ -72,8 +78,7 @@ await login(admin, "admin@hacknexus.dev");
 let screenUrl;
 {
   await admin.goto(`${BASE}/admin/hackathons/${DONE}/screen`);
-  await admin.getByRole("button", { name: "Show link" }).click();
-  screenUrl = await admin.getByLabel("Projector link").inputValue();
+  screenUrl = await projectorLink(admin);
   ok(/\/screen\/monsoon-build-2026\?k=[\w-]{20,}$/.test(screenUrl), "projector link carries a long secret key");
   await shot(admin, "projector-admin");
 
@@ -123,8 +128,7 @@ let screenUrl;
 // ── 3. Urgent announcement: full-screen alert + projector takeover ───
 {
   await admin.goto(`${BASE}/admin/hackathons/${LIVE}/screen`);
-  await admin.getByRole("button", { name: "Show link" }).click();
-  const liveScreen = (await admin.getByLabel("Projector link").inputValue()).replace(/^https?:\/\/[^/]+/, BASE);
+  const liveScreen = (await projectorLink(admin)).replace(/^https?:\/\/[^/]+/, BASE);
   const { ctx: sctx, page: screen } = await ctxPage({ width: 1920, height: 1080 });
   await screen.goto(liveScreen);
   await screen.getByText(/Submissions close in|Hacking starts in|Event wraps up in/).first().waitFor();

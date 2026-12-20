@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { BellRing, Download, Share, X, WifiOff } from "lucide-react";
-import { useOffline } from "next/offline";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { enablePush, isIos, isStandalone, pushSupported, syncPush } from "./device";
@@ -89,13 +88,23 @@ export function InstallBanner() {
   );
 }
 
-/** Shown while the connection is down. Navigations retry on their own once it's back. */
+/** Shown while the device has no connection. Saved pages still open from the service worker. */
 export function OfflineBanner() {
-  const offline = useOffline();
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    queueMicrotask(update);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   if (!offline) return null;
   return (
     <div role="status" className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 border-t-[1.5px] border-frame bg-butter px-4 py-2 text-[13px] font-medium text-ink print:hidden">
-      <WifiOff className="size-4" /> You&apos;re offline. Showing saved pages; anything you open will load when the connection is back.
+      <WifiOff className="size-4" /> You&apos;re offline. Pages you&apos;ve opened before still work; new ones load when the connection is back.
     </div>
   );
 }
