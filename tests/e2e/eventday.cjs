@@ -6,7 +6,6 @@
 (async () => {
 const path = require("path");
 const fs = require("fs");
-const { execFileSync } = require("child_process");
 const { BASE, ART, sql, launch, isExpectedConsoleError } = require("./_helpers.cjs");
 const out = path.join(ART, "shots");
 const browser = await launch();
@@ -27,6 +26,31 @@ async function projectorLink(page) {
   await page.getByRole("button", { name: "Show link" }).first().click();
   await page.waitForFunction(() => [...document.querySelectorAll('input[aria-label="Projector link"]')].some((i) => !i.value.includes("•")));
   return page.evaluate(() => [...document.querySelectorAll('input[aria-label="Projector link"]')].map((i) => i.value).find((v) => !v.includes("•")));
+}
+/** Reads an .xlsx (a zip of XML) with Node alone: sheet names, header row and row count per sheet. */
+function readXlsx(file) {
+  const zlib = require("zlib");
+  const buf = fs.readFileSync(file);
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const files = {};
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10), size = buf.readUInt32LE(p + 20), nameLen = buf.readUInt16LE(p + 28), extra = buf.readUInt16LE(p + 30), comment = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
+    const name = buf.toString("utf8", p + 46, p + 46 + nameLen);
+    const dataStart = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28);
+    const raw = buf.subarray(dataStart, dataStart + size);
+    files[name] = (method === 8 ? zlib.inflateRawSync(raw) : raw).toString("utf8");
+    p += 46 + nameLen + extra + comment;
+  }
+  const names = [...files["xl/workbook.xml"].matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+  const sheets = {};
+  names.forEach((n, i) => {
+    const xml = files[`xl/worksheets/sheet${i + 1}.xml`];
+    const first = xml.match(/<row r="1">(.*?)<\/row>/)?.[1] ?? "";
+    sheets[n] = { rows: (xml.match(/<row /g) ?? []).length, header: [...first.matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => m[1]) };
+  });
+  return { sheets, xml: Object.values(files).join("\n") };
 }
 async function login(page, email) {
   await page.goto(`${BASE}/login`);
@@ -179,18 +203,12 @@ let screenUrl;
   const file = path.join(ART, "backup.xlsx");
   await dl.saveAs(file);
   ok(/^monsoon-build-2026-backup-\d{8}-\d{4}\.xlsx$/.test(dl.suggestedFilename()), "backup file is named after the event and time");
-  const py = `
-import openpyxl, json, sys
-wb = openpyxl.load_workbook(sys.argv[1])
-res = {ws.title: [[c.value for c in r] for r in ws.iter_rows(max_row=3)] for ws in wb.worksheets}
-res["_rows"] = {ws.title: ws.max_row for ws in wb.worksheets}
-print(json.dumps(res, default=str))`;
-  const parsed = JSON.parse(execFileSync("python3", ["-I", "-c", py, file]).toString());
-  ok(["Summary", "Registrations", "Teams", "Submissions", "Judge scores", "Results", "Check-ins", "Staff", "Schedule"].every((s) => s in parsed), "backup has a sheet for each part of the event");
-  ok(parsed.Registrations[0].includes("check-in code"), "registrations include check-in codes for an offline desk");
-  ok(parsed._rows["Judge scores"] - 1 === Number(sql(`select count(*) from "Evaluation" e join "Submission" s on s.id=e."submissionId" where s."hackathonId"='${DONE}'`)), "every evaluation is in the backup");
-  ok(parsed._rows.Results - 1 === Number(sql(`select count(*) from "ResultEntry" where "hackathonId"='${DONE}'`)), "every result is in the backup");
-  ok(!fs.readFileSync(file).includes(Buffer.from("$2")), "no password hashes in the file");
+  const parsed = readXlsx(file);
+  ok(["Summary", "Registrations", "Teams", "Submissions", "Judge scores", "Results", "Check-ins", "Staff", "Schedule"].every((s) => s in parsed.sheets), "backup has a sheet for each part of the event");
+  ok(parsed.sheets.Registrations.header.includes("check-in code"), "registrations include check-in codes for an offline desk");
+  ok(parsed.sheets["Judge scores"].rows - 1 === Number(sql(`select count(*) from "Evaluation" e join "Submission" s on s.id=e."submissionId" where s."hackathonId"='${DONE}'`)), "every evaluation is in the backup");
+  ok(parsed.sheets.Results.rows - 1 === Number(sql(`select count(*) from "ResultEntry" where "hackathonId"='${DONE}'`)), "every result is in the backup");
+  ok(!parsed.xml.includes("$2a$") && !parsed.xml.includes("$2b$"), "no password hashes in the file");
   const { ctx: pctx } = await ctxPage();
   const p = await pctx.newPage(); await login(p, "participant1@hacknexus.dev");
   ok((await pctx.request.get(`${BASE}/api/hackathons/${DONE}/backup`)).status() === 403, "participants can't download a backup");
