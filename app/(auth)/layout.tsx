@@ -1,6 +1,7 @@
 import { Logo } from "@/components/common/logo";
 import { Eyebrow, PixelIcon, Starburst, Sticker, Window } from "@/components/common/retro";
 import { ThemeToggle } from "@/components/common/theme";
+import { Mascot } from "@/components/common/mascot";
 
 const POINTS: [string, "mint" | "pink" | "butter" | "peach"][] = [
   ["Registration with approvals and waitlists", "mint"],
@@ -36,6 +37,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Sticker tone="pink" tilt={4}>ship it ♥</Sticker>
         </div>
         <Starburst tone="butter" className="absolute right-10 top-10 size-24 -rotate-6 text-[15px]">hi!</Starburst>
+        <Mascot mood="wave" className="absolute right-12 top-36 size-36" title="Nexi waving hello" />
       </aside>
       <main className="relative flex flex-col px-6 py-10 sm:px-12">
         <ThemeToggle className="absolute right-4 top-4" />

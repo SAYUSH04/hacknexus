@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Expand, Megaphone, Siren, WifiOff } from "lucide-react";
 import { PixelIcon, Starburst, Sticker, Window } from "@/components/common/retro";
+import { Mascot } from "@/components/common/mascot";
 import { cn } from "@/lib/utils";
 
 type Ranked = { position: number; place: number; title: string; team: string; track: string | null; score: number; award: string | null };
@@ -245,7 +246,7 @@ function Results({ data }: { data: Data }) {
         <Starburst tone="lime" points={18} className="size-[22vw] animate-spin-slow">
           <span className="block font-pixel text-[3.6vw] leading-none">TOP {total || "?"}</span>
         </Starburst>
-        <p className="font-display text-[clamp(40px,5.5vw,140px)] font-extrabold leading-none tracking-tight">And the results are…</p>
+        <p className="flex items-center gap-[1.5vw] font-display text-[clamp(40px,5.5vw,140px)] font-extrabold leading-none tracking-tight"><Mascot mood="think" className="size-[9vw]" />And the results are…</p>
         {provisional && <Sticker tone="peach" tilt={-2} className="text-[clamp(12px,1.1vw,22px)]">ranking from judges&apos; scores so far</Sticker>}
       </div>
     );
@@ -256,6 +257,7 @@ function Results({ data }: { data: Data }) {
     <div className="grid h-full grid-cols-[1.7fr_1fr] gap-[1.6vw]">
       <div key={`${hero.place}-${hero.title}`} className="hnx-pop relative flex items-center justify-center">
         {hero.place === 1 && done && <Confetti />}
+        {hero.place === 1 && done && <Mascot mood="cheer" className="absolute -right-[1vw] -top-[2vw] z-30 size-[11vw]" />}
         <Window title={`${ordinal(hero.place).toLowerCase()}_place.exe`} tone={tone} className="relative w-full shadow-[0.5vw_0.5vw_0_var(--color-frame)]">
           <div className="flex items-center gap-[2.4vw] px-[3vw] py-[3.4vw]">
             <Starburst tone={tone} points={16} className="size-[15vw] shrink-0">

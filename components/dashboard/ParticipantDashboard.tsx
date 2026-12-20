@@ -1,3 +1,4 @@
+import { Mascot } from "@/components/common/mascot";
 import Link from "next/link";
 import { ArrowRight, Award, CalendarDays, Compass, Mail, Ticket, Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -45,7 +46,7 @@ export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
   return (
     <>
       <PageHeader
-        title={`Hi, ${user.name.split(" ")[0]}`}
+        title={<span className="inline-flex items-center gap-3"><Mascot mood="wave" className="size-14 shrink-0" />Hi, {user.name.split(" ")[0]}</span>}
         description="Here's where you stand across your hackathons."
         actions={
           <Button asChild variant="outline">
