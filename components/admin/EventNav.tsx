@@ -19,6 +19,7 @@ export function EventNav({ id, pending }: { id: string; pending: number }) {
     { href: `${base}/similarity`, label: "Similarity" },
     { href: `${base}/judging`, label: "Judging & results" },
     { href: `${base}/operations`, label: "Operations" },
+    { href: `${base}/screen`, label: "Projector" },
     { href: `${base}/sponsors`, label: "Sponsors" },
     { href: `${base}/certificates`, label: "Certificates" },
   ];

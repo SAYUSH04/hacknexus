@@ -4,6 +4,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { LogOut, User, Bell } from "lucide-react";
 import { Avatar } from "@/components/ui/misc";
+import { clearDeviceData } from "@/components/pwa/device";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -28,7 +29,7 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
           <Link href="/notifications"><Bell /> Notifications</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => signOut({ callbackUrl: "/login" })}>
+        <DropdownMenuItem onSelect={async () => { await clearDeviceData(); await signOut({ callbackUrl: "/login" }); }}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

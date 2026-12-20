@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { MapPin } from "lucide-react";
 import { cn, humanize } from "@/lib/utils";
+import { stableDayLabel, stableFormat } from "@/components/common/date-time";
 
 export type ScheduleEntry = {
   id: string;
@@ -34,14 +35,15 @@ const sub = (cb: () => void) => {
   return () => clearInterval(t);
 };
 
-const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+// Before hydration (no clock yet) use a fixed format so server and browser HTML match.
+const time = (d: Date, hydrated: boolean) => (hydrated ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : stableFormat(d, "time"));
 
 /** The agenda grouped by day, in the viewer's own time zone. Marks what's on now. */
 export function ScheduleTimeline({ items, compact = false, actions }: { items: ScheduleEntry[]; compact?: boolean; actions?: (item: ScheduleEntry) => React.ReactNode }) {
   const current = useSyncExternalStore(sub, () => now, () => 0);
   const days = new Map<string, ScheduleEntry[]>();
   for (const i of items) {
-    const key = new Date(i.startsAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    const key = current ? new Date(i.startsAt).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : stableDayLabel(new Date(i.startsAt));
     days.set(key, [...(days.get(key) ?? []), i]);
   }
   return (
@@ -61,7 +63,7 @@ export function ScheduleTimeline({ items, compact = false, actions }: { items: S
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
                       <span className="shrink-0 whitespace-nowrap text-[13px] tabular text-muted sm:w-[136px]" suppressHydrationWarning>
-                        {time(s)}{e ? `–${time(e)}` : ""}
+                        {time(s, current !== 0)}{e ? `–${time(e, current !== 0)}` : ""}
                       </span>
                       <span className="font-medium">{i.title}</span>
                       {live && <span className="rounded bg-danger px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-white">Now</span>}

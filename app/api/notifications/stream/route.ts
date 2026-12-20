@@ -27,11 +27,15 @@ export async function GET(req: Request) {
         try {
           const [unread, newest] = await Promise.all([
             prisma.notification.count({ where: { userId: user.id, readAt: null } }),
-            prisma.notification.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, body: true } }),
+            prisma.notification.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, select: { id: true, title: true, body: true, link: true, urgent: true, readAt: true, createdAt: true } }),
           ]);
           if (unread !== last || (newest && newest.id !== lastNewest)) {
-            // Only toast for notifications that arrive while the page is open.
-            send("update", { unread, newest: last >= 0 && newest && newest.id !== lastNewest ? newest : null });
+            // Only toast for notifications that arrive while the page is open,
+            // except an unread urgent one from the last 2 hours, which is
+            // shown even to someone who just opened the site.
+            const fresh = last >= 0 && newest && newest.id !== lastNewest;
+            const pendingUrgent = last < 0 && newest?.urgent && !newest.readAt && Date.now() - newest.createdAt.getTime() < 2 * 3600_000;
+            send("update", { unread, newest: fresh || pendingUrgent ? newest : null });
             last = unread;
             lastNewest = newest?.id ?? "";
           } else {

@@ -59,7 +59,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
 
   return (
     <>
-      <section className="relative overflow-hidden border-b-[1.5px] border-frame/15 bg-[linear-gradient(135deg,#e3e7ff_0%,#efe5fb_50%,#e2f5ea_100%)]">
+      <section className="relative overflow-hidden border-b-[1.5px] border-frame/15 bg-[linear-gradient(135deg,#e3e7ff_0%,#efe5fb_50%,#e2f5ea_100%)] dark:bg-[linear-gradient(135deg,#262b52_0%,#2d2546_50%,#1f3a33_100%)]">
         {banner && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={banner} alt="" className="absolute inset-0 h-full w-full object-cover opacity-15 mix-blend-multiply" />

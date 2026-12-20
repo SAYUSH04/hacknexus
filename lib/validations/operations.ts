@@ -8,6 +8,7 @@ export const announcementSchema = z.object({
   audience: z.enum(["EVERYONE", "PARTICIPANTS", "JUDGES", "VOLUNTEERS"]).default("EVERYONE"),
   pinned: z.boolean().default(false),
   notify: z.boolean().default(true),
+  urgent: z.boolean().default(false),
 });
 
 export const taskSchema = z.object({

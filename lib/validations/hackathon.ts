@@ -74,3 +74,16 @@ export const staffSchema = z.object({
 });
 
 export const statusSchema = z.object({ status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]) });
+
+export const applyRubricSchema = z.object({ presetId: z.string().min(1).max(60) });
+export const saveRubricSchema = z.object({
+  name: z.string().trim().min(3).max(60),
+  description: z.string().trim().max(200).nullable().optional(),
+});
+export const tieBreakSchema = z.object({ autoTieBreak: z.boolean() });
+
+export const screenUpdateSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("set-mode"), mode: z.enum(["auto", "message", "results"]), message: z.string().trim().max(240).nullable().optional() }),
+  z.object({ action: z.literal("reveal"), step: z.enum(["next", "prev", "reset"]), revealLimit: z.coerce.number().int().min(1).max(20).optional() }),
+  z.object({ action: z.literal("rotate-key") }),
+]);

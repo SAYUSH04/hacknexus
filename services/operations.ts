@@ -10,7 +10,7 @@ import { canActAs } from "./hackathons";
 
 export async function createAnnouncement(
   actor: CurrentUser,
-  input: { hackathonId?: string | null; title: string; body: string; audience: AnnouncementAudience; pinned: boolean; notify: boolean },
+  input: { hackathonId?: string | null; title: string; body: string; audience: AnnouncementAudience; pinned: boolean; notify: boolean; urgent?: boolean },
 ) {
   let link = "/dashboard";
   if (input.hackathonId) {
@@ -19,13 +19,20 @@ export async function createAnnouncement(
     link = `/hackathons/${h.slug}`;
   }
   const a = await prisma.announcement.create({
-    data: { hackathonId: input.hackathonId ?? null, authorId: actor.id, title: input.title, body: input.body, audience: input.audience, pinned: input.pinned },
+    data: { hackathonId: input.hackathonId ?? null, authorId: actor.id, title: input.title, body: input.body, audience: input.audience, pinned: input.pinned || !!input.urgent, urgent: !!input.urgent },
   });
-  if (input.notify) {
+  // Urgent notices always notify, whatever the checkbox says.
+  if (input.notify || input.urgent) {
     const recipients = await audienceUserIds(input.hackathonId ?? null, input.audience);
-    await notify(recipients, { type: "ANNOUNCEMENT", title: input.title, body: input.body.slice(0, 200), link });
+    await notify(recipients, {
+      type: "ANNOUNCEMENT",
+      title: input.urgent ? `⚠ ${input.title}` : input.title,
+      body: input.body.slice(0, input.urgent ? 500 : 200),
+      link,
+      urgent: !!input.urgent,
+    });
   }
-  await audit(actor.id, "announcement.create", "Announcement", a.id, { hackathonId: input.hackathonId, audience: input.audience });
+  await audit(actor.id, input.urgent ? "announcement.urgent" : "announcement.create", "Announcement", a.id, { hackathonId: input.hackathonId, audience: input.audience });
   return a;
 }
 

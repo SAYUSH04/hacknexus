@@ -211,6 +211,8 @@ model User {
   judgeConflicts       JudgeConflict[]
   perksReceived        PerkRedemption[]     @relation("PerkUser")
   perksHandedOut       PerkRedemption[]     @relation("PerkRecorder")
+  pushSubscriptions    PushSubscription[]
+  rubricPresets        RubricPreset[]
 }
 
 model PasswordResetToken {
@@ -256,6 +258,12 @@ model Hackathon {
   certificateSignatory      String?
   certificateSignatoryTitle String?
   certificateAccent         String?         @default("#0E7C66")
+  /// Secret that opens the projector screen without signing in.
+  displayKey                String?         @unique
+  /// Projector state: { mode, message, revealCount, revealLimit, updatedAt }.
+  screenState               Json?
+  /// Break equal scores automatically (heaviest criterion first, then earliest submission).
+  autoTieBreak              Boolean         @default(true)
   createdById               String
   createdAt                 DateTime        @default(now())
   updatedAt                 DateTime        @updatedAt
@@ -564,6 +572,8 @@ model Announcement {
   body        String
   audience    AnnouncementAudience @default(EVERYONE)
   pinned      Boolean              @default(false)
+  /// Urgent: alerts every phone (push + full-screen alert) and takes over the projector.
+  urgent      Boolean              @default(false)
   createdAt   DateTime             @default(now())
 
   hackathon Hackathon? @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
@@ -579,6 +589,7 @@ model Notification {
   title     String
   body      String?
   link      String?
+  urgent    Boolean          @default(false)
   readAt    DateTime?
   createdAt DateTime         @default(now())
 
@@ -945,4 +956,42 @@ model PerkRedemption {
 
   @@unique([perkId, registrationId])
   @@index([hackathonId, createdAt])
+}
+
+// ───────────────────────────── Event day ─────────────────────────────
+
+/// A browser's Web Push subscription, so urgent alerts reach a phone even when the site is closed.
+model PushSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// A reusable set of judging criteria an admin saved from an event.
+model RubricPreset {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  /// [{ name, description, weight, maxScore }]
+  criteria    Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+/// Small server-side settings, such as the generated Web Push (VAPID) keys.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }

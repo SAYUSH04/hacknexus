@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getHackathonBySlug } from "@/services/hackathons";
 import { getPublishedResults } from "@/services/judging";
 import { Badge } from "@/components/ui/badge";
+import { Mascot } from "@/components/common/mascot";
 import { EmptyState } from "@/components/common/page";
 import { safeUrl } from "@/lib/utils";
 
@@ -20,7 +21,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <Link href={`/hackathons/${h.slug}`} className="text-sm text-muted hover:text-ink">← {h.title}</Link>
-      <h1 className="mt-3 text-3xl font-extrabold tracking-tight">Results</h1>
+      <h1 className="mt-3 flex items-center gap-3 text-3xl font-extrabold tracking-tight">{h.resultsPublishedAt && <Mascot mood="cheer" className="size-16 shrink-0" title="Nexi celebrating" />}Results</h1>
 
       {!h.resultsPublishedAt ? (
         <EmptyState className="mt-8" icon={Trophy} title="Results haven't been published yet" description="Judging may still be in progress. You'll be notified when they're out." />
@@ -29,7 +30,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
           {winners.length > 0 && (
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
               {winners.map((r) => (
-                <div key={r.id} className="relative overflow-hidden rounded-lg border-[1.5px] border-frame bg-[linear-gradient(140deg,#fff0b8,#fde3d3)] p-5 shadow-card">
+                <div key={r.id} className="relative overflow-hidden rounded-lg border-[1.5px] border-frame bg-[linear-gradient(140deg,#fff0b8,#fde3d3)] dark:bg-[linear-gradient(140deg,#4a4226,#4f3629)] p-5 shadow-card">
                   <Medal className="size-6 text-warning" />
                   <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-ink-2">{r.award}</p>
                   <p className="mt-1 text-lg font-semibold leading-snug">{r.submission.title}</p>

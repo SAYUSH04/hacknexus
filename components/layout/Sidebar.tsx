@@ -19,10 +19,10 @@ export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup
   const pathname = usePathname();
   return (
     <>
-      <div className={cn("fixed inset-0 z-40 bg-ink/25 lg:hidden", open ? "block" : "hidden")} onClick={onClose} aria-hidden />
+      <div className={cn("fixed inset-0 z-40 bg-scrim/25 lg:hidden", open ? "block" : "hidden")} onClick={onClose} aria-hidden />
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-[1.5px] border-frame bg-[linear-gradient(180deg,#eceaff_0%,#f3eefc_100%)] transition-transform lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r-[1.5px] border-frame bg-[linear-gradient(180deg,#eceaff_0%,#f3eefc_100%)] dark:bg-[linear-gradient(180deg,#22264a_0%,#1e2036_100%)] transition-transform lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -56,7 +56,7 @@ export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup
                           "flex items-center gap-2.5 rounded-md border-[1.5px] px-2 py-1.5 text-[13.5px] transition-colors",
                           active
                             ? "border-frame bg-surface font-semibold text-ink shadow-[2px_2px_0_var(--color-shade)]"
-                            : "border-transparent text-ink-2 hover:bg-white/60 hover:text-ink",
+                            : "border-transparent text-ink-2 hover:bg-surface/60 hover:text-ink",
                         )}
                       >
                         <span className={cn("grid size-6 place-items-center rounded-[5px]", active ? "bg-lime" : "")}>

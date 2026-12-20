@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Mascot } from "@/components/common/mascot";
 
 export function PageHeader({
   title,
@@ -50,11 +51,14 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center rounded-lg border border-dashed border-line-strong bg-surface/60 px-6 py-12 text-center", className)}>
-      {Icon && (
-        <div className="mb-3 flex size-11 items-center justify-center rounded-md border-[1.5px] border-frame/70 bg-lilac text-ink-2 shadow-[2px_2px_0_var(--color-shade)]">
-          <Icon className="size-5" />
-        </div>
-      )}
+      <div className="relative mb-3">
+        <Mascot mood="think" className="size-20" />
+        {Icon && (
+          <span className="absolute -bottom-1 -right-2 flex size-7 items-center justify-center rounded-md border-[1.5px] border-frame/70 bg-lilac text-ink-2 shadow-[2px_2px_0_var(--color-shade)]">
+            <Icon className="size-3.5" />
+          </span>
+        )}
+      </div>
       <p className="text-sm font-medium text-ink">{title}</p>
       {description && <p className="mt-1 max-w-sm text-[13px] text-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
