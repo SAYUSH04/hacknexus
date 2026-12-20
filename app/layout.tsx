@@ -36,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}
         <ServiceWorker />
-        <Toaster position="bottom-right" toastOptions={{ className: "!rounded-md !border-2 !border-frame !text-sm !shadow-[3px_3px_0_var(--color-frame)]" }} />
+        <Toaster position="bottom-right" offset={{ bottom: 24, right: 112 }} toastOptions={{ className: "!rounded-md !border-2 !border-frame !bg-surface !text-ink !text-sm !shadow-[3px_3px_0_var(--color-frame)]" }} />
       </body>
     </html>
   );

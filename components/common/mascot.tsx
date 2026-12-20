@@ -121,11 +121,17 @@ export function Mascot({
   className,
   title,
   interactive = true,
+  onTap,
+  bounce,
 }: {
   mood?: MascotMood;
   className?: string;
   title?: string;
   interactive?: boolean;
+  /** Replaces the built-in tap reaction (used by the page guide, which has its own bubble). */
+  onTap?: () => void;
+  /** Change this number to make Nexi hop from outside. */
+  bounce?: number;
 }) {
   const id = useId().replace(/:/g, "");
   const root = useRef<HTMLSpanElement>(null);
@@ -187,12 +193,24 @@ export function Mascot({
     return () => clearTimeout(t);
   }, [reaction]);
 
+  // A hop requested from outside (the guide reacting to something).
+  useEffect(() => {
+    if (!bounce) return;
+    const t = setTimeout(() => setReaction({ mood, line: "", key: bounce }), 0);
+    return () => clearTimeout(t);
+  }, [bounce, mood]);
+
   const poke = useCallback(() => {
+    if (onTap) {
+      onTap();
+      setReaction({ mood, line: "", key: Date.now() });
+      return;
+    }
     const pool = LINES[mood];
     const line = pool[Math.floor(Math.random() * pool.length)];
     const react: MascotMood = mood === "sleep" || mood === "oops" ? mood : mood === "think" ? "think" : "cheer";
     setReaction({ mood: react, line, key: Date.now() });
-  }, [mood]);
+  }, [mood, onTap]);
 
   const body = `${id}-body`, side = `${id}-side`, glass = `${id}-glass`, hand = `${id}-hand`;
 
@@ -273,6 +291,7 @@ export function Mascot({
         type="button"
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); poke(); }}
         aria-label={title ? `${title}. Tap Nexi` : "Tap Nexi, the HackNexus mascot"}
+        data-nexi=""
         className="block size-full rounded-[28%] focus-visible:outline-2 focus-visible:outline-offset-4"
       >
         <span
@@ -283,7 +302,7 @@ export function Mascot({
           {svg}
         </span>
       </button>
-      {reaction && (
+      {reaction?.line && (
         <span role="status" className="hnx-pop pointer-events-none absolute -top-3 left-1/2 z-20 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border-[1.5px] border-frame bg-surface px-2.5 py-1 font-pixel text-[13px] leading-tight text-ink shadow-[2px_2px_0_var(--color-shade)]">
           {reaction.line}
           <span className="absolute -bottom-[7px] left-1/2 size-3 -translate-x-1/2 rotate-45 border-b-[1.5px] border-r-[1.5px] border-frame bg-surface" />

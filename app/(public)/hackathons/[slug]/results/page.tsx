@@ -30,7 +30,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
           {winners.length > 0 && (
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
               {winners.map((r) => (
-                <div key={r.id} className="relative overflow-hidden rounded-lg border-[1.5px] border-frame bg-[linear-gradient(140deg,#fff0b8,#fde3d3)] dark:bg-[linear-gradient(140deg,#4a4226,#4f3629)] p-5 shadow-card">
+                <div key={r.id} className="relative overflow-hidden rounded-lg border-[1.5px] border-frame bg-[linear-gradient(140deg,#fff0b8,#fde3d3)] dark:bg-[linear-gradient(140deg,#6b4e10,#7a3328)] p-5 shadow-card">
                   <Medal className="size-6 text-warning" />
                   <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-ink-2">{r.award}</p>
                   <p className="mt-1 text-lg font-semibold leading-snug">{r.submission.title}</p>

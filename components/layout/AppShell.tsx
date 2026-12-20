@@ -9,6 +9,7 @@ import { UserMenu } from "./UserMenu";
 import type { NavGroup } from "./nav";
 import { AlertsButton, InstallBanner, OfflineBanner } from "@/components/pwa/PhoneSetup";
 import { ThemeToggle } from "@/components/common/theme";
+import { NexiGuide } from "@/components/nexi/NexiGuide";
 
 export function AppShell({
   user,
@@ -39,6 +40,7 @@ export function AppShell({
           </header>
           <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8 print:max-w-none print:p-0"><InstallBanner />{children}</main>
           <OfflineBanner />
+          <NexiGuide role={user.role} />
         </div>
       </div>
     </SessionProvider>

@@ -13,7 +13,7 @@ const POINTS: [string, "mint" | "pink" | "butter" | "peach"][] = [
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_minmax(0,560px)]">
-      <aside className="relative hidden overflow-hidden border-r-[1.5px] border-frame/15 bg-[linear-gradient(160deg,#e3e7ff_0%,#f1e6fb_55%,#fde9e1_100%)] dark:bg-[linear-gradient(160deg,#262b52_0%,#2d2546_55%,#3a2a2c_100%)] p-10 lg:flex lg:flex-col lg:justify-between">
+      <aside className="relative hidden overflow-hidden border-r-[1.5px] border-frame/15 bg-[linear-gradient(160deg,#e3e7ff_0%,#f1e6fb_55%,#fde9e1_100%)] dark:bg-[linear-gradient(160deg,#252b74_0%,#3a2470_55%,#5a2350_100%)] p-10 lg:flex lg:flex-col lg:justify-between">
         <Logo />
         <p aria-hidden className="text-outline pointer-events-none absolute -left-6 top-1/2 -translate-y-1/2 select-none font-display text-[220px] font-extrabold leading-[0.85]">
           HACK<br />NEXUS

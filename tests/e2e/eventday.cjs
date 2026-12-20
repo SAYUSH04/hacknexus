@@ -263,7 +263,7 @@ let screenUrl;
   const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
   ok(await isDark(), "follows a device that's set to dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  ok(bg === "rgb(27, 29, 46)", "dark canvas colour is applied");
+  ok(bg === "rgb(17, 18, 42)", "dark canvas colour is applied");
   await page.getByRole("button", { name: /Change theme/ }).click();
   await page.getByRole("menuitem", { name: "Light" }).click();
   ok(!(await isDark()), "switching to light works instantly");
@@ -272,6 +272,48 @@ let screenUrl;
   await page.getByRole("button", { name: /Change theme/ }).click();
   await page.getByRole("menuitem", { name: "Match device" }).click();
   ok(await isDark(), "match device goes back to the device setting");
+  await ctx.close();
+}
+
+// ── 7. Nexi, the page guide ───────────────────────────────────────────
+{
+  const { ctx, page } = await ctxPage();
+  // Test browsers get no automatic pop-ups; this flag turns them on, like a real visit.
+  await ctx.addInitScript(() => { try { localStorage.setItem("hnx-nexi-test", "1"); } catch {} });
+  await page.goto(`${BASE}/`);
+  const guide = page.getByRole("button", { name: /Nexi, your HackNexus guide/ });
+  await guide.waitFor({ timeout: 5000 });
+  ok(await guide.isVisible(), "Nexi is in the corner of the home page");
+  const bubble = page.getByRole("status").filter({ hasText: /^nexi/i });
+  await bubble.waitFor({ timeout: 5000 });
+  ok(/keep your whole/i.test(await bubble.textContent()), "Nexi greets with a tip for the page");
+  await bubble.getByRole("button", { name: "Next tip" }).click();
+  ok(/tip 2\/2/i.test(await bubble.textContent()), "Next tip shows the following tip");
+  await page.goto(`${BASE}/hackathons/nexus-hack-winter`);
+  await bubble.waitFor({ timeout: 5000 });
+  ok(/dates, prizes/i.test(await bubble.textContent()), "the tip changes with the page");
+  await bubble.getByRole("button", { name: "Hide Nexi" }).click();
+  ok(!(await guide.isVisible()), "Hide Nexi tucks him away");
+  await page.reload();
+  const back = page.getByRole("button", { name: "Bring Nexi back" });
+  await back.waitFor({ timeout: 5000 });
+  ok(!(await guide.isVisible()), "hidden stays hidden after a reload");
+  await back.click();
+  await guide.waitFor({ timeout: 5000 });
+  ok(await guide.isVisible(), "he comes back with one tap");
+  await page.close();
+
+  const p2 = await ctx.newPage();
+  p2.on("pageerror", (e) => errors.push(`[pageerror] ${p2.url()} ${e.message}`));
+  await login(p2, "participant1@hacknexus.dev");
+  await p2.goto(`${BASE}/profile`);
+  const nexiBubble = p2.getByRole("status").filter({ hasText: /^nexi/i });
+  await nexiBubble.waitFor({ timeout: 5000 });
+  ok(/skills/i.test(await nexiBubble.textContent()), "signed-in pages get their own tips");
+  // A success anywhere makes him cheer.
+  await p2.evaluate(() => window.dispatchEvent(new CustomEvent("hnx:nexi", { detail: { mood: "cheer", text: "Test cheer!" } })));
+  await p2.getByText("Test cheer!").waitFor({ timeout: 3000 });
+  ok(true, "Nexi can be made to react from anywhere in the app");
   await ctx.close();
 }
 

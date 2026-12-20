@@ -74,56 +74,71 @@
 }
 
 /*
- * Dark mode: the same retro-desktop pieces after hours. Deep indigo canvas,
- * the pastels turned into soft dusky tones, light lavender outlines and ink.
+ * Dark mode: the retro desktop at midnight. A deep indigo night with a soft
+ * aurora glow, lifted surfaces, and the pastels turned into rich jewel tones
+ * (never muddy) with luminous outlines and a faint neon halo on stickers.
  */
 .dark {
   color-scheme: dark;
-  --color-canvas: #1b1d2e;
-  --color-surface: #23263a;
-  --color-sunken: #2a2d44;
-  --color-ink: #eceefb;
-  --color-ink-2: #cdd0e6;
-  --color-muted: #a3a7c4;
-  --color-faint: #7c809e;
-  --color-line: #353955;
-  --color-line-strong: #4a4f72;
-  --color-frame: #9ba3e0;
-  --color-shade: #0f1020;
+  --color-canvas: #11122a;
+  --color-surface: #1b1d3a;
+  --color-sunken: #232650;
+  --color-ink: #f1f0ff;
+  --color-ink-2: #d4d5f2;
+  --color-muted: #a9acd6;
+  --color-faint: #7d80ab;
+  --color-line: #2f3263;
+  --color-line-strong: #454a86;
+  --color-frame: #9aa4ff;
+  --color-shade: #070818;
 
-  --color-brand: #a5b0ff;
-  --color-brand-hover: #bcc4ff;
-  --color-brand-soft: #2d3360;
-  --color-brand-pastel: #3a4282;
-  --color-brand-ink: #c3caff;
+  --color-brand: #aab4ff;
+  --color-brand-hover: #c4cbff;
+  --color-brand-soft: #262b63;
+  --color-brand-pastel: #4a56cc;
+  --color-brand-ink: #d2d7ff;
 
-  --color-lime: #3b4a26;
-  --color-lime-soft: #273021;
-  --color-peach: #4f3629;
-  --color-pink: #4a2b3e;
-  --color-mint: #23443a;
-  --color-butter: #4a4226;
-  --color-sky: #24405a;
-  --color-lilac: #382e5a;
+  --color-lime: #4f8a1c;
+  --color-lime-soft: #1f3324;
+  --color-peach: #a3533a;
+  --color-pink: #9a3f78;
+  --color-mint: #1f7c66;
+  --color-butter: #9a7414;
+  --color-sky: #2668a6;
+  --color-lilac: #6447b8;
 
-  --color-night: #121322;
-  --color-night-2: #1b1c30;
-  --color-night-line: #34375a;
+  --color-night: #0b0c1f;
+  --color-night-2: #14163a;
+  --color-night-line: #2f3263;
 
-  --color-success: #84d9a0;
-  --color-success-soft: #1f3a2b;
-  --color-warning: #f2c76e;
-  --color-warning-soft: #40351b;
-  --color-danger: #f08585;
-  --color-danger-soft: #472328;
-  --color-info: #a5b0ff;
-  --color-info-soft: #2d3360;
+  --color-success: #7ee2a2;
+  --color-success-soft: #173a2c;
+  --color-warning: #ffd27a;
+  --color-warning-soft: #3d3216;
+  --color-danger: #ff8f9c;
+  --color-danger-soft: #45202c;
+  --color-info: #aab4ff;
+  --color-info-soft: #262b63;
 
-  --color-scrim: #05060d;
-  --grid-line: rgb(165 176 255 / 0.05);
-  --grid-line-strong: rgb(165 176 255 / 0.08);
-  --bevel-hi: rgb(255 255 255 / 0.14);
+  --color-scrim: #03040c;
+  --shadow-card: 4px 4px 0 var(--color-shade), 0 10px 30px -14px rgb(130 142 255 / 0.45);
+  --shadow-pop: 6px 6px 0 var(--color-shade), 0 16px 44px -16px rgb(150 130 255 / 0.55);
+  --grid-line: rgb(170 180 255 / 0.045);
+  --grid-line-strong: rgb(170 180 255 / 0.08);
+  --bevel-hi: rgb(255 255 255 / 0.16);
 }
+/* A soft aurora behind everything at night. */
+.dark body {
+  background-image:
+    radial-gradient(60rem 30rem at 12% -6%, rgb(106 118 255 / 0.20), transparent 70%),
+    radial-gradient(48rem 28rem at 96% 4%, rgb(236 110 190 / 0.13), transparent 70%),
+    radial-gradient(50rem 30rem at 60% 110%, rgb(70 210 170 / 0.09), transparent 70%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: auto, auto, auto, 28px 28px, 28px 28px;
+  background-attachment: fixed;
+}
+.dark ::selection { background: #6c78ff; color: #fff; }
 
 @layer base {
   :root {
@@ -218,6 +233,19 @@
   @keyframes hnx-twinkle { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: 0.6; opacity: 0.55; } }
   .hnx-twinkle { transform-box: fill-box; transform-origin: center; animation: hnx-twinkle 1.6s ease-in-out infinite; }
   .hnx-twinkle:nth-of-type(2n) { animation-delay: -0.8s; }
+  /* Nexi the page guide: drops in, floats, and does a trick now and then. */
+  @keyframes hnx-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+  .hnx-float { animation: hnx-float 3.4s ease-in-out infinite; }
+  @keyframes hnx-nexi-enter { 0% { translate: 0 140%; rotate: -12deg; } 70% { translate: 0 -8%; rotate: 4deg; } 100% { translate: 0 0; rotate: 0deg; } }
+  .hnx-nexi-enter { animation: hnx-nexi-enter 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) 0.3s both; }
+  @keyframes hnx-trick-spin { 0% { transform: perspective(300px) rotateY(0); } 100% { transform: perspective(300px) rotateY(360deg); } }
+  .hnx-trick-spin { animation: hnx-trick-spin 0.9s cubic-bezier(0.5, 0, 0.3, 1); }
+  @keyframes hnx-trick-peek { 0%, 100% { translate: 0 0; rotate: 0deg; } 30%, 60% { translate: -18px 4px; rotate: -14deg; } }
+  .hnx-trick-peek { animation: hnx-trick-peek 1.6s ease-in-out; }
+  @keyframes hnx-trick-jump { 0%, 100% { translate: 0 0; scale: 1; } 20% { translate: 0 4px; scale: 1.08 0.9; } 50% { translate: 0 -34px; scale: 0.95 1.06; } 75% { translate: 0 0; scale: 1.06 0.94; } }
+  .hnx-trick-jump { animation: hnx-trick-jump 0.8s cubic-bezier(0.3, 0.8, 0.4, 1); }
+  @keyframes hnx-trick-wiggle { 0%, 100% { rotate: 0deg; } 20% { rotate: -10deg; } 40% { rotate: 9deg; } 60% { rotate: -6deg; } 80% { rotate: 3deg; } }
+  .hnx-trick-wiggle { animation: hnx-trick-wiggle 0.9s ease-in-out; }
 }
 
 /* Printed score sheets: plain white paper, no app chrome. */
