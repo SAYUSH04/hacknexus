@@ -17,6 +17,8 @@ export async function setAssignments(actor: CurrentUser, hackathonId: string, su
   const valid = new Set(await judgesOf(hackathonId));
   const bad = judgeIds.filter((id) => !valid.has(id));
   if (bad.length) throw badRequest("Only judges assigned to this hackathon can review its projects.");
+  const conflicts = await prisma.judgeConflict.findMany({ where: { submissionId, judgeId: { in: judgeIds } }, include: { judge: { select: { name: true } } } });
+  if (conflicts.length) throw badRequest(`${conflicts.map((c) => c.judge.name).join(", ")} declared a conflict of interest with this project.`);
 
   const current = await prisma.judgeAssignment.findMany({ where: { submissionId }, include: { evaluation: true } });
   const toRemove = current.filter((a) => !judgeIds.includes(a.judgeId));
@@ -44,7 +46,7 @@ export async function autoAssign(actor: CurrentUser, hackathonId: string, perPro
   const k = Math.min(perProject, judges.length);
   const submissions = await prisma.submission.findMany({
     where: { hackathonId, status: "SUBMITTED" },
-    include: { assignments: true },
+    include: { assignments: true, judgeConflicts: { select: { judgeId: true } } },
     orderBy: { submittedAt: "asc" },
   });
   if (submissions.length === 0) throw badRequest("There are no submitted projects yet.");
@@ -55,10 +57,11 @@ export async function autoAssign(actor: CurrentUser, hackathonId: string, perPro
   const created: { judgeId: string; submissionId: string; hackathonId: string }[] = [];
   for (const s of submissions) {
     const have = new Set(s.assignments.map((a) => a.judgeId));
+    const conflicted = new Set(s.judgeConflicts.map((c) => c.judgeId));
     const need = k - [...have].filter((j) => load.has(j)).length;
     if (need <= 0) continue;
     const pick = judges
-      .filter((j) => !have.has(j))
+      .filter((j) => !have.has(j) && !conflicted.has(j))
       .sort((a, b) => load.get(a)! - load.get(b)! || a.localeCompare(b))
       .slice(0, need);
     for (const j of pick) {
@@ -334,4 +337,65 @@ export async function getPublishedResults(hackathonId: string) {
       },
     },
   });
+}
+
+// ── Score spread (judge calibration) ──────────────────────────────────
+
+export type SpreadRow = {
+  submissionId: string;
+  title: string;
+  teamName: string;
+  scores: { judgeId: string; judgeName: string; score: number }[];
+  min: number;
+  max: number;
+  spread: number;
+  stdev: number;
+};
+
+/**
+ * How much judges disagree. For each project: every judge's weighted score
+ * (0–100), the range and standard deviation. Per judge: their average against
+ * the event average, so a very harsh or generous judge stands out.
+ */
+export async function scoreSpread(hackathonId: string) {
+  const [criteria, evaluations] = await Promise.all([
+    prisma.judgingCriterion.findMany({ where: { hackathonId } }),
+    prisma.evaluation.findMany({
+      where: { status: "SUBMITTED", assignment: { hackathonId } },
+      include: { scores: true, judge: { select: { id: true, name: true } }, submission: { select: { id: true, title: true, team: { select: { name: true } } } } },
+    }),
+  ]);
+  const totalWeight = criteria.reduce((s, c) => s + c.weight, 0) || 1;
+  const weighted = (scores: { criterionId: string; value: number }[]) =>
+    (criteria.reduce((sum, c) => sum + ((scores.find((x) => x.criterionId === c.id)?.value ?? 0) / c.maxScore) * c.weight, 0) / totalWeight) * 100;
+  const round = (n: number) => Math.round(n * 10) / 10;
+
+  const bySub = new Map<string, SpreadRow>();
+  const byJudge = new Map<string, { judgeId: string; name: string; total: number; n: number }>();
+  for (const e of evaluations) {
+    const score = weighted(e.scores);
+    const row = bySub.get(e.submissionId) ?? { submissionId: e.submissionId, title: e.submission.title, teamName: e.submission.team.name, scores: [], min: 0, max: 0, spread: 0, stdev: 0 };
+    row.scores.push({ judgeId: e.judge.id, judgeName: e.judge.name, score: round(score) });
+    bySub.set(e.submissionId, row);
+    const j = byJudge.get(e.judge.id) ?? { judgeId: e.judge.id, name: e.judge.name, total: 0, n: 0 };
+    j.total += score;
+    j.n++;
+    byJudge.set(e.judge.id, j);
+  }
+  const rows = [...bySub.values()].map((r) => {
+    const v = r.scores.map((s) => s.score);
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    r.min = Math.min(...v);
+    r.max = Math.max(...v);
+    r.spread = round(r.max - r.min);
+    r.stdev = round(Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length));
+    r.scores.sort((a, b) => b.score - a.score);
+    return r;
+  });
+  rows.sort((a, b) => b.spread - a.spread || a.title.localeCompare(b.title));
+  const overall = evaluations.length ? [...byJudge.values()].reduce((s, j) => s + j.total, 0) / evaluations.length : 0;
+  const judges = [...byJudge.values()]
+    .map((j) => ({ judgeId: j.judgeId, name: j.name, evaluations: j.n, average: round(j.total / j.n), vsEvent: round(j.total / j.n - overall) }))
+    .sort((a, b) => a.average - b.average);
+  return { rows, judges, overall: round(overall) };
 }

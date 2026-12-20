@@ -11,6 +11,8 @@ export type CurrentUser = {
   name: string;
   email: string;
   role: Role;
+  /** Signed in with a temporary password that must be replaced before anything else. */
+  mustChangePassword?: boolean;
 };
 
 /**
@@ -24,18 +26,19 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!id) return null;
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, name: true, email: true, role: true, isActive: true, passwordChangedAt: true },
+    select: { id: true, name: true, email: true, role: true, isActive: true, passwordChangedAt: true, mustChangePassword: true },
   });
   if (!user || !user.isActive) return null;
   // A password change signs out every session that was started before it.
   if ((user.passwordChangedAt?.getTime() ?? 0) > (session.user.pv ?? 0)) return null;
-  return { id: user.id, name: user.name, email: user.email, role: user.role };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword };
 });
 
 /** For pages: redirect to login when signed out. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword) redirect("/set-password");
   return user;
 }
 
@@ -48,6 +51,14 @@ export async function requireRole(...roles: Role[]): Promise<CurrentUser> {
 
 /** For route handlers: throw a 401 instead of redirecting. */
 export async function apiUser(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) throw unauthorized();
+  if (user.mustChangePassword) throw forbidden("Choose a new password before you continue.");
+  return user;
+}
+
+/** Only for the password-change endpoint: works while a temporary password is still in use. */
+export async function apiUserAllowingTempPassword(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) throw unauthorized();
   return user;

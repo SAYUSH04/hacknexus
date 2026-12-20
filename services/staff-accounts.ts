@@ -76,7 +76,7 @@ export async function createStaffAccounts(actor: CurrentUser, input: z.infer<typ
 
   const created = await prisma.$transaction(async (tx) => {
     const users = await tx.user.createManyAndReturn({
-      data: issued.map((i) => ({ name: i.name, email: i.email, password: i.hash, role: input.role as Role })),
+      data: issued.map((i) => ({ name: i.name, email: i.email, password: i.hash, role: input.role as Role, mustChangePassword: true })),
       select: { id: true, email: true },
     });
     if (hackathon) {
@@ -118,7 +118,7 @@ export async function resetStaffPassword(actor: CurrentUser, userId: string) {
   const password = tempPassword();
   await prisma.user.update({
     where: { id: userId },
-    data: { password: await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS), passwordChangedAt: new Date() },
+    data: { password: await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: true },
   });
   await audit(actor.id, "staff_accounts.reset_password", "User", userId);
   return { id: user.id, name: user.name, email: user.email, password, role: user.role as StaffRole };

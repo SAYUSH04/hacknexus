@@ -123,7 +123,7 @@ export function StaffAccountCreator({ events }: { events: EventOption[] }) {
 
       <Dialog open={!!sheet} onOpenChange={(o) => !o && setSheet(null)}>
         {sheet && (
-          <DialogContent title="Login details" description="Passwords are shown only now. Copy, download or print them before you close this window." className="max-w-2xl">
+          <DialogContent title="Login details" description="Passwords are shown only now. Copy, download or print them before you close this window. Everyone picks their own password at first sign-in." className="max-w-2xl">
             <CredentialSheet credentials={sheet.credentials} hackathon={sheet.hackathon} />
           </DialogContent>
         )}
@@ -152,7 +152,7 @@ export function CredentialSheet({ credentials, hackathon }: { credentials: Crede
     const slips = credentials
       .map((c) => `<div class="slip"><p class="role">HackNexus · ${esc(c.role.toLowerCase())}</p><h2>${esc(c.name)}</h2>
         <p><span>Sign in at</span><b>${esc(loginUrl)}</b></p><p><span>Login</span><b>${esc(c.email)}</b></p><p><span>Password</span><b class="pw">${esc(c.password)}</b></p>
-        ${hackathon ? `<p><span>Hackathon ID</span><b>${esc(hackathon.slug)}</b></p>` : ""}<p class="note">Change this password under Profile &amp; security after you sign in.</p></div>`)
+        ${hackathon ? `<p><span>Hackathon ID</span><b>${esc(hackathon.slug)}</b></p>` : ""}<p class="note">You will be asked to choose your own password the first time you sign in.</p></div>`)
       .join("");
     const html = `<!doctype html><meta charset="utf-8"><title>Login slips</title><style>
       body{font:14px system-ui,sans-serif;margin:16px;color:#1b1b2f}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -209,7 +209,7 @@ export function StaffAccountActions({ userId, name, isActive }: { userId: string
       </DropdownMenu>
       <Dialog open={!!cred} onOpenChange={(o) => !o && setCred(null)}>
         {cred && (
-          <DialogContent title="New password" description="Shown only now. Hand it to them privately.">
+          <DialogContent title="New password" description="Shown only now. Hand it to them privately. They pick a new one when they sign in.">
             <CredentialSheet credentials={[cred]} hackathon={null} />
           </DialogContent>
         )}

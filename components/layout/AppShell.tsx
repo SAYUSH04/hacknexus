@@ -21,9 +21,9 @@ export function AppShell({
   return (
     <SessionProvider>
       <div className="min-h-screen">
-        <Sidebar groups={groups} open={open} onClose={() => setOpen(false)} roleLabel={user.role.toLowerCase()} />
-        <div className="lg:pl-64">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b-[1.5px] border-frame/15 bg-canvas/85 px-4 backdrop-blur sm:px-8">
+        <div className="print:hidden"><Sidebar groups={groups} open={open} onClose={() => setOpen(false)} roleLabel={user.role.toLowerCase()} /></div>
+        <div className="lg:pl-64 print:pl-0">
+          <header className="sticky top-0 z-30 flex print:hidden h-14 items-center justify-between border-b-[1.5px] border-frame/15 bg-canvas/85 px-4 backdrop-blur sm:px-8">
             <button onClick={() => setOpen(true)} className="rounded-md p-2 text-muted hover:bg-sunken lg:hidden" aria-label="Open menu">
               <Menu className="size-5" />
             </button>
@@ -33,7 +33,7 @@ export function AppShell({
               <UserMenu name={user.name} email={user.email} />
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8 print:max-w-none print:p-0">{children}</main>
         </div>
       </div>
     </SessionProvider>

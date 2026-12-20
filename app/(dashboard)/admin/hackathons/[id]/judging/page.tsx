@@ -2,7 +2,9 @@ import { LiveRefresh } from "@/components/ops/LiveRefresh";
 import Link from "next/link";
 import { Gavel } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { computeLeaderboard, judgingProgress } from "@/services/judging";
+import { computeLeaderboard, judgingProgress, scoreSpread } from "@/services/judging";
+import { Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -13,13 +15,15 @@ import { percent } from "@/lib/utils";
 
 export default async function JudgingAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [h, judgesStaff, submissions, board, progress] = await Promise.all([
+  const [h, judgesStaff, submissions, board, progress, spread] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({ where: { id }, include: { criteria: { orderBy: { order: "asc" } } } }),
     prisma.eventStaff.findMany({ where: { hackathonId: id, role: "JUDGE" }, include: { user: { select: { id: true, name: true } } } }),
-    prisma.submission.findMany({ where: { hackathonId: id, status: "SUBMITTED" }, include: { team: { select: { name: true } }, assignments: { include: { evaluation: { select: { status: true } } } } }, orderBy: { submittedAt: "asc" } }),
+    prisma.submission.findMany({ where: { hackathonId: id, status: "SUBMITTED" }, include: { team: { select: { name: true } }, assignments: { include: { evaluation: { select: { status: true } } } }, judgeConflicts: { select: { judgeId: true, reason: true } } }, orderBy: { submittedAt: "asc" } }),
     computeLeaderboard(id),
     judgingProgress(id),
+    scoreSpread(id),
   ]);
+  const conflictCount = submissions.reduce((n, s) => n + s.judgeConflicts.length, 0);
   const judges = judgesStaff.map((j) => ({ id: j.user.id, name: j.user.name }));
 
   if (submissions.length === 0) {
@@ -28,10 +32,13 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
 
   return (
     <div className="space-y-6">
-      <div className="-mt-3 flex justify-end"><LiveRefresh seconds={20} /></div>
+      <div className="-mt-3 flex items-center justify-end gap-2">
+        <Button asChild variant="outline" size="sm"><Link href={`/admin/hackathons/${id}/judging/sheet`}><Printer /> Print score sheet</Link></Button>
+        <LiveRefresh seconds={20} />
+      </div>
       <Card>
         <CardHeader>
-          <div><CardTitle>Assignments</CardTitle><CardDescription>{judges.length} judges · {progress.submitted}/{progress.assigned} evaluations submitted</CardDescription></div>
+          <div><CardTitle>Assignments</CardTitle><CardDescription>{judges.length} judges · {progress.submitted}/{progress.assigned} evaluations submitted{conflictCount ? ` · ${conflictCount} conflict${conflictCount === 1 ? "" : "s"} of interest (struck through)` : ""}</CardDescription></div>
           <AutoAssign hackathonId={id} judges={judges.length} />
         </CardHeader>
         <CardContent>
@@ -44,7 +51,7 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
                 {submissions.map((s) => (
                   <TR key={s.id}>
                     <TD><p className="font-medium">{s.title}</p><p className="text-xs text-muted">{s.team.name}</p></TD>
-                    <TD><AssignJudges hackathonId={id} submissionId={s.id} judges={judges} assigned={s.assignments.map((a) => a.judgeId)} /></TD>
+                    <TD><AssignJudges hackathonId={id} submissionId={s.id} judges={judges} assigned={s.assignments.map((a) => a.judgeId)} conflicts={s.judgeConflicts} /></TD>
                     <TD className="text-right tabular text-[13px]">{s.assignments.filter((a) => a.evaluation?.status === "SUBMITTED").length}/{s.assignments.length}</TD>
                   </TR>
                 ))}
@@ -53,6 +60,41 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
           </div>
         </CardContent>
       </Card>
+
+      {spread.rows.length > 0 && (
+        <Card>
+          <CardHeader><div><CardTitle>Score spread</CardTitle><CardDescription>How much judges agree, out of 100. A gap of 20+ points is worth a second look before you publish. Event average: {spread.overall}.</CardDescription></div></CardHeader>
+          <CardContent className="grid gap-6 lg:grid-cols-[1fr_300px]">
+            <div className="overflow-x-auto rounded-md border border-line">
+              <Table>
+                <THead><tr><TH>Project</TH><TH>Each judge&apos;s score</TH><TH className="text-right">Range</TH><TH className="text-right">Spread</TH></tr></THead>
+                <TBody>
+                  {spread.rows.map((r) => (
+                    <TR key={r.submissionId}>
+                      <TD><p className="font-medium">{r.title}</p><p className="text-xs text-muted">{r.teamName}</p></TD>
+                      <TD><div className="flex flex-wrap gap-1">{r.scores.map((x) => <span key={x.judgeId} className="rounded border border-line px-1.5 py-0.5 text-[12px] tabular"><span className="text-muted">{x.judgeName}</span> {x.score}</span>)}</div></TD>
+                      <TD className="text-right text-[13px] tabular text-muted">{r.scores.length > 1 ? `${r.min}–${r.max}` : "1 judge"}</TD>
+                      <TD className="text-right">{r.scores.length > 1 ? <Badge tone={r.spread >= 20 ? "danger" : r.spread >= 10 ? "warning" : "success"}>{r.spread}</Badge> : "—"}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] font-semibold">Judge averages</p>
+              <ul className="divide-y divide-line rounded-md border border-line text-sm">
+                {spread.judges.map((j) => (
+                  <li key={j.judgeId} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <span>{j.name} <span className="text-xs text-muted">· {j.evaluations} scored</span></span>
+                    <span className="tabular">{j.average} <span className={`text-xs ${Math.abs(j.vsEvent) >= 10 ? "font-semibold text-danger" : "text-muted"}`}>{j.vsEvent > 0 ? "+" : ""}{j.vsEvent}</span></span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-muted">The second number is the gap from the event average. ±10 or more suggests a harsh or generous judge.</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[1fr_380px]">
         <Card>

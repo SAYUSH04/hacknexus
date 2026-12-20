@@ -140,3 +140,10 @@
   @keyframes hnx-spin-slow { to { transform: rotate(360deg); } }
   .animate-spin-slow { animation: hnx-spin-slow 24s linear infinite; }
 }
+
+/* Printed score sheets: plain white paper, no app chrome. */
+@media print {
+  body { background: #fff !important; }
+  .print-sheet { break-inside: avoid; }
+  @page { margin: 14mm; }
+}

@@ -63,7 +63,7 @@ export async function changePassword(userId: string, current: string, next: stri
   if (!(await bcrypt.compare(current, user.password))) throw badRequest("Current password is incorrect.");
   await prisma.user.update({
     where: { id: userId },
-    data: { password: await bcrypt.hash(next, BCRYPT_ROUNDS), passwordChangedAt: new Date() },
+    data: { password: await bcrypt.hash(next, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false },
   });
 }
 
@@ -88,7 +88,7 @@ export async function resetPassword(token: string, password: string) {
   await prisma.$transaction([
     prisma.user.update({
       where: { id: record.userId },
-      data: { password: await bcrypt.hash(password, BCRYPT_ROUNDS), passwordChangedAt: new Date() },
+      data: { password: await bcrypt.hash(password, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false },
     }),
     prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
   ]);

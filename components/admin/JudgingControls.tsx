@@ -21,7 +21,7 @@ export function AutoAssign({ hackathonId, judges }: { hackathonId: string; judge
   );
 }
 
-export function AssignJudges({ hackathonId, submissionId, judges, assigned }: { hackathonId: string; submissionId: string; judges: { id: string; name: string }[]; assigned: string[] }) {
+export function AssignJudges({ hackathonId, submissionId, judges, assigned, conflicts = [] }: { hackathonId: string; submissionId: string; judges: { id: string; name: string }[]; assigned: string[]; conflicts?: { judgeId: string; reason: string | null }[] }) {
   const { run, busy } = useAction();
   const toggle = (id: string) => {
     const next = assigned.includes(id) ? assigned.filter((x) => x !== id) : [...assigned, id];
@@ -31,6 +31,14 @@ export function AssignJudges({ hackathonId, submissionId, judges, assigned }: { 
     <div className="flex flex-wrap gap-1">
       {judges.map((j) => {
         const on = assigned.includes(j.id);
+        const coi = conflicts.find((c) => c.judgeId === j.id);
+        if (coi) {
+          return (
+            <span key={j.id} title={`Conflict of interest${coi.reason ? `: ${coi.reason}` : ""}`} className="cursor-help rounded-full border border-dashed border-danger/50 px-2 py-0.5 text-[12px] text-danger line-through decoration-danger/60">
+              {j.name}
+            </span>
+          );
+        }
         return (
           <button key={j.id} disabled={busy} onClick={() => toggle(j.id)} className={`rounded-full border px-2 py-0.5 text-[12px] transition-colors ${on ? "border-brand bg-brand-soft text-brand-ink" : "border-line text-muted hover:border-line-strong hover:text-ink"}`} aria-pressed={on}>
             {j.name}
