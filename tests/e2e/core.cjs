@@ -67,7 +67,8 @@ let newEmail = `tester${Date.now()}@example.com`;
   await page.fill("input[type=email]", "participant9@hacknexus.dev");
   await page.getByRole("button", { name: "Invite" }).click();
   await page.waitForTimeout(1200);
-  check(await page.getByText("participant9@hacknexus.dev").first().isVisible(), "invite listed as pending");
+  const invited = await page.locator("li").filter({ has: page.getByRole("button", { name: "Cancel invitation" }) }).first().innerText().catch(() => "");
+  check(/sent/.test(invited) && !invited.includes("@"), "invite listed as pending, without the email address");
   await shot(page, "team-page");
   // duplicate registration via API
 

@@ -51,7 +51,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
                   <ul className="divide-y divide-line rounded-md border border-line">
                     {team.invitations.map((inv) => (
                       <li key={inv.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                        <span>{inv.invitedUser.name} <span className="text-muted">· {inv.invitedUser.email} · sent <RelativeTime value={inv.createdAt} /></span></span>
+                        <span>{inv.invitedUser.name} <span className="text-muted">· sent <RelativeTime value={inv.createdAt} /></span></span>
                         <CancelInviteButton id={inv.id} />
                       </li>
                     ))}

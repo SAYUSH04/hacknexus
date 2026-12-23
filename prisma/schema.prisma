@@ -176,6 +176,13 @@ model User {
   passwordChangedAt  DateTime?
   /// Set on accounts made with a temporary password (staff, walk-ins); cleared when they choose their own.
   mustChangePassword Boolean          @default(false)
+  /// Two-step sign-in. The secret is encrypted; it counts only once totpEnabledAt is set.
+  totpSecret         String?
+  totpEnabledAt      DateTime?
+  /// Time step of the last accepted code, so a code can't be used twice.
+  totpLastStep       Int?
+  /// SHA-256 hashes; each is removed when used.
+  recoveryCodes      String[]         @default([])
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 

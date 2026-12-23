@@ -5,6 +5,7 @@ import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import { checkInCode } from "@/lib/codes";
 import { isRegistrationOpen } from "@/lib/phase";
 import type { CurrentUser } from "@/lib/auth/session";
+import { eventLock, locked } from "@/lib/tx";
 import { notify } from "./notifications";
 import { createTeamTx } from "./teams";
 
@@ -20,56 +21,53 @@ export async function registerForHackathon(
     throw forbidden("Only participant accounts can register. Staff join events through an admin.");
   }
 
-  return prisma.$transaction(
-    async (tx) => {
-      const h = await tx.hackathon.findUnique({ where: { id: hackathonId } });
-      if (!h || h.status !== "PUBLISHED") throw notFound("This hackathon isn't open.");
-      if (!isRegistrationOpen(h)) throw badRequest("Registration is not open for this hackathon.");
+  return locked(eventLock(hackathonId), async (tx) => {
+    const h = await tx.hackathon.findUnique({ where: { id: hackathonId } });
+    if (!h || h.status !== "PUBLISHED") throw notFound("This hackathon isn't open.");
+    if (!isRegistrationOpen(h)) throw badRequest("Registration is not open for this hackathon.");
 
-      const existing = await tx.registration.findUnique({
-        where: { hackathonId_userId: { hackathonId, userId: user.id } },
-      });
-      if (existing && existing.status !== "CANCELLED") {
-        throw conflict("You're already registered for this hackathon.");
-      }
+    const existing = await tx.registration.findUnique({
+      where: { hackathonId_userId: { hackathonId, userId: user.id } },
+    });
+    if (existing && existing.status !== "CANCELLED") {
+      throw conflict("You're already registered for this hackathon.");
+    }
 
-      const seatsTaken = h.maxParticipants
-        ? await tx.registration.count({ where: { hackathonId, status: { in: HOLDS_SEAT } } })
-        : 0;
-      const full = h.maxParticipants != null && seatsTaken >= h.maxParticipants;
-      const status: RegistrationStatus = full ? "WAITLISTED" : h.requireApproval ? "PENDING" : "APPROVED";
+    const seatsTaken = h.maxParticipants
+      ? await tx.registration.count({ where: { hackathonId, status: { in: HOLDS_SEAT } } })
+      : 0;
+    const full = h.maxParticipants != null && seatsTaken >= h.maxParticipants;
+    const status: RegistrationStatus = full ? "WAITLISTED" : h.requireApproval ? "PENDING" : "APPROVED";
 
-      const data = {
-        status,
-        motivation: input.motivation ?? null,
-        experience: input.experience ?? null,
-        decidedAt: status === "APPROVED" ? new Date() : null,
-        decidedById: null,
-        decisionNote: null,
-      };
-      const registration = existing
-        ? await tx.registration.update({ where: { id: existing.id }, data })
-        : await tx.registration.create({ data: { ...data, hackathonId, userId: user.id, checkInCode: checkInCode() } });
+    const data = {
+      status,
+      motivation: input.motivation ?? null,
+      experience: input.experience ?? null,
+      decidedAt: status === "APPROVED" ? new Date() : null,
+      decidedById: null,
+      decisionNote: null,
+    };
+    const registration = existing
+      ? await tx.registration.update({ where: { id: existing.id }, data })
+      : await tx.registration.create({ data: { ...data, hackathonId, userId: user.id, checkInCode: checkInCode() } });
 
-      // Team registration: create the team in the same step (not for the waitlist).
-      if (input.teamName && status !== "WAITLISTED") {
-        await createTeamTx(tx, user, h, { name: input.teamName });
-      }
+    // Team registration: create the team in the same step (not for the waitlist).
+    if (input.teamName && status !== "WAITLISTED") {
+      await createTeamTx(tx, user, h, { name: input.teamName });
+    }
 
-      const messages: Record<string, string> = {
-        APPROVED: "You're in! Your registration is confirmed.",
-        PENDING: "Thanks for registering. An organiser will review it shortly.",
-        WAITLISTED: "The event is full, so you're on the waitlist. We'll let you know if a spot opens.",
-      };
-      await notify(
-        user.id,
-        { type: "REGISTRATION", title: `${h.title}: ${status.toLowerCase()}`, body: messages[status], link: `/hackathons/${h.slug}`, email: true },
-        tx,
-      );
-      return registration;
-    },
-    { isolationLevel: "Serializable" },
-  );
+    const messages: Record<string, string> = {
+      APPROVED: "You're in! Your registration is confirmed.",
+      PENDING: "Thanks for registering. An organiser will review it shortly.",
+      WAITLISTED: "The event is full, so you're on the waitlist. We'll let you know if a spot opens.",
+    };
+    await notify(
+      user.id,
+      { type: "REGISTRATION", title: `${h.title}: ${status.toLowerCase()}`, body: messages[status], link: `/hackathons/${h.slug}`, email: true },
+      tx,
+    );
+    return registration;
+  });
 }
 
 export async function cancelRegistration(user: CurrentUser, hackathonId: string) {
@@ -80,8 +78,9 @@ export async function cancelRegistration(user: CurrentUser, hackathonId: string)
   if (!reg || reg.status === "CANCELLED") throw notFound("You aren't registered for this hackathon.");
   if (new Date() > reg.hackathon.endsAt) throw badRequest("This hackathon has already ended.");
 
-  await prisma.$transaction(async (tx) => {
-    await tx.registration.update({ where: { id: reg.id }, data: { status: "CANCELLED" } });
+  await locked(eventLock(hackathonId), async (tx) => {
+    const done = await tx.registration.updateMany({ where: { id: reg.id, status: { not: "CANCELLED" } }, data: { status: "CANCELLED" } });
+    if (!done.count) return;
     await leaveAllTeamsTx(tx, user.id, hackathonId);
     await promoteFromWaitlist(tx, hackathonId);
   });
@@ -151,7 +150,7 @@ export async function decideRegistrations(
   const h = await prisma.hackathon.findUnique({ where: { id: hackathonId } });
   if (!h) throw notFound("Hackathon not found.");
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await locked(eventLock(hackathonId), async (tx) => {
     const regs = await tx.registration.findMany({ where: { id: { in: ids }, hackathonId } });
     if (status === "APPROVED" && h.maxParticipants != null) {
       const approved = await tx.registration.count({ where: { hackathonId, status: "APPROVED" } });

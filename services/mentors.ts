@@ -4,6 +4,7 @@ import { audit } from "@/lib/audit";
 import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { mentorRequestSchema, mentorSlotsSchema } from "@/lib/validations/extras";
+import { locked } from "@/lib/tx";
 import { canActAs } from "./hackathons";
 import { notify } from "./notifications";
 
@@ -88,13 +89,15 @@ export async function bookSlot(user: CurrentUser, sessionId: string, teamId: str
   const s = await prisma.mentorSession.findUnique({ where: { id: sessionId }, include: { mentor: { select: { id: true, name: true } } } });
   if (!s || s.hackathonId !== team.hackathonId) throw notFound("Slot not found.");
   if (s.startsAt < new Date()) throw badRequest("That slot has already started.");
-  const upcoming = await prisma.mentorSession.count({ where: { teamId, startsAt: { gt: new Date() } } });
-  if (upcoming >= MAX_UPCOMING_BOOKINGS_PER_TEAM) {
-    throw badRequest(`Your team can hold ${MAX_UPCOMING_BOOKINGS_PER_TEAM} upcoming sessions at a time, so everyone gets a turn.`);
-  }
-  // Conditional update: only one team can take a free slot, even if two click at once.
-  const taken = await prisma.mentorSession.updateMany({ where: { id: sessionId, teamId: null }, data: { teamId, bookedAt: new Date() } });
-  if (taken.count === 0) throw conflict("Someone just booked that slot. Pick another one.");
+  await locked(`bookings:${teamId}`, async (tx) => {
+    const upcoming = await tx.mentorSession.count({ where: { teamId, startsAt: { gt: new Date() } } });
+    if (upcoming >= MAX_UPCOMING_BOOKINGS_PER_TEAM) {
+      throw badRequest(`Your team can hold ${MAX_UPCOMING_BOOKINGS_PER_TEAM} upcoming sessions at a time, so everyone gets a turn.`);
+    }
+    // Conditional update: only one team can take a free slot, even if two click at once.
+    const taken = await tx.mentorSession.updateMany({ where: { id: sessionId, teamId: null }, data: { teamId, bookedAt: new Date() } });
+    if (taken.count === 0) throw conflict("Someone just booked that slot. Pick another one.");
+  });
   await notify(s.mentorId, {
     type: "MENTORING",
     title: `${team.name} booked a session with you`,
@@ -188,15 +191,22 @@ export async function updateRequest(
       if (input.sessionId) {
         const s = await prisma.mentorSession.findUnique({ where: { id: input.sessionId } });
         if (!s || s.mentorId !== user.id) throw badRequest("Pick one of your own slots.");
-        if (s.teamId && s.teamId !== r.teamId) throw conflict("That slot is booked by another team.");
-        await prisma.mentorSession.update({ where: { id: s.id }, data: { teamId: r.teamId, bookedAt: s.bookedAt ?? new Date() } });
+        if (s.hackathonId !== r.hackathonId) throw badRequest("Pick a slot from this event.");
       }
       // Conditional update so two mentors can't both take the same request.
-      const res = await prisma.mentorRequest.updateMany({
-        where: { id: r.id, status: "OPEN" },
-        data: { status: "ACCEPTED", mentorId: user.id, response: input.response ?? null, sessionId: input.sessionId ?? null },
+      await prisma.$transaction(async (tx) => {
+        const res = await tx.mentorRequest.updateMany({
+          where: { id: r.id, status: "OPEN" },
+          data: { status: "ACCEPTED", mentorId: user.id, response: input.response ?? null, sessionId: input.sessionId ?? null },
+        });
+        if (res.count === 0) throw conflict("Another mentor just picked this up.");
+        if (!input.sessionId) return;
+        const slot = await tx.mentorSession.updateMany({
+          where: { id: input.sessionId, OR: [{ teamId: null }, { teamId: r.teamId }] },
+          data: { teamId: r.teamId, bookedAt: new Date() },
+        });
+        if (slot.count === 0) throw conflict("That slot is booked by another team.");
       });
-      if (res.count === 0) throw conflict("Another mentor just picked this up.");
       await notifyTeam(memberIds, { type: "MENTORING", title: `${user.name} will help with "${r.topic}"`, body: input.response ?? undefined, link });
       break;
     }

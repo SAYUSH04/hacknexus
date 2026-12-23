@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { badRequest, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
+import { locked } from "@/lib/tx";
 import { canActAs } from "./hackathons";
 
 /**
@@ -108,8 +109,11 @@ export async function declareConflict(user: CurrentUser, hackathonId: string, su
   if (!s) throw notFound("Project not found.");
   const mine = await prisma.judgeAssignment.findUnique({ where: { submissionId_judgeId: { submissionId, judgeId: user.id } }, include: { evaluation: true } });
   if (mine?.evaluation?.status === "SUBMITTED") throw badRequest("You've already submitted scores for this team. Ask an organiser to review them.");
-  await prisma.$transaction(async (tx) => {
-    if (mine) await tx.judgeAssignment.delete({ where: { id: mine.id } });
+  await locked(mine ? `scorecard:${mine.id}` : `conflict:${submissionId}:${user.id}`, async (tx) => {
+    if (mine) {
+      const dropped = await tx.judgeAssignment.deleteMany({ where: { id: mine.id, OR: [{ evaluation: null }, { evaluation: { status: "DRAFT" } }] } });
+      if (!dropped.count) throw badRequest("You've already submitted scores for this team. Ask an organiser to review them.");
+    }
     await tx.judgeConflict.upsert({
       where: { submissionId_judgeId: { submissionId, judgeId: user.id } },
       create: { hackathonId, submissionId, judgeId: user.id, reason: reason ?? null },

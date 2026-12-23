@@ -1,6 +1,7 @@
-import type { AttendanceType } from "@prisma/client";
+import type { AttendanceType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { locked } from "@/lib/tx";
 import { badRequest, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 
@@ -10,9 +11,9 @@ export function parseScannedCode(raw: string) {
   return trimmed.startsWith("hnx:") ? trimmed.slice(4) : trimmed;
 }
 
-export async function lookupAttendee(hackathonId: string, rawCode: string) {
+export async function lookupAttendee(hackathonId: string, rawCode: string, db: Prisma.TransactionClient = prisma) {
   const code = parseScannedCode(rawCode);
-  const reg = await prisma.registration.findUnique({
+  const reg = await db.registration.findUnique({
     where: { checkInCode: code },
     include: {
       user: { select: { id: true, name: true, organization: true, teamMemberships: { where: { hackathonId }, select: { team: { select: { name: true } } } } } },
@@ -48,18 +49,22 @@ export async function recordAttendance(
     const age = Date.now() - scannedAt.getTime();
     if (age < -2 * 60_000 || age > 24 * 3_600_000) throw badRequest("Offline scans must be synced within 24 hours.");
   }
-  const info = await lookupAttendee(hackathonId, rawCode);
-  if (info.status !== "APPROVED") throw badRequest(`Registration is ${info.status.toLowerCase()}, not approved. Don't admit.`);
-  const next: AttendanceType = type ?? (info.isInside ? "CHECK_OUT" : "CHECK_IN");
-  if (next === "CHECK_IN" && info.isInside) throw badRequest(`${info.user.name} is already checked in.`);
-  if (next === "CHECK_OUT" && !info.isInside) throw badRequest(`${info.user.name} isn't checked in.`);
+  // One scan of a pass at a time, so two desks can't both check the same person in.
+  const { info, next, rec } = await locked(`pass:${parseScannedCode(rawCode)}`, async (tx) => {
+    const info = await lookupAttendee(hackathonId, rawCode, tx);
+    if (info.status !== "APPROVED") throw badRequest(`Registration is ${info.status.toLowerCase()}, not approved. Don't admit.`);
+    const next: AttendanceType = type ?? (info.isInside ? "CHECK_OUT" : "CHECK_IN");
+    if (next === "CHECK_IN" && info.isInside) throw badRequest(`${info.user.name} is already checked in.`);
+    if (next === "CHECK_OUT" && !info.isInside) throw badRequest(`${info.user.name} isn't checked in.`);
 
-  const rec = await prisma.attendance.create({
-    data: {
-      hackathonId, registrationId: info.registrationId, userId: info.user.id, type: next, recordedById: actor.id,
-      note: note ?? (scannedAt ? "Scanned offline" : null),
-      ...(scannedAt ? { createdAt: scannedAt } : {}),
-    },
+    const rec = await tx.attendance.create({
+      data: {
+        hackathonId, registrationId: info.registrationId, userId: info.user.id, type: next, recordedById: actor.id,
+        note: note ?? (scannedAt ? "Scanned offline" : null),
+        ...(scannedAt ? { createdAt: scannedAt } : {}),
+      },
+    });
+    return { info, next, rec };
   });
   await audit(actor.id, `attendance.${next.toLowerCase()}`, "Registration", info.registrationId, scannedAt ? { offline: true } : undefined);
   return { ...info, isInside: next === "CHECK_IN", recorded: rec, reentry: next === "CHECK_IN" && info.entries > 0 };

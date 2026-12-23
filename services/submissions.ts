@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { badRequest, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { SubmissionInput } from "@/lib/validations/submission";
+import { locked } from "@/lib/tx";
 import { notify } from "./notifications";
 
 export async function getTeamForSubmission(teamId: string, user: CurrentUser) {
@@ -88,11 +89,12 @@ export async function saveSubmission(user: CurrentUser, teamId: string, input: S
 
   const { submit, ...fields } = input;
   const technologies = [...new Set(fields.technologies.map((t) => t.trim()).filter(Boolean))];
-  const existing = team.submission;
-  // Once submitted it stays submitted; later edits (before the deadline) update the final version.
-  const status = submit || existing?.status === "SUBMITTED" ? "SUBMITTED" : "DRAFT";
 
-  const saved = await prisma.$transaction(async (tx) => {
+  const saved = await locked(`submission:${teamId}`, async (tx) => {
+    // Read again here: a teammate may have submitted while this save was on its way.
+    const existing = await tx.submission.findUnique({ where: { teamId } });
+    // Once submitted it stays submitted; later edits (before the deadline) update the final version.
+    const status = submit || existing?.status === "SUBMITTED" ? "SUBMITTED" : "DRAFT";
     const data = {
       ...fields,
       technologies,

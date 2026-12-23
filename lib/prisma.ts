@@ -7,14 +7,14 @@ const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof cr
 /**
  * Secrets are left out of every query result unless a query selects them by
  * name, so a whole record can't carry one into an API response or a page:
- *  - User.password: the bcrypt hash
+ *  - User.password: the bcrypt hash, and the two-step sign-in secret and recovery codes
  *  - Hackathon.displayKey / screenState: the projector link's secret and its controls
  */
 function createClient() {
   return new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
     omit: {
-      user: { password: true },
+      user: { password: true, totpSecret: true, totpLastStep: true, recoveryCodes: true },
       hackathon: { displayKey: true, screenState: true },
     },
   });

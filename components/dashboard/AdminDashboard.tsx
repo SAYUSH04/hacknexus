@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardCheck, FileCode2, Gavel, MailWarning, Plus, Trophy, UserCheck, Users, UsersRound } from "lucide-react";
+import { ClipboardCheck, FileCode2, Gavel, MailWarning, Plus, ShieldAlert, Trophy, UserCheck, Users, UsersRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import type { CurrentUser } from "@/lib/auth/session";
 import { platformStats } from "@/services/analytics";
@@ -11,9 +11,10 @@ import { Progress } from "@/components/ui/misc";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { percent } from "@/lib/utils";
 import { emailEnabled } from "@/lib/email";
+import { twoStepStatus } from "@/services/two-step";
 
 export async function AdminDashboard({ user }: { user: CurrentUser }) {
-  const [stats, hackathons, recent] = await Promise.all([
+  const [stats, hackathons, recent, twoStep] = await Promise.all([
     platformStats(),
     prisma.hackathon.findMany({
       where: { status: { not: "ARCHIVED" } },
@@ -31,6 +32,7 @@ export async function AdminDashboard({ user }: { user: CurrentUser }) {
       },
     }),
     prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { actor: { select: { name: true } } } }),
+    twoStepStatus(user.id),
   ]);
 
   return (
@@ -44,6 +46,14 @@ export async function AdminDashboard({ user }: { user: CurrentUser }) {
           </Button>
         }
       />
+      {!twoStep.on && (
+        <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border-[1.5px] border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+          <p>
+            <b className="text-ink">Protect your admin account.</b> Turn on <Link href="/profile#two-step" className="underline">two-step sign-in</Link> so a stolen password isn&apos;t enough to get in.
+          </p>
+        </div>
+      )}
       {!emailEnabled() && (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border-[1.5px] border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
           <MailWarning className="mt-0.5 size-4 shrink-0 text-warning" />

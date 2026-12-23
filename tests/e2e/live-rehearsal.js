@@ -11,7 +11,7 @@
  * its own staff and participant accounts, so no demo accounts are needed.
  * It returns { ok, log, created } — `created` lists what to clean up.
  */
-function askPassword(label) {
+function askPassword(label, type = "password") {
   return new Promise((resolve) => {
     const d = document.createElement("dialog");
     const f = document.createElement("form");
@@ -19,11 +19,11 @@ function askPassword(label) {
     const b = document.createElement("button");
     f.method = "dialog";
     d.style.cssText = "margin:auto;padding:20px";
-    i.type = "password";
+    i.type = type;
     i.required = true;
     i.setAttribute("aria-label", label);
     i.style.cssText = "border:1px solid;margin:0 8px;padding:4px";
-    b.textContent = "Start rehearsal";
+    b.textContent = type === "password" ? "Start rehearsal" : "Continue";
     f.append(label, i, b);
     d.append(f);
     f.addEventListener("submit", () => { resolve(i.value); d.remove(); });
@@ -84,11 +84,15 @@ async function hnxRehearsal(opts) {
   async function signIn(email, password) {
     await signOut();
     const { csrfToken } = await (await fetch("/api/auth/csrf")).json();
-    await fetch("/api/auth/callback/credentials", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ email, password, csrfToken, callbackUrl: "/dashboard", json: "true" }),
-    });
+    const send = (extra) =>
+      fetch("/api/auth/callback/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1" },
+        body: new URLSearchParams({ email, password, csrfToken, callbackUrl: "/dashboard", ...extra }),
+      }).then((r) => r.json()).catch(() => ({}));
+    const first = await send({});
+    // Two-step sign-in is on for this account. Each code works once, so wait for a new one every time.
+    if (String(first.url).includes("code=code_needed")) await send({ code: await askPassword(`New code from the authenticator app for ${email}`, "text") });
     const s = await (await fetch("/api/auth/session")).json();
     return check(s && s.user && s.user.email === email.toLowerCase(), `sign in as ${email}`, JSON.stringify(s).slice(0, 120));
   }

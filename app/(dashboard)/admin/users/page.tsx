@@ -43,10 +43,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <TR key={u.id}>
                 <TD><div className="flex items-center gap-2.5"><Avatar name={u.name} size="sm" /><div><p className="font-medium">{u.name}{u.id === me.id && <span className="ml-1 text-xs font-normal text-muted">(you)</span>}</p><p className="text-xs text-muted">{u.email}</p></div></div></TD>
                 <TD><RoleSelect userId={u.id} role={u.role} disabled={u.id === me.id} /></TD>
-                <TD>{u.isActive ? <Badge tone="success" dot>Active</Badge> : <Badge tone="danger" dot>Deactivated</Badge>}</TD>
+                <TD>{u.isActive ? <Badge tone="success" dot>Active</Badge> : <Badge tone="danger" dot>Deactivated</Badge>}{u.totpEnabledAt && <Badge className="ml-1.5">Two-step on</Badge>}</TD>
                 <TD className="text-right tabular">{u._count.registrations}</TD>
                 <TD className="text-[13px] text-muted"><DateTime value={u.createdAt} format="date" /></TD>
-                <TD className="text-right">{u.id !== me.id && <UserRowActions userId={u.id} isActive={u.isActive} />}</TD>
+                <TD className="text-right">{u.id !== me.id && <UserRowActions userId={u.id} isActive={u.isActive} twoStep={!!u.totpEnabledAt} />}</TD>
               </TR>
             ))}
           </TBody>
