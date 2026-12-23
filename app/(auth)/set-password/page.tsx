@@ -6,7 +6,7 @@ export const metadata = { title: "Choose your password" };
 
 export default async function SetPasswordPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/session-ended");
   if (!user.mustChangePassword) redirect("/dashboard");
   return (
     <>

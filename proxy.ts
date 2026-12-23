@@ -1,5 +1,5 @@
 import NextAuth from "next-auth";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/auth.config";
 
 const { auth } = NextAuth(authConfig);
@@ -9,7 +9,7 @@ const { auth } = NextAuth(authConfig);
 const PROTECTED = ["/dashboard", "/admin", "/judge", "/volunteer", "/profile", "/my", "/teams", "/notifications", "/mentor", "/sponsor", "/set-password"];
 const AUTH_PAGES = ["/login", "/register"];
 
-export default auth((req) => {
+const guard = auth((req) => {
   const { pathname, search } = req.nextUrl;
   const signedIn = !!req.auth?.user;
 
@@ -22,7 +22,23 @@ export default auth((req) => {
     return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   }
   return NextResponse.next();
-});
+}) as unknown as (req: NextRequest, event: NextFetchEvent) => Promise<Response>;
+
+/**
+ * Auth.js re-issues the session cookie on every response that passes through
+ * here. A slow background prefetch sent before a sign-in could then land after
+ * it and put the old, rejected session back. So the proxy only reads the
+ * session; sign-in and /api/auth/session (called by signed-in pages) renew it.
+ */
+export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  const res = await guard(req, event);
+  const cookies = res.headers.getSetCookie();
+  if (cookies.length) {
+    res.headers.delete("set-cookie");
+    for (const c of cookies) if (!/^(__Secure-)?authjs\.session-token/.test(c)) res.headers.append("set-cookie", c);
+  }
+  return res;
+}
 
 export const config = {
   matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|svg|ico|webp)$).*)"],
