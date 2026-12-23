@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { orNotFound } from "@/lib/page";
 import { getHackathonForAdmin } from "@/services/hackathons";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +8,8 @@ import { RubricPresets, TieBreakToggle } from "@/components/admin/RubricPresets"
 import { listRubrics } from "@/services/rubrics";
 
 export default async function SetupPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const h = await orNotFound(getHackathonForAdmin(id));
   const [locked, presets] = await Promise.all([

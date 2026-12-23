@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import { ensureDisplayKey, readState } from "@/services/screen";
@@ -5,6 +6,8 @@ import { computeLeaderboard, getPublishedResults } from "@/services/judging";
 import { ScreenControls } from "@/components/admin/ScreenControls";
 
 export default async function ScreenAdminPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const key = await ensureDisplayKey(id);
   // The link should open the site the admin is on right now (preview or production).

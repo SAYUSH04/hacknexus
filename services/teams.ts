@@ -1,24 +1,27 @@
 import type { Hackathon, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
+import { AppError, badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { notify } from "./notifications";
 
 /** A registration that lets you be on a team. Rejected/cancelled/waitlisted people can't. */
 const TEAM_ELIGIBLE = ["PENDING", "APPROVED"] as const;
 
-async function assertEligible(tx: Prisma.TransactionClient, userId: string, h: Hackathon, who = "You") {
+/** An event as queries return it: without the projector secrets. */
+type TeamEvent = Omit<Hackathon, "displayKey" | "screenState">;
+
+async function assertEligible(tx: Prisma.TransactionClient, userId: string, h: TeamEvent) {
   const reg = await tx.registration.findUnique({ where: { hackathonId_userId: { hackathonId: h.id, userId } } });
   if (!reg || !TEAM_ELIGIBLE.includes(reg.status as (typeof TEAM_ELIGIBLE)[number])) {
-    throw badRequest(`${who} must be registered for ${h.title} (pending or approved) to join a team.`);
+    throw badRequest(`You must be registered for ${h.title} (pending or approved) to join a team.`);
   }
   if (!h.allowMultipleTeams) {
     const other = await tx.teamMember.findFirst({ where: { userId, hackathonId: h.id }, include: { team: true } });
-    if (other) throw conflict(`${who === "You" ? "You're" : `${who} is`} already on team "${other.team.name}" for this event.`);
+    if (other) throw conflict(`You're already on team "${other.team.name}" for this event.`);
   }
 }
 
-function assertTeamsOpen(h: Hackathon) {
+function assertTeamsOpen(h: TeamEvent) {
   if (h.status !== "PUBLISHED") throw badRequest("This hackathon isn't accepting team changes.");
   if (new Date() > h.submissionDeadline) throw badRequest("Teams are locked after the submission deadline.");
 }
@@ -26,7 +29,7 @@ function assertTeamsOpen(h: Hackathon) {
 export async function createTeamTx(
   tx: Prisma.TransactionClient,
   user: CurrentUser,
-  h: Hackathon,
+  h: TeamEvent,
   input: { name: string; description?: string | null; trackId?: string | null; lookingForMembers?: boolean },
 ) {
   assertTeamsOpen(h);
@@ -106,17 +109,24 @@ export async function inviteToTeam(
   const invitee = target.userId
     ? // Inviting by id comes from teammate suggestions, which only list people who opted in.
       await prisma.user.findFirst({ where: { id: target.userId, lookingForTeam: true, isActive: true } })
-    : await prisma.user.findUnique({ where: { email: target.email ?? "" } });
-  if (!invitee) {
-    throw notFound(target.userId ? "That person isn't open to invites right now." : "No HackNexus account uses that email. Ask them to sign up and register first.");
-  }
+    : await prisma.user.findFirst({ where: { email: target.email ?? "", isActive: true } });
+  // One answer for "no account", "not registered" and "already on another team",
+  // so the invite box can't be used to look people up or see who is on which team.
+  const cantInvite = () =>
+    badRequest("We couldn't invite that person. They need a HackNexus account, a registration for this event, and not to be on another team yet.");
+  if (!invitee) throw target.userId ? notFound("That person isn't open to invites right now.") : cantInvite();
   if (team.members.some((m) => m.userId === invitee.id)) throw conflict(`${invitee.name} is already on your team.`);
 
   const pendingCount = await prisma.teamInvitation.count({ where: { teamId, status: "PENDING" } });
   if (team.members.length + pendingCount >= team.hackathon.maxTeamSize) {
     throw badRequest(`Teams can have at most ${team.hackathon.maxTeamSize} members (including pending invites).`);
   }
-  await prisma.$transaction(async (tx) => assertEligible(tx, invitee.id, team.hackathon, invitee.name));
+  try {
+    await prisma.$transaction(async (tx) => assertEligible(tx, invitee.id, team.hackathon));
+  } catch (e) {
+    if (e instanceof AppError) throw cantInvite();
+    throw e;
+  }
 
   const dup = await prisma.teamInvitation.findFirst({ where: { teamId, invitedUserId: invitee.id, status: "PENDING" } });
   if (dup) throw conflict(`${invitee.name} already has a pending invite.`);

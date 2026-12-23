@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import { ArrowUpRight, FileCode2, GraduationCap, LifeBuoy, Users } from "lucide-react";
 import { aiEnabled } from "@/lib/ai";
 import { listSchedule } from "@/services/schedule";
-import { listMentors, listRequestsForTeam, listSlots } from "@/services/mentors";
+import { listMentors, listRequestsForTeam, listSlotsForTeam } from "@/services/mentors";
 import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
 import { AskAssistant } from "@/components/assistant/AskAssistant";
 import { TeamSuggestions } from "@/components/matching/Suggestions";
@@ -49,7 +49,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
   const [schedule, mentors, slots, mentorRequests] = await Promise.all([
     listSchedule(h.id),
     listMentors(h.id),
-    listSlots(h.id, { from: new Date() }),
+    listSlotsForTeam(h.id, team?.id ?? null),
     team ? listRequestsForTeam(team.id) : Promise.resolve([]),
   ]);
   const ai = aiEnabled();

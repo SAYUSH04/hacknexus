@@ -50,6 +50,23 @@ function snapshot(s: Prisma.SubmissionGetPayload<object>) {
   return { title, tagline, description, problem, solution, technologies, githubUrl, liveUrl, presentationUrl, videoUrl, screenshots, documents, trackId, problemStatementId, status };
 }
 
+/** The id in one of our own /api/files links, or null for any other link. */
+function ownFileId(url: string) {
+  return /\/api\/files\/([a-z0-9]{10,40})\/?(?:[?#].*)?$/i.exec(url)?.[1] ?? null;
+}
+
+/**
+ * Listing a file in a submission lets the team and its judges open it, so a
+ * team may only list files its own members uploaded.
+ */
+async function assertOwnFiles(urls: string[], memberIds: string[], alreadyListed: string[]) {
+  const listed = new Set(alreadyListed.map(ownFileId));
+  const ids = [...new Set(urls.map(ownFileId))].filter((id): id is string => !!id && !listed.has(id));
+  if (!ids.length) return;
+  const own = await prisma.storedFile.count({ where: { id: { in: ids }, ownerId: { in: memberIds } } });
+  if (own !== ids.length) throw badRequest("One of the uploaded files doesn't belong to your team. Upload it again from this page.");
+}
+
 export async function saveSubmission(user: CurrentUser, teamId: string, input: SubmissionInput) {
   const team = await getTeamForSubmission(teamId, user);
   if (!team.members.some((m) => m.userId === user.id)) throw forbidden("Only team members can edit the submission.");
@@ -62,6 +79,12 @@ export async function saveSubmission(user: CurrentUser, teamId: string, input: S
   if (input.problemStatementId && !h.problemStatements.some((p) => p.id === input.problemStatementId)) {
     throw badRequest("Pick a problem statement from this hackathon.");
   }
+
+  await assertOwnFiles(
+    [...input.screenshots, ...input.documents],
+    team.members.map((m) => m.userId),
+    [...(team.submission?.screenshots ?? []), ...(team.submission?.documents ?? [])],
+  );
 
   const { submit, ...fields } = input;
   const technologies = [...new Set(fields.technologies.map((t) => t.trim()).filter(Boolean))];

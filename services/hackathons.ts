@@ -229,8 +229,12 @@ export async function listStaffHackathons(userId: string, role: StaffRole) {
 
 export type HackathonWithCounts = Prisma.PromiseReturnType<typeof listPublicHackathons>[number];
 
-/** Admins can do anything a judge or volunteer can, for every event. */
+/**
+ * Admins can do anything a judge or volunteer can, for every event. Everyone
+ * else needs the role today as well as the event assignment, so changing
+ * someone's role ends their old access at once.
+ */
 export async function canActAs(user: CurrentUser, hackathonId: string, role: StaffRole) {
   if (user.role === "ADMIN") return true;
-  return isStaff(user.id, hackathonId, role);
+  return user.role === role && isStaff(user.id, hackathonId, role);
 }

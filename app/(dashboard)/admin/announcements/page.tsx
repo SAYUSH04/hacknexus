@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/common/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,6 +10,8 @@ import { humanize } from "@/lib/utils";
 export const metadata = { title: "Announcements" };
 
 export default async function AdminAnnouncementsPage() {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const [hackathons, items] = await Promise.all([
     prisma.hackathon.findMany({ where: { status: { not: "ARCHIVED" } }, select: { id: true, title: true }, orderBy: { startsAt: "desc" } }),
     prisma.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { hackathon: { select: { title: true } } } }),

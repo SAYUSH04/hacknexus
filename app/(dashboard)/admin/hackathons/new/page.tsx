@@ -1,9 +1,12 @@
+import { requireRole } from "@/lib/auth/session";
 import { PageHeader } from "@/components/common/page";
 import { HackathonForm } from "@/components/admin/HackathonForm";
 
 export const metadata = { title: "New hackathon" };
 
-export default function NewHackathonPage() {
+export default async function NewHackathonPage() {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   return (
     <>
       <PageHeader back={{ href: "/admin/hackathons", label: "Hackathons" }} title="New hackathon" description="It starts as a draft. Add tracks, criteria and staff, then publish when you're ready." />

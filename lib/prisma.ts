@@ -2,12 +2,24 @@ import { PrismaClient } from "@prisma/client";
 
 // Reuse one PrismaClient across hot reloads in development.
 // Without this, every file change would open a new pool of DB connections.
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof createClient> };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+/**
+ * Secrets are left out of every query result unless a query selects them by
+ * name, so a whole record can't carry one into an API response or a page:
+ *  - User.password: the bcrypt hash
+ *  - Hackathon.displayKey / screenState: the projector link's secret and its controls
+ */
+function createClient() {
+  return new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
+    omit: {
+      user: { password: true },
+      hackathon: { displayKey: true, screenState: true },
+    },
   });
+}
+
+export const prisma = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;

@@ -13,7 +13,10 @@ export function route<C = unknown>(fn: Handler<C>): Handler<C> {
   return async (req, ctx) => {
     try {
       assertSameOrigin(req);
-      return await fn(req, ctx);
+      const res = await fn(req, ctx);
+      // Answers depend on who is asking, so no browser or proxy may keep a copy.
+      if (!res.headers.has("Cache-Control")) res.headers.set("Cache-Control", "private, no-store");
+      return res;
     } catch (err) {
       if (err instanceof AppError) {
         return NextResponse.json({ error: err.message, details: err.details }, { status: err.status });

@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { ScanSearch } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { aiEnabled } from "@/lib/ai";
@@ -6,6 +7,8 @@ import { EmptyState } from "@/components/common/page";
 import { ScanButton, SimilarityFlagCard } from "@/components/similarity/SimilarityBoard";
 
 export default async function SimilarityPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [flags, submitted] = await Promise.all([listFlags(id), prisma.submission.count({ where: { hackathonId: id, status: "SUBMITTED" } })]);
   const pending = flags.filter((f) => f.status === "PENDING").length;

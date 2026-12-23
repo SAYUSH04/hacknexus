@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { ScrollText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageHeader, EmptyState } from "@/components/common/page";
@@ -7,6 +8,8 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 export const metadata = { title: "Audit log" };
 
 export default async function AuditPage() {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const logs = await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 200, include: { actor: { select: { name: true, email: true } } } });
   return (
     <>

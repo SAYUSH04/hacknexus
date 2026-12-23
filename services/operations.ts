@@ -70,15 +70,15 @@ export async function announcementsFor(user: CurrentUser, opts: { hackathonId?: 
   ]);
   const audiences: AnnouncementAudience[] = ["EVERYONE"];
   if (user.role === "PARTICIPANT") audiences.push("PARTICIPANTS");
-  if (user.role === "JUDGE" || staff.some((s) => s.role === "JUDGE")) audiences.push("JUDGES");
-  if (user.role === "VOLUNTEER" || staff.some((s) => s.role === "VOLUNTEER")) audiences.push("VOLUNTEERS");
-  if (user.role === "MENTOR" || staff.some((s) => s.role === "MENTOR")) audiences.push("MENTORS");
+  if (user.role === "JUDGE") audiences.push("JUDGES");
+  if (user.role === "VOLUNTEER") audiences.push("VOLUNTEERS");
+  if (user.role === "MENTOR") audiences.push("MENTORS");
   const eventIds = [...new Set([...regs.map((r) => r.hackathonId), ...staff.map((s) => s.hackathonId)])];
 
   const isAdmin = user.role === "ADMIN";
   return prisma.announcement.findMany({
     where: opts.hackathonId
-      ? { hackathonId: opts.hackathonId, ...(isAdmin ? {} : { audience: { in: audiences } }) }
+      ? { hackathonId: opts.hackathonId, ...(isAdmin ? {} : { audience: { in: eventIds.includes(opts.hackathonId) ? audiences : ["EVERYONE"] } }) }
       : isAdmin
         ? {}
         : { audience: { in: audiences }, OR: [{ hackathonId: null }, { hackathonId: { in: eventIds } }] },

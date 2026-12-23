@@ -37,7 +37,9 @@ npm run db:seed                   # optional demo data (wipes the database first
 npm run dev                       # http://localhost:3000
 ```
 
-### Demo accounts (after seeding, password `Password123`)
+### Demo accounts (local only, after seeding, password `Password123`)
+
+This password is public. Never use it on a site people can reach: the seed refuses to run on a non-local database unless you set your own `SEED_PASSWORD`.
 
 | Role | Email |
 |---|---|
@@ -79,7 +81,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 5. **Create your admin:** register on the live site, then from your machine run
    `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
    (PowerShell: `$env:DATABASE_URL="..."; npm run make-admin -- you@example.com`).
-   To load demo data into production instead, run `npm run db:seed` the same way (it wipes the database).
+   To load demo data there instead, set `SEED_PASSWORD` to a private password (12+ characters) and run `npm run db:seed` the same way. **It wipes the database.**
 
 ### Pre-hackathon checklist
 

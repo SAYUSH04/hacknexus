@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { Plus, Trophy } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -10,6 +11,8 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 export const metadata = { title: "Hackathons" };
 
 export default async function AdminHackathonsPage() {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const hackathons = await prisma.hackathon.findMany({
     orderBy: [{ status: "asc" }, { startsAt: "desc" }],
     include: { _count: { select: { registrations: { where: { status: { not: "CANCELLED" } } }, teams: true, submissions: { where: { status: "SUBMITTED" } } } } },

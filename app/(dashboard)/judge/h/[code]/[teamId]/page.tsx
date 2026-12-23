@@ -64,11 +64,11 @@ export default async function JudgeTeamPage({ params }: { params: Promise<{ code
         back={{ href: back, label: `All teams in ${h.title}` }}
         title={team.name}
         eyebrow={s ? <StatusBadge status={status ?? "TODO"} label={status === "SUBMITTED" ? "You submitted scores" : status ? "Your draft" : s.status === "SUBMITTED" ? "Not scored yet" : "Draft project"} /> : undefined}
-        description={[s?.title, team.track?.name].filter(Boolean).join(" · ") || undefined}
+        description={[s?.status === "SUBMITTED" ? s.title : null, team.track?.name].filter(Boolean).join(" · ") || undefined}
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_440px]">
         <div className="space-y-6">
-          {s ? <ProjectDossier s={s} /> : team.description ? <Card><CardHeader><CardTitle>About the team</CardTitle></CardHeader><CardContent><p className="prose-plain text-sm text-ink-2">{team.description}</p></CardContent></Card> : null}
+          {s?.status === "SUBMITTED" ? <ProjectDossier s={s} /> : team.description ? <Card><CardHeader><CardTitle>About the team</CardTitle></CardHeader><CardContent><p className="prose-plain text-sm text-ink-2">{team.description}</p></CardContent></Card> : null}
           <TeamMembersCard teamName={team.name} members={team.members} />
         </div>
         <div className="space-y-3 xl:sticky xl:top-4 xl:self-start">

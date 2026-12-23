@@ -127,6 +127,19 @@ export function listSlots(hackathonId: string, opts: { mentorId?: string; from?:
   });
 }
 
+/**
+ * What a participant may see: free slots and their own team's bookings. Other
+ * teams' bookings never leave the server.
+ */
+export function listSlotsForTeam(hackathonId: string, teamId: string | null) {
+  return prisma.mentorSession.findMany({
+    where: { hackathonId, endsAt: { gt: new Date() }, OR: [{ teamId: null }, ...(teamId ? [{ teamId }] : [])] },
+    orderBy: { startsAt: "asc" },
+    include: { mentor: { select: { id: true, name: true } }, team: { select: { id: true, name: true } } },
+    take: 300,
+  });
+}
+
 // ── Requests ──────────────────────────────────────────────────────────
 
 export async function createRequest(user: CurrentUser, hackathonId: string, input: z.infer<typeof mentorRequestSchema>) {

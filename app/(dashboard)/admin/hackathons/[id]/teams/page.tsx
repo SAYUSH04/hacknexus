@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { UsersRound } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { EmptyState } from "@/components/common/page";
@@ -6,6 +7,8 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 
 export default async function AdminTeamsPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [h, teams] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({ where: { id }, select: { minTeamSize: true, maxTeamSize: true } }),

@@ -6,8 +6,10 @@ import { createPasswordReset } from "@/services/users";
 import { appUrl, sendEmail } from "@/lib/email";
 
 export const POST = route(async (req) => {
-  await rateLimit(`forgot:${clientIp(req)}`, 5, 15 * 60 * 1000);
+  // Per address (a venue shares one on its Wi-Fi), then per account below.
+  await rateLimit(`forgot:${clientIp(req)}`, 40, 15 * 60 * 1000);
   const { email } = await parseBody(req, forgotPasswordSchema);
+  await rateLimit(`forgot-account:${email}`, 3, 15 * 60 * 1000);
   const user = await prisma.user.findUnique({ where: { email } });
   // Same response whether or not the account exists, so emails can't be probed.
   if (user?.isActive) {

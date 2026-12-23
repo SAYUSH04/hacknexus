@@ -29,13 +29,15 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
 
   const rows = teams.map((t) => {
     const s = t.submission;
+    // An unfinished project belongs to its team until they submit it.
+    const project = s?.status === "SUBMITTED" ? s : null;
     const mine = s?.assignments[0];
     const my: MyStatus = s?.judgeConflicts.length ? "conflict" : !s || s.status !== "SUBMITTED" ? "none" : mine?.evaluation?.status === "SUBMITTED" ? "done" : mine?.evaluation ? "draft" : "todo";
-    return { ...t, my, assigned: !!mine };
+    return { ...t, project, my, assigned: !!mine };
   });
   const q = sp.q?.trim().toLowerCase() ?? "";
   const shown = rows.filter((r) =>
-    (!q || r.name.toLowerCase().includes(q) || r.submission?.title.toLowerCase().includes(q) || r.members.some((m) => m.user.name.toLowerCase().includes(q))) &&
+    (!q || r.name.toLowerCase().includes(q) || r.project?.title.toLowerCase().includes(q) || r.members.some((m) => m.user.name.toLowerCase().includes(q))) &&
     (!sp.track || r.track?.id === sp.track) &&
     (sp.show === "all" || r.my !== "none" || !!q),
   );
@@ -83,8 +85,8 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
                   <p className="font-bold">{t.name}</p>
                   <Badge tone={STATUS[t.my].tone}>{STATUS[t.my].label}</Badge>
                 </div>
-                {t.submission ? <p className="mt-1 text-sm">{t.submission.title}{t.submission.tagline ? <span className="text-muted"> · {t.submission.tagline}</span> : null}</p> : <p className="mt-1 text-sm text-faint">No project yet</p>}
-                {t.submission?.problemStatement && <p className="mt-2 text-xs text-muted">Problem: <span className="text-ink-2">{t.submission.problemStatement.title}</span></p>}
+                {t.project ? <p className="mt-1 text-sm">{t.project.title}{t.project.tagline ? <span className="text-muted"> · {t.project.tagline}</span> : null}</p> : <p className="mt-1 text-sm text-faint">{t.submission ? "Project still in draft" : "No project yet"}</p>}
+                {t.project?.problemStatement && <p className="mt-2 text-xs text-muted">Problem: <span className="text-ink-2">{t.project.problemStatement.title}</span></p>}
                 <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-3 text-xs text-muted">
                   {t.track && <Badge tone="brand">{t.track.name}</Badge>}
                   <span>{t.members.map((m) => m.user.name).join(", ")}</span>

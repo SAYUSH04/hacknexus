@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { Building2 } from "lucide-react";
 import { listSponsors } from "@/services/sponsors";
@@ -8,6 +9,8 @@ import { DeleteSponsorButton, SponsorMembers, SponsorProfileForm } from "@/compo
 export const metadata = { title: "Sponsors" };
 
 export default async function AdminSponsorsPage() {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const sponsors = await listSponsors();
   return (
     <>

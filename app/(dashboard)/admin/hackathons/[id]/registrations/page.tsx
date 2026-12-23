@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { Download, Search, Users } from "lucide-react";
 import type { RegistrationStatus } from "@prisma/client";
@@ -12,6 +13,8 @@ import { cn } from "@/lib/utils";
 const STATUSES: RegistrationStatus[] = ["PENDING", "APPROVED", "WAITLISTED", "REJECTED", "CANCELLED"];
 
 export default async function RegistrationsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ status?: string; q?: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status as RegistrationStatus) ? (sp.status as RegistrationStatus) : undefined;

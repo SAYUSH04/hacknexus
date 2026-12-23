@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { LiveRefresh } from "@/components/ops/LiveRefresh";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -11,6 +12,8 @@ import { SignupChart } from "@/components/admin/SignupChart";
 import { percent } from "@/lib/utils";
 
 export default async function EventOverviewPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [s, h] = await Promise.all([hackathonStats(id), prisma.hackathon.findUniqueOrThrow({ where: { id } })]);
   const r = s.registrations;
