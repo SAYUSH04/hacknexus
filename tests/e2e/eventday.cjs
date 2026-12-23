@@ -226,6 +226,19 @@ let screenUrl;
   ok(sw.ok() && /no-cache/.test(sw.headers()["cache-control"] ?? ""), "service worker is served and never cached");
   ok((await actx.request.get(`${BASE}/offline`)).ok(), "offline fallback page exists");
 
+  // Android app: Chrome only drops its address bar if this file is served as is, with no redirect.
+  const { ctx: anon } = await ctxPage({ width: 390, height: 844 });
+  const links = await anon.request.get(`${BASE}/.well-known/assetlinks.json`, { maxRedirects: 0 });
+  const target = links.ok() ? (await links.json())[0].target : {};
+  ok(/application\/json/.test(links.headers()["content-type"] ?? "") && target.package_name === "app.vercel.hacknexus" && /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(target.sha256_cert_fingerprints?.[0] ?? ""), "the site vouches for the Android app");
+  const apk = await anon.request.get(`${BASE}/hacknexus.apk`, { maxRedirects: 0 });
+  ok(apk.ok() && /android\.package-archive/.test(apk.headers()["content-type"] ?? "") && (await apk.body()).subarray(0, 2).toString() === "PK", "the APK downloads without signing in");
+  const get = await anon.newPage();
+  await get.goto(`${BASE}/install`);
+  ok(await get.getByRole("link", { name: "Download the APK" }).isVisible(), "install page offers the APK");
+  await shot(get, "install-page");
+  await anon.close();
+
   const key = await (await actx.request.get(`${BASE}/api/push`)).json();
   ok(typeof key.publicKey === "string" && key.publicKey.length > 80, "push public key is available");
   const endpoint = "https://push.example.test/send/abc123";

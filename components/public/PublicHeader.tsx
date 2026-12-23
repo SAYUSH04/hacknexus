@@ -14,6 +14,7 @@ export async function PublicHeader() {
           <nav className="hidden items-center gap-5 text-[13.5px] font-medium text-ink-2 sm:flex">
             <Link href="/hackathons" className="hover:text-ink">Hackathons</Link>
             <Link href="/verify" className="hover:text-ink">Verify a certificate</Link>
+            <Link href="/install" className="hover:text-ink">Get the app</Link>
           </nav>
         </div>
         <div className="flex items-center gap-2">
@@ -40,6 +41,7 @@ export function PublicFooter() {
         <div className="flex gap-5">
           <Link href="/hackathons" className="hover:text-ink">Hackathons</Link>
           <Link href="/verify" className="hover:text-ink">Verify certificate</Link>
+          <Link href="/install" className="hover:text-ink">Get the app</Link>
           <Link href="/login" className="hover:text-ink">Sign in</Link>
         </div>
       </div>

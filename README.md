@@ -126,11 +126,12 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Rubric presets + automatic tie-breaks | `lib/rubrics.ts`, `services/rubrics.ts`, `computeLeaderboard` in `services/judging.ts` |
 | One-click Excel backup | `services/backup.ts`, `lib/xlsx.ts`, `app/api/hackathons/[id]/backup` |
 | Install on phone (PWA, offline pages) | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `app/offline` |
+| Android app (APK) + install page | `android/*`, `app/(public)/install`, `public/.well-known/assetlinks.json` |
 | Light / dark mode | `.dark` tokens in `app/globals.css`, `components/common/theme.tsx` |
 | Claude calls (optional) | `lib/ai.ts` |
 | Database schema | `prisma/schema.prisma` |
 
-More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md). Android app: [docs/ANDROID.md](docs/ANDROID.md).
 
 ## 4. Scripts
 

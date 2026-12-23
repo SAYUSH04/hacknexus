@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.hacknexus",
+      "sha256_cert_fingerprints": [
+        "D9:26:C2:20:AC:67:CC:A3:43:D0:DC:7D:7A:9E:1D:A0:7F:2D:12:7C:90:42:55:55:31:FC:D1:7A:CD:AA:A5:26"
+      ]
+    }
+  }
+]

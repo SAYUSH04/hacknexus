@@ -27,6 +27,9 @@ const RULES: Rule[] = [
   { match: /^\/verify/, tips: [
     { mood: "work", text: "Type a certificate ID like HNX-ABCD-1234 and I'll check it's real." },
   ] },
+  { match: /^\/install$/, tips: [
+    { mood: "cheer", text: "Put me on your phone! Pick your device and follow the steps." },
+  ] },
 
   // Participant
   { match: /^\/dashboard$/, roles: ["PARTICIPANT"], tips: [

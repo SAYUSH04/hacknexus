@@ -36,7 +36,7 @@
 
 Vercel blocks large network attacks on its own. These two are switched on by the project owner, under **Firewall** in the Vercel project:
 
-1. **Bot Protection.** Start with **Log**, use the site normally for a day, then change it to **Challenge**. Scripts that aren't browsers get challenged, so check that the daily reminder job still runs.
+1. **Bot Protection.** Start with **Log**, use the site normally for a day, then change it to **Challenge**. Scripts that aren't browsers get challenged, so check that the daily reminder job still runs. Before choosing Challenge, add a rule that **bypasses** the path `/.well-known/assetlinks.json`: the Android app fetches it to prove it belongs to this site, and shows a browser address bar if the fetch is blocked. Attack Challenge Mode can have the same effect while it's on.
 2. **Rate limit on sign-in.** Configure > Add New > Rule: path equals `/api/auth/callback/credentials`, action **Rate Limit**, 100 requests per 60 seconds per IP. Don't put a per-IP limit on all of `/api`: everyone at a venue shares one address, and live updates alone would trip it.
 
 **If the site is under attack during the event**, turn on **Attack Challenge Mode** on the same page. Visitors see a short browser check first. Turn it off afterwards.
