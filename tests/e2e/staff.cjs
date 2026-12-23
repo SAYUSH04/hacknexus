@@ -39,6 +39,23 @@ async function firstLogin(page, ctx, email, temp, next) {
   ok(sql(`select "mustChangePassword" from "User" where email='${email}'`) === "f", `${email.split("@")[0]}: chose a new password and carried on signed in`);
 }
 
+// 0. A session the database no longer accepts (password changed elsewhere) ends at
+// the sign-in page instead of an endless redirect, both on a page load and on a link click.
+for (const how of ["page load", "link click"]) {
+  const { ctx, page } = await ctxPage();
+  await login(page, "volunteer2@hacknexus.dev");
+  await page.locator('a[href="/profile"]').first().waitFor();
+  sql(`update "User" set "passwordChangedAt"=now() + interval '1 second' where email='volunteer2@hacknexus.dev'`);
+  if (how === "page load") await page.goto(`${BASE}/volunteer`).catch(() => {});
+  else await page.locator('a[href="/profile"]').first().click();
+  await page.waitForURL(/\/login\?ended=1/, { timeout: 15000 }).catch(() => {});
+  ok(/\/login\?ended=1/.test(page.url()), `ended session, ${how}: back at the sign-in page`);
+  await login(page, "volunteer2@hacknexus.dev");
+  const r = await ctx.request.get(`${BASE}/session-ended`, { headers: { accept: "text/html" } });
+  ok(r.url().endsWith("/dashboard"), `ended session, ${how}: can sign in again, and a valid session isn't ended`);
+  await ctx.close();
+}
+
 const SLUG = "nexus-hack-winter";
 const hid = sql(`select id from "Hackathon" where slug='${SLUG}'`);
 // Make the seeded draft project scoreable for this run.
@@ -103,6 +120,7 @@ ok(adminReset.status() === 403, "temp passwords can't be issued for admin accoun
   await page.fill("#hackathon-code", "no-such-event");
   await page.getByRole("button", { name: "Open teams" }).click();
   await page.waitForURL(/missing=1/);
+  await page.getByText(/No hackathon with that ID/).waitFor({ timeout: 10000 }).catch(() => {});
   ok(await page.getByText(/No hackathon with that ID/).isVisible(), "unknown ID shows a friendly message");
   // An event they're not a judge of looks the same as a missing one.
   await page.goto(`${BASE}/judge/h/greenstack-2027`);

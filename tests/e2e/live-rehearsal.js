@@ -136,11 +136,11 @@ async function hnxRehearsal(opts) {
     // New events start with default criteria; read every id from the setup page's data.
     {
       const html = (await (await fetch(`/admin/hackathons/${hid}/setup`)).text()).replace(/\\"/g, '"');
-      const at = html.indexOf('"criteria":[');
-      if (at >= 0) {
+      // Rubric presets on the same page also have "criteria" lists, but without ids.
+      for (let at = html.indexOf('"criteria":['); at >= 0; at = html.indexOf('"criteria":[', at + 1)) {
         let depth = 0, i = at + 11;
         for (; i < html.length; i++) { if (html[i] === "[") depth++; else if (html[i] === "]" && --depth === 0) break; }
-        try { for (const c of JSON.parse(html.slice(at + 11, i + 1))) if (!critIds.includes(c.id)) critIds.push(c.id); } catch { /* fall through */ }
+        try { for (const c of JSON.parse(html.slice(at + 11, i + 1))) if (c.id && !critIds.includes(c.id)) critIds.push(c.id); } catch { /* fall through */ }
       }
       check(critIds.length >= 3, `setup page lists judging criteria (${critIds.length})`);
     }

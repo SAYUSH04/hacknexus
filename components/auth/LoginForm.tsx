@@ -53,6 +53,9 @@ export function LoginForm() {
       {params.get("reset") && !error && (
         <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">Password updated. Sign in with your new password.</p>
       )}
+      {params.get("ended") && !error && (
+        <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning">Your session has ended. Sign in again to continue.</p>
+      )}
       {error && (
         <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
           {error}

@@ -34,10 +34,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword };
 });
 
-/** For pages: redirect to login when signed out. */
+/** For pages: redirect to login when signed out, clearing a session that is no longer accepted. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/session-ended");
   if (user.mustChangePassword) redirect("/set-password");
   return user;
 }
