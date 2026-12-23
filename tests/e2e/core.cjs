@@ -47,7 +47,7 @@ let newEmail = `tester${Date.now()}@example.com`;
   await page.click("button[type=submit]");
   await page.waitForTimeout(800);
   check(await page.getByText(/at least 8 characters/).first().isVisible(), "weak password rejected with message");
-  await page.fill("#password", "Password123"); await page.click("button[type=submit]");
+  await page.fill("#password", "tidal-Lantern-47"); await page.click("button[type=submit]");
   await page.waitForURL("**/dashboard", { timeout: 15000 }); await shot(page, "participant-dashboard-new");
   // Self-escalation attempt
   const me = await ctx.request.patch(`${BASE}/api/admin/users/x`, { data: { role: "ADMIN" } }); check(me.status() === 403, "participant cannot call admin API");

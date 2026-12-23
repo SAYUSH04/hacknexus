@@ -1,18 +1,23 @@
-import { prisma } from "@/lib/prisma";
+import { route } from "@/lib/api";
+import { notFound } from "@/lib/errors";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getFileFor } from "@/services/files";
 
-// Serves files kept in Postgres. Uploaded files are public by URL (like a CDN link);
-// the ids are unguessable cuids. Strict headers stop them being run as pages.
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+// Serves files kept in Postgres, after checking the viewer may open them (see services/files.ts).
+// Strict headers stop an upload being run as a page.
+export const GET = route<{ params: Promise<{ id: string }> }>(async (_req, { params }) => {
   const { id } = await params;
-  const file = await prisma.storedFile.findUnique({ where: { id }, select: { data: true, mimeType: true, filename: true } });
-  if (!file) return new Response("Not found", { status: 404 });
+  const file = await getFileFor(id, getCurrentUser);
+  if (!file) throw notFound("File not found.");
   return new Response(Buffer.from(file.data), {
     headers: {
       "Content-Type": file.mimeType,
-      "Content-Disposition": `${file.mimeType === "application/pdf" ? "inline" : "inline"}; filename="${file.filename.replace(/"/g, "")}"`,
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Content-Disposition": `inline; filename="${file.filename.replace(/"/g, "")}"`,
+      "Cache-Control": file.isPublic ? "public, max-age=31536000, immutable" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "X-Frame-Options": "DENY",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
     },
   });
-}
+});

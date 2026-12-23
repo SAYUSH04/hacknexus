@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { eventSponsors } from "@/services/sponsors";
@@ -6,6 +7,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EventSponsorsEditor } from "@/components/sponsors/SponsorForms";
 
 export default async function EventSponsorsPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [sponsorships, all, counts] = await Promise.all([
     eventSponsors(id),

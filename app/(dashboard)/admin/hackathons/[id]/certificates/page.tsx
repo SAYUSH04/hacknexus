@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +8,8 @@ import { DateTime } from "@/components/common/date-time";
 import { IssueCertificates, RevokeCertificate } from "@/components/admin/CertificateActions";
 
 export default async function AdminCertificatesPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [h, certs] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({ where: { id } }),

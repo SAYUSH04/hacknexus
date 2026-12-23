@@ -2,7 +2,9 @@
  * Demo data so every screen has something real to show.
  * Run: npm run db:seed   (safe to re-run: it wipes and recreates demo data)
  *
- * All demo accounts use the password: Password123
+ * On a local database every demo account uses the password "Password123".
+ * That password is public, so for any other database the seed stops unless you
+ * set your own SEED_PASSWORD (12+ characters).
  */
 import { PrismaClient, type Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -24,14 +26,31 @@ const CRITERIA = [
   { name: "Presentation", description: "Clarity of the demo and pitch.", weight: 15, maxScore: 10 },
 ];
 
+/** The demo password is public, so it must never end up on a site people can reach. */
+function seedPassword() {
+  const own = process.env.SEED_PASSWORD;
+  let host = "";
+  try {
+    host = new URL(process.env.DATABASE_URL ?? "").hostname;
+  } catch {
+    /* treated as not local */
+  }
+  if (!own && ["localhost", "127.0.0.1", "[::1]"].includes(host)) return "Password123";
+  if (!own || own.length < 12 || /password123/i.test(own)) {
+    throw new Error("This isn't a local database. The seed wipes it and creates demo accounts, including an admin.\nIf that's what you want, set SEED_PASSWORD to a private password of 12+ characters first.");
+  }
+  return own;
+}
+
 async function main() {
+  const plain = seedPassword();
   console.log("Clearing existing data…");
   await prisma.$transaction([
     prisma.auditLog.deleteMany(), prisma.rateLimit.deleteMany(), prisma.notification.deleteMany(), prisma.certificate.deleteMany(),
     prisma.hackathon.deleteMany(), prisma.passwordResetToken.deleteMany(), prisma.user.deleteMany(), prisma.sponsor.deleteMany(),
   ]);
 
-  const password = await bcrypt.hash("Password123", 12);
+  const password = await bcrypt.hash(plain, 12);
   const mk = (name: string, email: string, role: Prisma.UserCreateInput["role"], extra: Partial<Prisma.UserCreateInput> = {}) =>
     prisma.user.create({ data: { name, email, password, role, ...extra } });
 
@@ -291,7 +310,7 @@ async function main() {
     ],
   });
 
-  console.log("✔ Seeded. Sign in with any of these (password: Password123):");
+  console.log(`✔ Seeded. Sign in with any of these (password: ${process.env.SEED_PASSWORD ? "your SEED_PASSWORD" : plain}):`);
   console.log("  admin@hacknexus.dev · judge1@hacknexus.dev · volunteer1@hacknexus.dev · participant1@hacknexus.dev");
   console.log("  mentor1@hacknexus.dev · sponsor1@hacknexus.dev");
 }

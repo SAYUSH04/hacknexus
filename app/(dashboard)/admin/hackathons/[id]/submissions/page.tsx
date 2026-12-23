@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { FileCode2, ExternalLink, GitBranch, PlayCircle, Presentation } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { EmptyState } from "@/components/common/page";
@@ -8,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { safeUrl } from "@/lib/utils";
 
 export default async function AdminSubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const subs = await prisma.submission.findMany({
     where: { hackathonId: id },

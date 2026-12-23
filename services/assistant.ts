@@ -24,7 +24,13 @@ const fmt = (d: Date) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(d) + " UTC";
 
 /** Loads what the assistant is allowed to know: only official, published event information. */
-async function eventContext(hackathonId: string) {
+async function eventContext(hackathonId: string, user: CurrentUser) {
+  // Announcements for participants only reach people who are taking part (or running the event).
+  const [reg, staff] = await Promise.all([
+    prisma.registration.findFirst({ where: { hackathonId, userId: user.id, status: { in: ["APPROVED", "PENDING"] } }, select: { id: true } }),
+    prisma.eventStaff.findFirst({ where: { hackathonId, userId: user.id }, select: { id: true } }),
+  ]);
+  const takingPart = !!reg || !!staff || user.role === "ADMIN";
   const h = await prisma.hackathon.findUnique({
     where: { id: hackathonId },
     include: {
@@ -33,7 +39,7 @@ async function eventContext(hackathonId: string) {
       criteria: { orderBy: { order: "asc" } },
       faqs: { orderBy: { order: "asc" } },
       scheduleItems: { orderBy: { startsAt: "asc" } },
-      announcements: { where: { audience: { in: ["EVERYONE", "PARTICIPANTS"] } }, orderBy: { createdAt: "desc" }, take: 15 },
+      announcements: { where: { audience: { in: takingPart ? ["EVERYONE", "PARTICIPANTS"] : ["EVERYONE"] } }, orderBy: { createdAt: "desc" }, take: 15 },
       sponsors: { include: { sponsor: { select: { name: true } } } },
     },
   });
@@ -127,7 +133,7 @@ const replySchema = z.object({ answer: z.string().min(1).max(3000), answered: z.
 export async function askAssistant(user: CurrentUser, hackathonId: string, question: string): Promise<AssistantAnswer> {
   await rateLimit(`assistant:${user.id}`, 8, 5 * 60_000);
   await rateLimit(`assistant-event:${hackathonId}`, 300, 60 * 60_000);
-  const h = await eventContext(hackathonId);
+  const h = await eventContext(hackathonId, user);
   if (h.status === "DRAFT" && user.role !== "ADMIN") throw notFound("Hackathon not found.");
 
   let result: AssistantAnswer;

@@ -58,14 +58,25 @@ export async function updateProfile(userId: string, input: z.infer<typeof profil
 }
 
 export async function changePassword(userId: string, current: string, next: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
   if (!user) throw notFound();
   if (!(await bcrypt.compare(current, user.password))) throw badRequest("Current password is incorrect.");
   await prisma.user.update({
     where: { id: userId },
     data: { password: await bcrypt.hash(next, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false },
   });
+  await tellPasswordChanged(userId);
 }
+
+/** So a change the owner didn't make doesn't go unnoticed. Emailed too, when email is set up. */
+const tellPasswordChanged = (userId: string) =>
+  notify(userId, {
+    type: "SYSTEM",
+    title: "Your password was changed",
+    body: "Every device was signed out. If this wasn't you, reset your password and tell an organiser.",
+    link: "/profile",
+    email: true,
+  });
 
 /**
  * Creates a one-time reset link valid for 30 minutes. Only a hash is stored.
@@ -92,6 +103,7 @@ export async function resetPassword(token: string, password: string) {
     }),
     prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
   ]);
+  await tellPasswordChanged(record.userId);
 }
 
 export async function listUsers(params: { q?: string; role?: Role; take?: number; skip?: number }) {

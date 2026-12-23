@@ -35,13 +35,18 @@ export function validateUpload(purpose: UploadPurpose, buf: Buffer) {
 const cloudinaryConfigured = () =>
   !!(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);
 
+/** Space one person's team files may take up, so nobody can fill the database. */
+const MAX_BYTES_PER_PERSON = 60 * 1024 * 1024;
+
 /**
- * Stores a validated file and returns a public URL.
- * Uses Cloudinary when configured (recommended in production), otherwise Postgres.
+ * Stores a validated file and returns its URL. Banners are public, so they go
+ * to Cloudinary when it's configured. Team files (screenshots, documents)
+ * always stay in our database, because /api/files checks who is asking and a
+ * Cloudinary link would open for anyone.
  */
 export async function storeFile(opts: { baseUrl: string; ownerId: string; purpose: UploadPurpose; filename: string; mimeType: string; data: Buffer }) {
   const safeName = opts.filename.replace(/[^\w.\- ]+/g, "_").slice(0, 100) || "file";
-  if (cloudinaryConfigured()) {
+  if (opts.purpose === "banner" && cloudinaryConfigured()) {
     const cloud = process.env.CLOUDINARY_CLOUD_NAME!;
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const folder = `hacknexus/${opts.purpose}`;
@@ -60,6 +65,12 @@ export async function storeFile(opts: { baseUrl: string; ownerId: string; purpos
     }
     const json = (await res.json()) as { secure_url: string };
     return { url: json.secure_url };
+  }
+  if (opts.purpose !== "banner") {
+    const used = await prisma.storedFile.aggregate({ where: { ownerId: opts.ownerId }, _sum: { size: true } });
+    if ((used._sum.size ?? 0) + opts.data.length > MAX_BYTES_PER_PERSON) {
+      throw badRequest("You've used your 60 MB of uploads. Link to larger files on Drive or GitHub instead.");
+    }
   }
   const file = await prisma.storedFile.create({
     data: { ownerId: opts.ownerId, purpose: opts.purpose, filename: safeName, mimeType: opts.mimeType, size: opts.data.length, data: new Uint8Array(opts.data) },

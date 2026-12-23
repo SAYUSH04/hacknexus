@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { aiEnabled } from "@/lib/ai";
 import { findConflicts, listFaq, listSchedule } from "@/services/schedule";
 import { recentQuestions } from "@/services/assistant";
@@ -6,6 +7,8 @@ import { RelativeTime } from "@/components/common/date-time";
 import { FaqEditor, ScheduleEditor } from "@/components/schedule/ScheduleEditor";
 
 export default async function SchedulePage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [items, faqs, questions] = await Promise.all([listSchedule(id), listFaq(id), recentQuestions(id, 25)]);
   const conflicts = findConflicts(items);

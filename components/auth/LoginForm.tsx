@@ -14,6 +14,21 @@ const ERRORS: Record<string, string> = {
   account_disabled: "This account has been deactivated. Contact an organiser.",
 };
 
+/**
+ * Parsed the way the browser will, because "/\\evil.com" and "/<tab>/evil.com"
+ * look like paths but lead to another site.
+ */
+function sameSitePath(raw: string) {
+  try {
+    const base = "https://same-site.invalid";
+    const url = new URL(raw, base);
+    if (raw.startsWith("/") && url.origin === base) return url.pathname + url.search + url.hash;
+  } catch {
+    /* fall through */
+  }
+  return "/dashboard";
+}
+
 export function LoginForm() {
   // A new sign-in on a shared device must never see the last person's saved pages.
   useEffect(() => { void clearDeviceData({ unsubscribe: false }); }, []);
@@ -24,7 +39,7 @@ export function LoginForm() {
 
   // Only allow same-site redirects after login.
   const raw = params.get("callbackUrl") ?? "/dashboard";
-  const callbackUrl = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+  const callbackUrl = sameSitePath(raw);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

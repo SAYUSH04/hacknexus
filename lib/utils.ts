@@ -50,6 +50,16 @@ export function safeUrl(url: string | null | undefined): string | null {
   }
 }
 
+/**
+ * Uploads need the viewer's session, so open them on the address the viewer is
+ * using now, even if the link was saved from another one (a preview, say).
+ */
+export function fileHref(url: string | null | undefined): string | null {
+  const safe = safeUrl(url);
+  const path = safe && new URL(safe).pathname;
+  return path && /^\/api\/files\/[a-z0-9]+$/i.test(path) ? path : safe;
+}
+
 export function toCsv(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return "";
   const headers = Object.keys(rows[0]!);

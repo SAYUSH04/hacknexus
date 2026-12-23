@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/common/page";
@@ -6,6 +7,8 @@ import { EventNav } from "@/components/admin/EventNav";
 import { StatusActions } from "@/components/admin/StatusActions";
 
 export default async function AdminEventLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const h = await prisma.hackathon.findUnique({ where: { id } });
   if (!h) notFound();

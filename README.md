@@ -37,7 +37,9 @@ npm run db:seed                   # optional demo data (wipes the database first
 npm run dev                       # http://localhost:3000
 ```
 
-### Demo accounts (after seeding, password `Password123`)
+### Demo accounts (local only, after seeding, password `Password123`)
+
+This password is public. Never use it on a site people can reach: the seed refuses to run on a non-local database unless you set your own `SEED_PASSWORD`.
 
 | Role | Email |
 |---|---|
@@ -79,11 +81,11 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 5. **Create your admin:** register on the live site, then from your machine run
    `DATABASE_URL="<neon direct url>" npm run make-admin -- you@example.com`
    (PowerShell: `$env:DATABASE_URL="..."; npm run make-admin -- you@example.com`).
-   To load demo data into production instead, run `npm run db:seed` the same way (it wipes the database).
+   To load demo data there instead, set `SEED_PASSWORD` to a private password (12+ characters) and run `npm run db:seed` the same way. **It wipes the database.**
 
 ### Pre-hackathon checklist
 
-**Automated rehearsal.** `tests/e2e/live-rehearsal.js` runs a whole mock event (setup, staff accounts, registration and approval, teams, desk check-in and walk-ins, help and mentor requests, submission, judging, results, certificates, plus a few permission checks) and loads every role's pages on the way. Everything it creates is named `[TEST]`/`TEST …` and uses `@hnx.local` addresses, which are never emailed. Locally: `npm run test:rehearsal` (server running, `DATABASE_URL` set). On the live site: sign out, open the site, paste the file into the browser console and run `await hnxRehearsal({ sponsorId: "<a sponsor id>" })`; it signs in as the demo accounts in turn and returns a log. Archive the test event afterwards.
+**Automated rehearsal.** `tests/e2e/live-rehearsal.js` runs a whole mock event (setup, staff accounts, registration and approval, teams, desk check-in and walk-ins, help and mentor requests, submission, judging, results, certificates, plus a few permission checks) and loads every role's pages on the way. Everything it creates is named `[TEST]`/`TEST …` and uses `@hnx.local` addresses, which are never emailed. Locally: `npm run test:rehearsal` (server running, `DATABASE_URL` set). On the live site: sign out, open the site, paste the file into the browser console and run `await hnxRehearsal({ sponsorId: "<a sponsor id>" })`; it signs in as the demo accounts in turn (pass `adminEmail`, `adminPassword` and `demoPassword` if they differ) and returns a log. Archive the test event afterwards.
 
 - [ ] Register, sign in, sign out, change password, reset password
 - [ ] As admin: create a hackathon, add tracks/criteria, add judges and volunteers, publish

@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { orNotFound } from "@/lib/page";
 import Link from "next/link";
 import { getHackathonForAdmin } from "@/services/hackathons";
@@ -5,6 +6,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { StaffManager } from "@/components/admin/StaffManager";
 
 export default async function PeoplePage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const h = await orNotFound(getHackathonForAdmin(id));
   return (

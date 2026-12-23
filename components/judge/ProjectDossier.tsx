@@ -2,7 +2,7 @@ import { ExternalLink, FileText, GitBranch, PlayCircle, Presentation, Crown } fr
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
-import { safeUrl, humanize } from "@/lib/utils";
+import { fileHref, safeUrl, humanize } from "@/lib/utils";
 
 type Member = {
   role: "LEADER" | "MEMBER";
@@ -69,7 +69,7 @@ export function ProjectDossier({ s }: { s: Submission }) {
     { u: safeUrl(s.liveUrl), i: ExternalLink, l: "Live demo" },
     { u: safeUrl(s.presentationUrl), i: Presentation, l: "Slides" },
     { u: safeUrl(s.videoUrl), i: PlayCircle, l: "Video" },
-    ...s.documents.map((d, n) => ({ u: safeUrl(d), i: FileText, l: `Document ${n + 1}` })),
+    ...s.documents.map((d, n) => ({ u: fileHref(d), i: FileText, l: `Document ${n + 1}` })),
   ].filter((x) => x.u);
   return (
     <>
@@ -104,9 +104,9 @@ export function ProjectDossier({ s }: { s: Submission }) {
         <Card>
           <CardHeader><CardTitle>Screenshots</CardTitle></CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
-            {s.screenshots.map((src) => safeUrl(src) && (
+            {s.screenshots.map((src) => fileHref(src) && (
               // eslint-disable-next-line @next/next/no-img-element
-              <a key={src} href={safeUrl(src)!} target="_blank" rel="noopener noreferrer nofollow"><img src={safeUrl(src)!} alt="Project screenshot" className="aspect-video w-full rounded-md border border-line object-cover" loading="lazy" referrerPolicy="no-referrer" /></a>
+              <a key={src} href={fileHref(src)!} target="_blank" rel="noopener noreferrer nofollow"><img src={fileHref(src)!} alt="Project screenshot" className="aspect-video w-full rounded-md border border-line object-cover" loading="lazy" referrerPolicy="no-referrer" /></a>
             ))}
           </CardContent>
         </Card>

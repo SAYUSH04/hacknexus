@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/session";
 import { LiveRefresh } from "@/components/ops/LiveRefresh";
 import Link from "next/link";
 import { Gavel } from "lucide-react";
@@ -14,6 +15,8 @@ import { AssignJudges, AutoAssign, PublishResults } from "@/components/admin/Jud
 import { percent } from "@/lib/utils";
 
 export default async function JudgingAdminPage({ params }: { params: Promise<{ id: string }> }) {
+  // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
+  await requireRole("ADMIN");
   const { id } = await params;
   const [h, judgesStaff, submissions, board, progress, spread] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({ where: { id }, include: { criteria: { orderBy: { order: "asc" } } } }),
