@@ -15,8 +15,6 @@ async function hnxRehearsal(opts) {
       adminEmail: "admin@hacknexus.dev",
       adminPassword: "Password123",
       demoPassword: "Password123",
-      // For the TEST participants this run signs up; the demo password is refused at sign-up.
-      testPassword: "rehearsal-Otter-58",
       // Existing demo accounts that get a role in the test event, if present.
       judgeEmail: "judge1@hacknexus.dev",
       volunteerEmail: "volunteer1@hacknexus.dev",
@@ -180,19 +178,19 @@ async function hnxRehearsal(opts) {
     for (let i = 1; i <= 3; i++) {
       const email = `test-mock-p${i}-${stamp}@hnx.local`;
       await signOut();
-      r = await call("POST", "/api/auth/register", { name: `TEST Participant ${i}`, email, password: o.testPassword });
+      r = await call("POST", "/api/auth/register", { name: `TEST Participant ${i}`, email, password: o.demoPassword });
       check(r.status === 201, `participant ${i} signs up`, err(r));
       created.users.push(email);
       parts.push({ email });
     }
     // P1 registers with a team; P2 solo then is invited; P3 registers and gets waitlisted.
-    await signIn(parts[0].email, o.testPassword);
+    await signIn(parts[0].email, o.demoPassword);
     r = await call("POST", `/api/hackathons/${hid}/register`, { motivation: "Test run", experience: "INTERMEDIATE", teamName: `TEST Team ${stamp}` });
     check(r.status === 201 && r.json.registration.status === "PENDING", "P1 registers with a team (pending approval)", err(r));
     r = await call("POST", `/api/hackathons/${hid}/register`, {});
     check(r.status === 409, "duplicate registration refused", err(r));
     for (const i of [1, 2]) {
-      await signIn(parts[i].email, o.testPassword);
+      await signIn(parts[i].email, o.demoPassword);
       r = await call("POST", `/api/hackathons/${hid}/register`, { experience: "BEGINNER" });
       check(r.status === 201, `P${i + 1} registers`, err(r));
       parts[i].regId = r.json && r.json.registration && r.json.registration.id;
@@ -216,7 +214,7 @@ async function hnxRehearsal(opts) {
     }
 
     // ---------- Team forms ----------
-    await signIn(parts[0].email, o.testPassword);
+    await signIn(parts[0].email, o.demoPassword);
     r = await call("GET", "/api/teams");
     const team = r.json && r.json.teams && r.json.teams.find((t) => t.hackathonId === hid || (t.hackathon && t.hackathon.id === hid));
     if (!check(!!team, "P1's team exists", err(r))) throw new Error("No team.");
@@ -225,7 +223,7 @@ async function hnxRehearsal(opts) {
     const inviteId = r.json && r.json.invitation && r.json.invitation.id;
     await pages("participant", ["/dashboard", "/teams", `/teams/${team.id}`, `/my/events/${slug}`, "/my/events", "/notifications", "/profile"]);
 
-    await signIn(parts[1].email, o.testPassword);
+    await signIn(parts[1].email, o.demoPassword);
     r = await call("POST", `/api/invitations/${inviteId}`, { accept: true });
     check(r.status === 200, "P2 accepts the invite", err(r));
     r = await call("POST", `/api/hackathons/${hid}/help`, { title: "TEST: Wi-Fi down", description: "Rehearsal help request.", location: "Table 4" });
@@ -276,7 +274,7 @@ async function hnxRehearsal(opts) {
     if (o.mentorEmail && (await signIn(o.mentorEmail, o.demoPassword))) await pages("demo mentor", [`/mentor/${hid}`]);
 
     // ---------- Submission ----------
-    await signIn(parts[0].email, o.testPassword);
+    await signIn(parts[0].email, o.demoPassword);
     await pages("participant", [`/teams/${team.id}/submission`]);
     r = await call("PUT", `/api/teams/${team.id}/submission`, { title: "x", description: "", submit: true });
     check(r.status === 400, "invalid submission refused", err(r));
@@ -329,7 +327,7 @@ async function hnxRehearsal(opts) {
     check(r.status === 200, "admin issues certificates", err(r));
     await pages("public", [`/hackathons/${slug}/results`]);
 
-    await signIn(parts[0].email, o.testPassword);
+    await signIn(parts[0].email, o.demoPassword);
     const certsHtml = await (await fetch("/my/certificates")).text();
     const code = (certsHtml.match(/\/verify\/([A-Za-z0-9-]+)/) || [])[1];
     check(!!code, "P1 sees a certificate");
@@ -342,7 +340,7 @@ async function hnxRehearsal(opts) {
     }
 
     // ---------- Security spot checks ----------
-    await signIn(parts[2].email, o.testPassword);
+    await signIn(parts[2].email, o.demoPassword);
     r = await call("POST", `/api/hackathons/${hid}/results`, { publish: false });
     check(r.status === 403, "participant can't change results", err(r));
     r = await call("PATCH", "/api/admin/users/x", { role: "ADMIN" });
