@@ -121,7 +121,8 @@ const PHONE = { ...devices["Pixel 7"], defaultBrowserType: undefined };
   await admin.go(`/admin/hackathons/${H}/submissions`);
   ok(await admin.page.getByText("Byte Me: nothing yet").isVisible(), "the Submissions page names them too");
   await lead.go("/dashboard");
-  ok(await lead.page.getByRole("heading", { name: "Start your submission" }).isVisible() && await lead.page.getByText(/1 h \d+ min left/).isVisible(), "a lead's dashboard says what to do next and how long is left");
+  ok(await lead.page.getByRole("heading", { name: "Start your submission" }).isVisible() && await lead.page.getByText(/1 h \d+ min left/).waitFor({ timeout: 5000 }).then(() => true, () => false), "a lead's dashboard says what to do next and how long is left");
+  ok(await lead.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the dashboard fits a phone, also with two events");
   await shot(lead, "lead-dashboard");
 
   // ── 4. A project that isn't saved yet ────────────────────────────────
@@ -206,7 +207,7 @@ const PHONE = { ...devices["Pixel 7"], defaultBrowserType: undefined };
   await groups.nth(0).getByRole("radio", { name: "3", exact: true }).click();
   await judge.page.getByRole("button", { name: "Submit evaluation" }).click();
   await judge.page.waitForURL(`**/judge/h/${SLUG}`);
-  ok(sql(`select e.status||(select value from "Score" s join "JudgingCriterion" c on c.id=s."criterionId" where s."evaluationId"=e.id order by c."order" limit 1) from "Evaluation" e where "submissionId"='${S}'`) === "SUBMITTED3", "and submits the corrected score");
+  ok(sql(`select e.status::text||(select value::int from "Score" s join "JudgingCriterion" c on c.id=s."criterionId" where s."evaluationId"=e.id order by c."order" limit 1) from "Evaluation" e where "submissionId"='${S}'`) === "SUBMITTED3", "and submits the corrected score");
   sql(`update "Hackathon" set "resultsPublishedAt"=now() where id='${H}'`);
   ok((await admin.call("POST", `/api/hackathons/${H}/judging/reopen`, { assignmentId: asg })).status === 400, "once results are published, scores stay closed");
 

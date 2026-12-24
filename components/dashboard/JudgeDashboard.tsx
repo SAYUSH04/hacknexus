@@ -56,7 +56,7 @@ export async function JudgeDashboard({ user }: { user: CurrentUser }) {
                 <Link key={h.id} href={`/judge/h/${encodeURIComponent(h.slug)}`} className="rounded-lg border border-line bg-surface p-4 hover:border-line-strong">
                   <PhaseBadge hackathon={h} />
                   <p className="mt-2 font-medium">{h.title}</p>
-                  <p className="mt-1 text-xs text-muted">See the teams and score them</p>
+                  <p className="mt-1 text-xs text-muted">See the teams to judge</p>
                 </Link>
               ))}
             </div>

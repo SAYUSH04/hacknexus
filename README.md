@@ -97,7 +97,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 - [ ] As mentor: publish office-hour slots; as a team, book one and send a help request
 - [ ] As a team leader: create a join link, open it in another browser and join with a new account
 - [ ] Read `/privacy`, `/terms` and `/code-of-conduct` and change anything that isn't true for your event
-- [ ] On the volunteer desk, turn on airplane mode, scan a pass, then go back online and check it syncs
+- [ ] On the volunteer desk, turn on airplane mode, scan a pass (the name still shows), press Check in, then go back online and check it syncs
 - [ ] Set up the backup sites and load a backup into the spare one (`docs/BACKUPS.md`)
 - [ ] Try it on a phone (layout is responsive)
 
@@ -132,6 +132,8 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Install on phone (PWA, offline pages) | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `app/offline` |
 | Sign-up questions, join links, extra time | `lib/registration-questions.ts`, `services/teams.ts`, `app/(public)/join/[code]`, `components/admin/ExtraTime.tsx` |
 | Privacy, terms, code of conduct | `app/(public)/privacy`, `/terms`, `/code-of-conduct` |
+| Organiser's "What needs you now" list, participant's next step | `services/event-day.ts`, `lib/next-step.ts` |
+| Unsaved work and the desk's saved list on the device | `lib/device-store.ts`, `components/ops/DeskOffline.tsx` |
 | Hidden extras | `lib/features.ts` (similarity checks, sponsor logins, event assistant, team suggestions, judging queue) |
 | Live notifications | `services/live.ts`, `app/api/notifications/stream` |
 | Light / dark mode | `.dark` tokens in `app/globals.css`, `components/common/theme.tsx` |
@@ -158,6 +160,7 @@ Five extras are built but hidden to keep the site simple. To show some again, se
 | `npm run make-admin -- email` | Promote an account to admin |
 | `npm run reset-two-step -- email` | Turn off two-step sign-in for a locked-out admin |
 | `npm run test:e2e` | End-to-end tests (needs a seeded DB and `npm start` running; see below) |
+| `npm run test:resilience` | Dropped connections, closed tabs, two people acting at once, a wrong score |
 | `npm run test:event` | One whole hackathon, from sign-ups to certificates and a restore, on phone screens (server started with `RESTORE_KEY`) |
 
 ### Tests
@@ -174,6 +177,6 @@ Screenshots and other artifacts go to your temp folder (`hacknexus-e2e`).
 
 ### Reminders
 
-Teams that haven't made a final submission get a reminder 24 hours and 1 hour before the deadline, in the app and by email when email is set up. Reminders are checked whenever someone has HackNexus open (at most every 5 minutes) and once a day by Vercel Cron, and each one is sent only once.
+Teams that haven't made a final submission get a reminder 24 hours and 1 hour before the deadline, in the app and by email when email is set up. Reminders are checked whenever someone has HackNexus open (at most every 5 minutes) and once a day by Vercel Cron, and each one is sent only once. Organisers can also remind them at any time with **Remind them** on the event's Overview or Submissions page (at most once every 5 minutes).
 
 The original PHP prototype is kept in `legacy/` for reference and is not used by the app.

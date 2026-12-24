@@ -113,7 +113,7 @@ export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
                 action={<Button asChild><Link href="/hackathons">Browse hackathons</Link></Button>}
               />
             ) : (
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {active.map((r) => {
                   const h = r.hackathon;
                   const membership = h.teamMembers[0];
