@@ -129,7 +129,7 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
         </Card>
         <Card className="h-fit">
           <CardHeader><div><CardTitle>Publish results</CardTitle><CardDescription>Freezes the ranking, notifies every team and posts an announcement.</CardDescription></div></CardHeader>
-          <CardContent><PublishResults hackathonId={id} published={!!h.resultsPublishedAt} rows={board.filter((r) => r.evaluations > 0)} /></CardContent>
+          <CardContent><PublishResults hackathonId={id} published={!!h.resultsPublishedAt} rows={board} /></CardContent>
         </Card>
       </div>
     </div>
@@ -147,7 +147,7 @@ function PaperJudging({ id, slug, paper }: { id: string; slug: string; paper: { 
             {paper.expected === 0
               ? "Judges without a laptop or phone? Print score sheets, then upload the filled ones and the marks are read for you."
               : left > 0
-                ? `${paper.saved} of ${paper.expected} sheets saved. ${left} still to upload before the ranking is complete.`
+                ? `${paper.saved} of ${paper.expected} sheets saved. ${left} still to upload before the ranking is complete. If a judge didn't come, remove them under People and their sheets stop counting.`
                 : `All ${paper.expected} sheets are saved and in the ranking.`}
           </CardDescription>
         </div>

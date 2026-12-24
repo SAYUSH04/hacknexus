@@ -162,6 +162,7 @@ Five extras are built but hidden to keep the site simple. To show some again, se
 | `npm run test:e2e` | End-to-end tests (needs a seeded DB and `npm start` running; see below) |
 | `npm run test:resilience` | Dropped connections, closed tabs, two people acting at once, a wrong score |
 | `npm run test:event` | One whole hackathon, from sign-ups to certificates and a restore, on phone screens (server started with `RESTORE_KEY`) |
+| `npm run test:paper-day` | A one-day event judged on paper: late team, moved deadline, missing sheet, bad photo, absent judge, ties |
 
 ### Tests
 

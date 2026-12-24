@@ -280,6 +280,9 @@ function Review({ draft }: { draft: Draft }) {
   const judges = [...e.judges.filter((j) => draft.judges!.ids.includes(j.id)).map((j) => j.name), ...draft.judges!.names];
   const teams = draft.teamIds ? e.teams.filter((t) => draft.teamIds!.includes(t.id)) : e.teams;
   const weight = cats.reduce((s, c) => s + c.weight, 0);
+  /** Printed sheets are matched by category name and marks. */
+  const printed = (list: SheetCriterion[]) => list.map((c) => `${c.name.toLowerCase()}:${c.maxScore}`).sort().join("|");
+  const breaksPrinted = !!draft.categories && e.teams.some((t) => t.hasSheets) && printed(cats) !== printed(e.criteria);
   const rows: [string, React.ReactNode][] = [
     ["Hackathon", e.title],
     ["Date", draft.date],
@@ -297,6 +300,7 @@ function Review({ draft }: { draft: Draft }) {
       <dl className="grid grid-cols-[92px_1fr] gap-x-3 gap-y-2">
         {rows.map(([k, v]) => [<dt key={k} className="text-muted">{k}</dt>, <dd key={`${k}v`} className="min-w-0 break-words text-ink">{v}</dd>])}
       </dl>
+      {breaksPrinted && <p className="mt-3 rounded-md bg-danger-soft px-3 py-2 text-[13px] text-danger">Sheets already printed for this event have other categories. They can&apos;t be read after this. To keep them, press Change answers, then &quot;Use the event&apos;s categories&quot;.</p>}
       {draft.categories && <p className="mt-3 rounded-md bg-butter px-3 py-2 text-[13px] text-ink">These become the event&apos;s judging categories, for digital judges too.</p>}
     </div>
   );

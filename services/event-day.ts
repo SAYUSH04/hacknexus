@@ -90,7 +90,7 @@ export async function eventTodos(hackathonId: string, now = new Date()): Promise
   if (small.length) {
     add({
       key: "small", tone: started ? "now" : "info", title: `${n(small.length, "team")} can't submit yet: too few teammates`,
-      detail: `${names(small.map((t) => t.name))}. Teams need at least ${h.minTeamSize} people, and the lead adds them under Teams.`, href: `${base}/teams`, action: "Open Teams",
+      detail: `${names(small.map((t) => t.name))}. Teams need at least ${h.minTeamSize} people. The lead adds them, or lower the minimum in Details.`, href: `${base}/teams`, action: "Open Teams",
     });
   }
   const missing = started ? open.filter((t) => t.submission?.status !== "SUBMITTED") : [];
