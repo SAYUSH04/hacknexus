@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AnnouncementList } from "./Announcements";
 import { EventProgress } from "./EventProgress";
+import { NextStepCard } from "./NextStepCard";
+import { nextStep } from "@/lib/next-step";
 import { InvitationActions } from "@/components/teams/InvitationActions";
 
 export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
@@ -41,6 +43,24 @@ export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
   ]);
 
   const active = registrations.filter((r) => r.hackathon.status !== "ARCHIVED");
+  // One card per event that is on or coming up, the nearest first; past ones only until their results were seen to.
+  const next = active
+    .filter((r) => r.hackathon.status === "PUBLISHED" && now.getTime() - r.hackathon.endsAt.getTime() < 7 * 86_400_000)
+    .flatMap((r) => {
+      const h = r.hackathon;
+      const m = h.teamMembers[0];
+      const step = nextStep({
+        event: h,
+        registration: r.status,
+        checkedIn: h.attendance.length > 0,
+        certificate: h.certificates.length > 0,
+        team: m ? { ...m.team, members: m.team._count.members, submission: m.team.submission?.status ?? null } : null,
+        isLeader: m?.team.leaderId === user.id,
+        runsTeam: !!m?.team.oneLogin && m.team.leaderId === user.id,
+      }, now);
+      return step ? [{ step, h, team: m?.team.name ?? null, canAskHelp: r.status === "APPROVED" && now <= h.endsAt }] : [];
+    })
+    .slice(0, 2);
   const teamsCount = active.filter((r) => r.hackathon.teamMembers.length > 0).length;
 
   return (
@@ -54,6 +74,8 @@ export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
           </Button>
         }
       />
+
+      {next.map((x) => <NextStepCard key={x.h.id} step={x.step} event={{ id: x.h.id, title: x.h.title }} team={x.team} canAskHelp={x.canAskHelp} />)}
 
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Registered events" value={active.length} icon={Ticket} href="/my/events" />

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { RelativeTime } from "@/components/common/date-time";
 import { Badge } from "@/components/ui/badge";
 import { AnnouncementComposer, DeleteAnnouncement } from "@/components/ops/AnnouncementComposer";
+import { LiveRefresh } from "@/components/ops/LiveRefresh";
 import { TaskBoard } from "@/components/ops/TaskBoard";
 import { HelpQueue } from "@/components/ops/HelpQueue";
 import { DUTY_LABEL } from "@/lib/duties";
@@ -27,6 +28,7 @@ export default async function OperationsPage({ params }: { params: Promise<{ id:
   ]);
   return (
     <div className="space-y-8">
+      <div className="-mt-3 -mb-5 flex justify-end"><LiveRefresh seconds={20} /></div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Inside now" value={summary.inside} />
         <StatCard label="Checked in" value={summary.attended} hint={`of ${summary.approved} approved`} />
@@ -60,7 +62,7 @@ export default async function OperationsPage({ params }: { params: Promise<{ id:
       </div>
 
       <Section title="Volunteer tasks"><TaskBoard hackathonId={id} tasks={tasks} volunteers={volunteers.map((v) => ({ ...v.user, name: v.duty ? `${v.user.name} (${DUTY_LABEL[v.duty]})` : v.user.name }))} meId={user.id} isAdmin /></Section>
-      <Section title="Help requests"><HelpQueue requests={help} meId={user.id} isAdmin /></Section>
+      <div id="help" className="scroll-mt-20"><Section title="Help requests"><HelpQueue requests={help} meId={user.id} isAdmin /></Section></div>
       <Section title="Attendance report" description="Full check-in and check-out history.">
         <Button asChild variant="outline" size="sm"><a href={`/api/hackathons/${id}/export?type=attendance`}>Download attendance CSV</a></Button>
       </Section>

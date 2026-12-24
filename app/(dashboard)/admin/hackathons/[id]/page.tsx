@@ -3,6 +3,8 @@ import { LiveRefresh } from "@/components/ops/LiveRefresh";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { hackathonStats } from "@/services/analytics";
+import { eventTodos } from "@/services/event-day";
+import { EventTodos } from "@/components/admin/EventTodos";
 import { prisma } from "@/lib/prisma";
 import { StatCard, Section } from "@/components/common/page";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -15,7 +17,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
-  const [s, h] = await Promise.all([hackathonStats(id), prisma.hackathon.findUniqueOrThrow({ where: { id } })]);
+  const [s, h, todos] = await Promise.all([hackathonStats(id), prisma.hackathon.findUniqueOrThrow({ where: { id } }), eventTodos(id)]);
   const r = s.registrations;
   const funnel = [
     { label: "Registered", n: r.total },
@@ -27,6 +29,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
   return (
     <>
       <div className="-mt-3 mb-3 flex justify-end"><LiveRefresh seconds={20} /></div>
+      {h.status !== "ARCHIVED" && <EventTodos hackathonId={id} todos={todos} />}
       <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Registrations" value={r.total} hint={h.maxParticipants ? `${percent(r.approved + r.pending, h.maxParticipants)}% of ${h.maxParticipants} seats` : "No limit"} href={`/admin/hackathons/${id}/registrations`} />
         <StatCard label="Pending" value={r.pending} hint={`${r.waitlisted} waitlisted`} href={`/admin/hackathons/${id}/registrations?status=PENDING`} />
