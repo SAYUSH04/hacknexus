@@ -38,7 +38,8 @@ export function AppShell({
               <UserMenu name={user.name} email={user.email} />
             </div>
           </header>
-          <main className="mx-auto w-full max-w-[1200px] px-4 py-8 sm:px-8 print:max-w-none print:p-0"><InstallBanner />{children}</main>
+          {/* The space at the bottom lets the last row of a long page scroll clear of Nexi. */}
+          <main className="mx-auto w-full max-w-[1200px] px-4 pt-8 pb-28 sm:px-8 print:max-w-none print:p-0"><InstallBanner />{children}</main>
           <OfflineBanner />
           <NexiGuide role={user.role} />
         </div>

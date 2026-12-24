@@ -20,8 +20,29 @@ function sql(query) {
 }
 
 /** Starts Chromium. Set PW_EXECUTABLE_PATH to use a browser that's already installed. */
-function launch() {
-  return chromium.launch(process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : {});
+async function launch() {
+  const browser = await chromium.launch(process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : {});
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const ctx = await newContext(...args);
+    ctx.on("page", settleAfterLoading);
+    return ctx;
+  };
+  return browser;
+}
+
+/** Pages stream in: just after loading, parts of them still sit in a hidden <div id="S:…">, or are there twice.
+ * Makes goto and reload wait until those parts are in place, so a check never looks too early. */
+function settleAfterLoading(page) {
+  for (const name of ["goto", "reload"]) {
+    const load = page[name].bind(page);
+    page[name] = async (...args) => {
+      const response = await load(...args);
+      // A page that moves on by itself (a redirect) ends the wait early, which is fine.
+      await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), null, { timeout: 10_000 }).catch(() => {});
+      return response;
+    };
+  }
 }
 
 /** Console noise the suites cause on purpose (a hidden draft's 404, an invalid sign-up's 400). */

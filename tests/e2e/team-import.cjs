@@ -164,6 +164,12 @@ const google = http.createServer((req, res) => {
   await page.getByLabel("Search teams").fill("");
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(ART, "shots", "team-import-teams.png"), fullPage: true });
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  // Polled, because the "Team saved" note and Nexi's speech bubble pass over it for a few seconds.
+  const clear = () => page.locator("main button").last().evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+  let free = false;
+  for (let i = 0; i < 40 && !(free = await clear()); i++) await page.waitForTimeout(250);
+  ok(free, "Nexi doesn't cover the last row's buttons");
   await page.getByRole("button", { name: "Edit Night Owls" }).click();
   const tara = page.getByRole("dialog").locator("li", { hasText: "Tara Iyer" });
   await tara.getByLabel("Email").fill("tara@college.test");
