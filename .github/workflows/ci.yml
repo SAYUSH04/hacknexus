@@ -31,6 +31,8 @@ jobs:
       AUTH_TRUST_HOST: "true"
       APP_URL: http://localhost:3000
       CRON_SECRET: ci-only-cron-secret
+      # Nothing listens here except the test's own stand-in, so sign-ups also prove the app copes with an outage.
+      LEAKED_PASSWORDS_URL: http://127.0.0.1:3999/range
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4

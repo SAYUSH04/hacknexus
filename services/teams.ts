@@ -2,6 +2,7 @@ import type { Hackathon, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AppError, badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
+import { eventLock, locked } from "@/lib/tx";
 import { notify } from "./notifications";
 
 /** A registration that lets you be on a team. Rejected/cancelled/waitlisted people can't. */
@@ -60,11 +61,11 @@ export async function createTeam(
 ) {
   const h = await prisma.hackathon.findUnique({ where: { id: input.hackathonId } });
   if (!h) throw notFound("Hackathon not found.");
-  return prisma.$transaction((tx) => createTeamTx(tx, user, h, input), { isolationLevel: "Serializable" });
+  return locked(eventLock(h.id), (tx) => createTeamTx(tx, user, h, input));
 }
 
-async function loadTeam(teamId: string) {
-  const team = await prisma.team.findUnique({
+async function loadTeam(teamId: string, db: Prisma.TransactionClient = prisma) {
+  const team = await db.team.findUnique({
     where: { id: teamId },
     include: { hackathon: true, members: true },
   });
@@ -160,46 +161,46 @@ export async function respondToInvite(user: CurrentUser, inviteId: string, accep
 
   const { team } = invite;
   assertTeamsOpen(team.hackathon);
-  await prisma.$transaction(
-    async (tx) => {
-      await assertEligible(tx, user.id, team.hackathon);
-      const size = await tx.teamMember.count({ where: { teamId: team.id } });
-      if (size >= team.hackathon.maxTeamSize) throw badRequest("This team is already full.");
-      await tx.teamMember.create({ data: { teamId: team.id, userId: user.id, hackathonId: team.hackathonId } });
-      await tx.teamInvitation.update({ where: { id: inviteId }, data: { status: "ACCEPTED", respondedAt: new Date() } });
-      if (!team.hackathon.allowMultipleTeams) {
-        // One team per event: close any other open invites for this event.
-        await tx.teamInvitation.updateMany({
-          where: { invitedUserId: user.id, status: "PENDING", team: { hackathonId: team.hackathonId } },
-          data: { status: "CANCELLED", respondedAt: new Date() },
-        });
-      }
-      await notify(
-        team.members.map((m) => m.userId),
-        { type: "TEAM", title: `${user.name} joined ${team.name}`, link: `/teams/${team.id}` },
-        tx,
-      );
-    },
-    { isolationLevel: "Serializable" },
-  );
+  await locked(eventLock(team.hackathonId), async (tx) => {
+    // Claim it first: the leader may have cancelled it a moment ago.
+    const claimed = await tx.teamInvitation.updateMany({ where: { id: inviteId, status: "PENDING" }, data: { status: "ACCEPTED", respondedAt: new Date() } });
+    if (!claimed.count) throw badRequest("This invitation is no longer open.");
+    await assertEligible(tx, user.id, team.hackathon);
+    const size = await tx.teamMember.count({ where: { teamId: team.id } });
+    if (size >= team.hackathon.maxTeamSize) throw badRequest("This team is already full.");
+    await tx.teamMember.create({ data: { teamId: team.id, userId: user.id, hackathonId: team.hackathonId } });
+    if (!team.hackathon.allowMultipleTeams) {
+      // One team per event: close any other open invites for this event.
+      await tx.teamInvitation.updateMany({
+        where: { invitedUserId: user.id, status: "PENDING", team: { hackathonId: team.hackathonId } },
+        data: { status: "CANCELLED", respondedAt: new Date() },
+      });
+    }
+    await notify(
+      team.members.map((m) => m.userId),
+      { type: "TEAM", title: `${user.name} joined ${team.name}`, link: `/teams/${team.id}` },
+      tx,
+    );
+  });
 }
 
 export async function cancelInvite(user: CurrentUser, inviteId: string) {
   const invite = await prisma.teamInvitation.findUnique({ where: { id: inviteId }, include: { team: true } });
   if (!invite || invite.status !== "PENDING") throw notFound("Invitation not found.");
   assertLeader(invite.team, user);
-  await prisma.teamInvitation.update({ where: { id: inviteId }, data: { status: "CANCELLED", respondedAt: new Date() } });
+  const done = await prisma.teamInvitation.updateMany({ where: { id: inviteId, status: "PENDING" }, data: { status: "CANCELLED", respondedAt: new Date() } });
+  if (!done.count) throw conflict("They just answered this invitation. Reload the page.");
 }
 
 export async function removeMember(user: CurrentUser, teamId: string, memberUserId: string) {
-  const team = await loadTeam(teamId);
+  const { hackathonId } = await loadTeam(teamId);
   const self = memberUserId === user.id;
-  if (!self) assertLeader(team, user);
-  assertTeamsOpen(team.hackathon);
-  const member = team.members.find((m) => m.userId === memberUserId);
-  if (!member) throw notFound("That person isn't on this team.");
-
-  await prisma.$transaction(async (tx) => {
+  await locked(eventLock(hackathonId), async (tx) => {
+    const team = await loadTeam(teamId, tx);
+    if (!self) assertLeader(team, user);
+    assertTeamsOpen(team.hackathon);
+    const member = team.members.find((m) => m.userId === memberUserId);
+    if (!member) throw notFound("That person isn't on this team.");
     const others = team.members.filter((m) => m.userId !== memberUserId);
     if (others.length === 0) {
       await tx.team.delete({ where: { id: teamId } });
@@ -222,15 +223,17 @@ export async function removeMember(user: CurrentUser, teamId: string, memberUser
 }
 
 export async function transferLeadership(user: CurrentUser, teamId: string, newLeaderId: string) {
-  const team = await loadTeam(teamId);
-  assertLeader(team, user);
-  const target = team.members.find((m) => m.userId === newLeaderId);
-  if (!target) throw notFound("That person isn't on this team.");
-  await prisma.$transaction([
-    prisma.teamMember.updateMany({ where: { teamId }, data: { role: "MEMBER" } }),
-    prisma.teamMember.update({ where: { id: target.id }, data: { role: "LEADER" } }),
-    prisma.team.update({ where: { id: teamId }, data: { leaderId: newLeaderId } }),
-  ]);
+  const { hackathonId } = await loadTeam(teamId);
+  const team = await locked(eventLock(hackathonId), async (tx) => {
+    const team = await loadTeam(teamId, tx);
+    assertLeader(team, user);
+    const target = team.members.find((m) => m.userId === newLeaderId);
+    if (!target) throw notFound("That person isn't on this team.");
+    await tx.teamMember.updateMany({ where: { teamId }, data: { role: "MEMBER" } });
+    await tx.teamMember.update({ where: { id: target.id }, data: { role: "LEADER" } });
+    await tx.team.update({ where: { id: teamId }, data: { leaderId: newLeaderId } });
+    return team;
+  });
   await notify(newLeaderId, { type: "TEAM", title: `You now lead ${team.name}`, link: `/teams/${teamId}` });
 }
 
@@ -253,7 +256,8 @@ export async function getTeam(teamId: string, viewer: CurrentUser) {
       submission: { select: { id: true, status: true, title: true, submittedAt: true, updatedAt: true } },
       invitations: {
         where: { status: "PENDING" },
-        include: { invitedUser: { select: { name: true, email: true } } },
+        // No email: someone invited from the suggestions was promised it stays hidden.
+        include: { invitedUser: { select: { name: true } } },
       },
     },
   });
@@ -290,7 +294,7 @@ export async function listMyInvitations(userId: string) {
 export async function listOpenTeams(hackathonId: string) {
   return prisma.team.findMany({
     where: { hackathonId, lookingForMembers: true },
-    include: { ...memberInclude, track: { select: { name: true } } },
+    include: { members: { select: { user: { select: { skills: true } } } }, track: { select: { name: true } } },
     orderBy: { createdAt: "asc" },
   });
 }

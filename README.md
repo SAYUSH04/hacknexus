@@ -144,6 +144,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md]
 | `npm run db:seed` | Reset and load demo data |
 | `npm run db:studio` | Browse the database |
 | `npm run make-admin -- email` | Promote an account to admin |
+| `npm run reset-two-step -- email` | Turn off two-step sign-in for a locked-out admin |
 | `npm run test:e2e` | End-to-end tests (needs a seeded DB and `npm start` running; see below) |
 
 ### Tests

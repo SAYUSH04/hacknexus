@@ -32,6 +32,8 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Password is required.").max(72),
+  /** Second step: a code from the authenticator app or a recovery code. */
+  code: z.string().trim().max(20).optional(),
 });
 
 export const changePasswordSchema = z

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { badRequest, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
+import { locked } from "@/lib/tx";
 import { notify } from "./notifications";
 
 // ── Assignment ────────────────────────────────────────────────────────
@@ -132,7 +133,15 @@ export async function saveEvaluation(
     if (missing.length) throw badRequest(`Score every criterion before submitting (missing: ${missing.map((m) => m.name).join(", ")}).`);
   }
 
-  await prisma.$transaction(async (tx) => {
+  await locked(`scorecard:${assignmentId}`, async (tx) => {
+    // Checked again now it's our turn: submitted scores are final, even against a second tab saving at the same moment.
+    const now = await tx.judgeAssignment.findUnique({
+      where: { id: assignmentId },
+      select: { evaluation: { select: { status: true } }, hackathon: { select: { resultsPublishedAt: true } } },
+    });
+    if (!now) throw notFound("Assignment not found.");
+    if (now.evaluation?.status === "SUBMITTED") throw badRequest("You've already submitted this evaluation.");
+    if (now.hackathon.resultsPublishedAt) throw badRequest("Results are published; scores are locked.");
     const evaluation = await tx.evaluation.upsert({
       where: { assignmentId },
       create: {

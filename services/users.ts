@@ -3,6 +3,8 @@ import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
+import { assertNotLeaked } from "@/lib/leaked-passwords";
+import { locked } from "@/lib/tx";
 import { hashToken, newToken } from "@/lib/codes";
 import type { RegisterInput } from "@/lib/validations/auth";
 import type { z } from "zod";
@@ -34,6 +36,7 @@ export const publicUserSelect = {
 export async function registerUser(input: RegisterInput) {
   const existing = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
   if (existing) throw conflict("An account with this email already exists.");
+  await assertNotLeaked(input.password);
 
   const password = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   // Everyone signs up as a participant. Roles are granted by an admin on the
@@ -61,6 +64,7 @@ export async function changePassword(userId: string, current: string, next: stri
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
   if (!user) throw notFound();
   if (!(await bcrypt.compare(current, user.password))) throw badRequest("Current password is incorrect.");
+  await assertNotLeaked(next);
   await prisma.user.update({
     where: { id: userId },
     data: { password: await bcrypt.hash(next, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false },
@@ -92,17 +96,19 @@ export async function createPasswordReset(userId: string) {
 }
 
 export async function resetPassword(token: string, password: string) {
+  const invalid = () => badRequest("This reset link is invalid or has expired. Request a new one.");
   const record = await prisma.passwordResetToken.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!record || record.usedAt || record.expiresAt < new Date()) {
-    throw badRequest("This reset link is invalid or has expired. Request a new one.");
+    throw invalid();
   }
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: record.userId },
-      data: { password: await bcrypt.hash(password, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false },
-    }),
-    prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-  ]);
+  await assertNotLeaked(password);
+  const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  await prisma.$transaction(async (tx) => {
+    // Conditional, so the same link used twice at once only works once.
+    const claimed = await tx.passwordResetToken.updateMany({ where: { id: record.id, usedAt: null }, data: { usedAt: new Date() } });
+    if (!claimed.count) throw invalid();
+    await tx.user.update({ where: { id: record.userId }, data: { password: hash, passwordChangedAt: new Date(), mustChangePassword: false } });
+  });
   await tellPasswordChanged(record.userId);
 }
 
@@ -121,7 +127,7 @@ export async function listUsers(params: { q?: string; role?: Role; take?: number
   const [users, total] = await Promise.all([
     prisma.user.findMany({
       where,
-      select: { ...publicUserSelect, _count: { select: { registrations: true } } },
+      select: { ...publicUserSelect, totpEnabledAt: true, _count: { select: { registrations: true } } },
       orderBy: { createdAt: "desc" },
       take: params.take ?? 50,
       skip: params.skip ?? 0,
@@ -141,15 +147,16 @@ export async function adminUpdateUser(
   }
   if (actorId === userId && input.isActive === false) throw forbidden("You can't deactivate your own account.");
 
-  const before = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
-  if (!before) throw notFound("User not found.");
-
-  if (before.role === "ADMIN" && (input.role && input.role !== "ADMIN" || input.isActive === false)) {
-    const admins = await prisma.user.count({ where: { role: "ADMIN", isActive: true } });
-    if (admins <= 1) throw badRequest("There must be at least one active admin.");
-  }
-
-  const user = await prisma.user.update({ where: { id: userId }, data: input, select: publicUserSelect });
+  // One at a time, so two admins can't demote each other and leave none.
+  const { before, user } = await locked("user-roles", async (tx) => {
+    const before = await tx.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
+    if (!before) throw notFound("User not found.");
+    if (before.role === "ADMIN" && (input.role && input.role !== "ADMIN" || input.isActive === false)) {
+      const admins = await tx.user.count({ where: { role: "ADMIN", isActive: true } });
+      if (admins <= 1) throw badRequest("There must be at least one active admin.");
+    }
+    return { before, user: await tx.user.update({ where: { id: userId }, data: input, select: publicUserSelect }) };
+  });
   await audit(actorId, "user.update", "User", userId, { before, after: input });
   if (input.role && input.role !== before.role) {
     await notify(userId, {

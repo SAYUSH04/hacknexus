@@ -11,6 +11,7 @@ import { Field, Input } from "@/components/ui/input";
 const ERRORS: Record<string, string> = {
   invalid_credentials: "That email and password don't match an account.",
   rate_limited: "Too many sign-in attempts. Wait a few minutes and try again.",
+  wrong_code: "That code is wrong or was already used. Wait for the next one, or use a recovery code.",
   account_disabled: "This account has been deactivated. Contact an organiser.",
 };
 
@@ -36,6 +37,8 @@ export function LoginForm() {
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // Set once the password was right and the account also asks for a code.
+  const [login, setLogin] = useState<{ email: string; password: string } | null>(null);
 
   // Only allow same-site redirects after login.
   const raw = params.get("callbackUrl") ?? "/dashboard";
@@ -46,12 +49,13 @@ export function LoginForm() {
     setError(null);
     setLoading(true);
     const form = new FormData(e.currentTarget);
-    const res = await signIn("credentials", {
-      email: String(form.get("email") ?? ""),
-      password: String(form.get("password") ?? ""),
-      redirect: false,
-    });
+    const details = login ?? { email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") };
+    const res = await signIn("credentials", { ...details, ...(login ? { code: String(form.get("code") ?? "") } : {}), redirect: false });
     setLoading(false);
+    if (res?.code === "code_needed") {
+      setLogin(details);
+      return;
+    }
     if (!res || res.error) {
       setError(ERRORS[res?.code ?? ""] ?? ERRORS.invalid_credentials!);
       return;
@@ -60,8 +64,21 @@ export function LoginForm() {
     router.refresh();
   }
 
+  if (login) {
+    return (
+      <form key="code" onSubmit={onSubmit} className="grid gap-4" noValidate>
+        {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+        <Field label="Code from your authenticator app" htmlFor="code" hint="Lost your phone? Type one of your recovery codes instead.">
+          <Input id="code" name="code" autoComplete="one-time-code" required autoFocus maxLength={20} />
+        </Field>
+        <Button type="submit" size="lg" loading={loading} className="mt-2">Continue</Button>
+        <button type="button" className="text-[13px] text-muted underline" onClick={() => { setLogin(null); setError(null); }}>Use a different account</button>
+      </form>
+    );
+  }
+
   return (
-    <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+    <form key="password" onSubmit={onSubmit} className="grid gap-4" noValidate>
       {params.get("registered") && !error && (
         <p className="rounded-md bg-success-soft px-3 py-2 text-sm text-success">Account created. Sign in to continue.</p>
       )}

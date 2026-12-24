@@ -2,8 +2,11 @@
 
 | Concern | How it's handled |
 |---|---|
-| Passwords | bcrypt (12 rounds); 8–72 chars with a letter and a number, common passwords refused; the owner is notified of every change; never returned by any API (`publicUserSelect`) |
+| Passwords | bcrypt (12 rounds); 8–72 chars with a letter and a number, common passwords refused, and passwords from known data leaks too (see below); the owner is notified of every change; never returned by any API (`publicUserSelect`) |
 | Sessions | Auth.js JWT in an HttpOnly cookie, 7-day expiry. User, role and active status re-read from the DB on every request. Changing or resetting a password signs out every existing session. Admin sign-ins are in the audit log. |
+| Two-step sign-in | Optional for admins, under Profile. Authenticator-app codes (TOTP); each code works once and wrong ones are rate limited and logged. The key is encrypted with `AUTH_SECRET`; the 10 recovery codes are stored hashed. |
+| Leaked passwords | `lib/leaked-passwords.ts` asks Have I Been Pwned when a password is chosen. Only the first 5 characters of its SHA-1 hash are sent. If the service is slow (1.5 s) or down, the password is accepted, so sign-up never depends on it. |
+| Simultaneous requests | Registering, team changes, check-ins, bookings, submissions and scorecards take turns per event, pass, team or scorecard (`lib/tx.ts`), so two requests at once can't overbook, overwrite submitted scores or undo a submission. |
 | Authorization | Enforced on the server in every page (`requireRole`) and route (`apiRole`). Pages never rely on a layout for this, because a crafted navigation request can skip layouts. There are object-level checks in services too (team membership, judge assignment, event staff). Staff access needs both the current role and the event assignment, so removing a role ends it at once. Frontend checks are cosmetic only. |
 | Privilege escalation | Sign-up always creates `PARTICIPANT`. Only admins change roles; admins can't demote or deactivate themselves, and the last active admin can't be removed. |
 | Input validation | Zod schemas for every request body; URL fields must be http(s); lengths capped |
@@ -30,7 +33,18 @@
 
 - Sign-up says when an email already has an account, so people aren't left stuck. It is rate limited.
 - Links people paste (GitHub, Drive, YouTube) are only as private as they set them.
-- There is no two-step sign-in yet, so admin passwords must be long and unique.
+- Two-step sign-in is up to each admin; nobody is forced to use it. The dashboard reminds admins who haven't.
+- `npm audit` lists 4 advisories in packages used by the Prisma command-line tool. It runs at build time on our own files and doesn't handle visitors' requests. The fix is a major Prisma upgrade, best done after the event.
+
+## An admin can't sign in
+
+Try these in order:
+
+1. Use a recovery code in place of the app's code.
+2. Ask another admin: **Users & roles > ⋯ > Turn off two-step sign-in**. For an event, keep two admin accounts held by different people.
+3. Run `DATABASE_URL="<neon direct url>" npm run reset-two-step -- you@example.com`.
+
+Changing `AUTH_SECRET` signs everyone out and makes app codes unreadable. Recovery codes and steps 2 and 3 still work.
 
 ## Firewall (Vercel dashboard)
 
