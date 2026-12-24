@@ -11,6 +11,7 @@ import { TaskBoard } from "./TaskBoard";
 import { HelpQueue } from "./HelpQueue";
 import { AttendeeLookup, WalkInForm } from "./DeskTools";
 import { PerkScanner } from "./PerkScanner";
+import { DeskOffline } from "./DeskOffline";
 import { DUTY_LABEL, HELP_GOES_TO, type Duty } from "@/lib/duties";
 import { listPerks } from "@/services/perks";
 
@@ -37,9 +38,10 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
   const queue = [...open.filter(forMe), ...open.filter((h) => !forMe(h)), ...help.filter((h) => h.status === "RESOLVED")];
 
   const desk = (
-    <>
+    <DeskOffline hackathonId={hackathonId}>
+      <div className="space-y-8">
       <Card>
-        <CardHeader><div><CardTitle>Check-in</CardTitle><CardDescription>Scan the QR pass from the participant&apos;s event page. A team lead can show the whole team&apos;s passes. Duplicate check-ins are blocked and re-entries are counted.</CardDescription></div></CardHeader>
+        <CardHeader><div><CardTitle>Check-in</CardTitle><CardDescription>Scan the QR pass from the participant&apos;s event page. A team lead can show the whole team&apos;s passes. Duplicate check-ins are blocked and re-entries are counted. If the Wi-Fi drops, keep going: names stay on this phone and check-ins are sent later.</CardDescription></div></CardHeader>
         <CardContent><CheckInScanner hackathonId={hackathonId} /></CardContent>
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
@@ -56,9 +58,10 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
         <CardHeader><div><CardTitle>Meals &amp; swag</CardTitle><CardDescription>Pick what you&apos;re handing out and scan each pass. Everyone gets each item once.</CardDescription></div></CardHeader>
         <CardContent><PerkScanner hackathonId={hackathonId} perks={perks.perks} approved={perks.approved} isAdmin={user.role === "ADMIN"} /></CardContent>
       </Card>
-    </>
+      </div>
+    </DeskOffline>
   );
-  const helpQueue = <Section title="Help requests"><HelpQueue requests={queue} meId={user.id} /></Section>;
+  const helpQueue = <Section title="Help requests"><HelpQueue requests={queue} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>;
   const taskBoard = <Section title="Tasks"><TaskBoard hackathonId={hackathonId} tasks={tasks} volunteers={volunteers.map((v) => v.user)} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>;
   const log = (
     <Section title="Recent attendance">

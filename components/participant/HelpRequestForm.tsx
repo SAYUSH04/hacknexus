@@ -7,13 +7,17 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useAction } from "@/hooks/use-action";
 
-export function HelpRequestDialog({ hackathonId }: { hackathonId: string }) {
+const TABLE_KEY = "hnx-table";
+/** Teams stay at one table, so it's typed once. Only read once the dialog opens, in the browser. */
+const lastTable = () => { try { return localStorage.getItem(TABLE_KEY) ?? ""; } catch { return ""; } };
+
+export function HelpRequestDialog({ hackathonId, size }: { hackathonId: string; size?: "sm" }) {
   const [open, setOpen] = useState(false);
   const { run, busy } = useAction();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline"><LifeBuoy /> Ask for help</Button>
+        <Button variant="outline" size={size}><LifeBuoy /> Ask for help</Button>
       </DialogTrigger>
       <DialogContent title="Ask a volunteer for help" description="Volunteers on duty get notified straight away.">
         <form
@@ -25,7 +29,9 @@ export function HelpRequestDialog({ hackathonId }: { hackathonId: string }) {
               body: { kind: f.get("kind"), title: f.get("title"), description: f.get("description"), location: f.get("location") },
               success: "Help is on the way",
             });
-            if (ok) setOpen(false);
+            if (!ok) return;
+            try { localStorage.setItem(TABLE_KEY, String(f.get("location") ?? "")); } catch { /* not remembered */ }
+            setOpen(false);
           }}
         >
           <Field label="What kind of help?" htmlFor="kind">
@@ -35,8 +41,8 @@ export function HelpRequestDialog({ hackathonId }: { hackathonId: string }) {
             </Select>
           </Field>
           <Field label="What do you need?" htmlFor="title"><Input id="title" name="title" required minLength={3} maxLength={120} placeholder="Wi-Fi not working at our table" /></Field>
-          <Field label="Details" htmlFor="description"><Textarea id="description" name="description" required minLength={5} rows={3} /></Field>
-          <Field label="Where are you?" htmlFor="location" hint="Table number, room, or 'online'."><Input id="location" name="location" maxLength={120} /></Field>
+                    <Field label="Where are you?" htmlFor="location" hint="Table number, room, or 'online'."><Input id="location" name="location" maxLength={120} defaultValue={lastTable()} /></Field>
+          <Field label="Details (optional)" htmlFor="description"><Textarea id="description" name="description" maxLength={2000} rows={2} /></Field>
           <Button type="submit" loading={busy}>Send request</Button>
         </form>
       </DialogContent>

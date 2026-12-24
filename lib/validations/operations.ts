@@ -25,7 +25,8 @@ export const taskUpdateSchema = z.object({
 
 export const helpRequestSchema = z.object({
   title: z.string().trim().min(3).max(120),
-  description: z.string().trim().min(5).max(2000),
+  /** Optional: the title and a table number are enough to send someone. */
+  description: z.string().trim().max(2000).default(""),
   location: optionalText(120),
   kind: z.enum(["TECHNICAL", "GENERAL"]).default("GENERAL"),
 });
@@ -33,6 +34,8 @@ export const helpRequestSchema = z.object({
 export const helpUpdateSchema = z.object({
   status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED"]).optional(),
   claim: z.boolean().optional(),
+  /** Give a claimed request back, so someone else can take it. */
+  release: z.boolean().optional(),
 });
 
 export const attendanceSchema = z.object({

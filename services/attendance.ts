@@ -5,6 +5,9 @@ import { locked } from "@/lib/tx";
 import { badRequest, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 
+/** Nothing to change: the person is already in, or already out. A scan sent again after a lost answer ends here. */
+const ALREADY = { code: "ALREADY" };
+
 /** QR codes contain "hnx:<checkInCode>"; plain codes typed by hand work too. */
 export function parseScannedCode(raw: string) {
   const trimmed = raw.trim();
@@ -54,8 +57,8 @@ export async function recordAttendance(
     const info = await lookupAttendee(hackathonId, rawCode, tx);
     if (info.status !== "APPROVED") throw badRequest(`Registration is ${info.status.toLowerCase()}, not approved. Don't admit.`);
     const next: AttendanceType = type ?? (info.isInside ? "CHECK_OUT" : "CHECK_IN");
-    if (next === "CHECK_IN" && info.isInside) throw badRequest(`${info.user.name} is already checked in.`);
-    if (next === "CHECK_OUT" && !info.isInside) throw badRequest(`${info.user.name} isn't checked in.`);
+    if (next === "CHECK_IN" && info.isInside) throw badRequest(`${info.user.name} is already checked in.`, ALREADY);
+    if (next === "CHECK_OUT" && !info.isInside) throw badRequest(`${info.user.name} isn't checked in.`, ALREADY);
 
     const rec = await tx.attendance.create({
       data: {

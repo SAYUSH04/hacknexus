@@ -3,91 +3,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { Camera, CameraOff, CloudOff, LogIn, LogOut, RefreshCw, ScanLine, ShieldAlert, ShieldCheck } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/status";
 import { DateTime } from "@/components/common/date-time";
-import { useAction } from "@/hooks/use-action";
-import { api } from "@/lib/client";
+import { api, isUnreachable } from "@/lib/client";
+import { DESK_TIMEOUT_MS, useDeskOffline } from "./DeskOffline";
 
 type Lookup = {
+  /** From the list on this phone, because the server can't be reached. */
+  saved?: boolean;
   registrationId: string; status: string; isInside: boolean; entries: number;
   user: { name: string; organization: string | null; team: string | null };
   history: { type: "CHECK_IN" | "CHECK_OUT"; at: string; by: string }[];
 };
 
-type Queued = { code: string; at: string; error?: string };
-
-/**
- * Offline scans. When the venue Wi-Fi drops, scans are kept on this device and
- * sent when the connection is back, with the time they were actually scanned.
- * Each one toggles in/out like a normal scan; any the server rejects (for
- * example someone already inside) stay listed so a volunteer can check them.
- */
-function useOfflineQueue(hackathonId: string) {
-  const key = `hnx-offline-scans:${hackathonId}`;
-  const [queue, setQueue] = useState<Queued[]>([]);
-  const [online, setOnline] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-
-  const save = useCallback((q: Queued[]) => {
-    setQueue(q);
-    try { localStorage.setItem(key, JSON.stringify(q)); } catch { /* storage full or blocked */ }
-  }, [key]);
-
-  const sync = useCallback(async () => {
-    let q: Queued[] = [];
-    try { q = JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { q = []; }
-    const pending = q.filter((x) => !x.error);
-    if (!pending.length || !navigator.onLine) return;
-    setSyncing(true);
-    const left: Queued[] = q.filter((x) => x.error);
-    let synced = 0;
-    for (const item of pending) {
-      try {
-        await api(`/api/hackathons/${hackathonId}/attendance`, { body: { code: item.code, scannedAt: item.at } });
-        synced++;
-      } catch (e) {
-        const status = (e as Error & { status?: number }).status;
-        // No status means the network failed again: keep it queued for the next try.
-        left.push(status ? { ...item, error: (e as Error).message } : item);
-      }
-    }
-    save(left);
-    setSyncing(false);
-    if (synced) toast.success(`Synced ${synced} offline scan${synced === 1 ? "" : "s"}`);
-  }, [hackathonId, key, save]);
-
-  useEffect(() => {
-    const load = () => {
-      try { setQueue(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { /* ignore */ }
-      setOnline(navigator.onLine);
-      sync();
-    };
-    queueMicrotask(load);
-    const up = () => { setOnline(true); sync(); };
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
-    return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
-  }, [key, sync]);
-
-  const add = useCallback((code: string) => {
-    let q: Queued[] = [];
-    try { q = JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { q = []; }
-    save([...q, { code, at: new Date().toISOString() }]);
-  }, [key, save]);
-
-  const dismiss = useCallback((i: number) => save(queue.filter((_, j) => j !== i)), [queue, save]);
-  return { queue, online, syncing, add, sync, dismiss };
-}
-
 /**
  * Scans participant QR codes with the device camera (jsQR on video frames, so
  * it works in every modern browser) or accepts a typed code. Shows who the
  * person is and their registration state before anyone presses a button.
+ * Without a connection it uses the list saved on the phone, and sends the
+ * check-ins with the time they were really made once the connection is back.
  */
 export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -98,33 +37,38 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
   const [code, setCode] = useState("");
   const [info, setInfo] = useState<Lookup | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { run, busy } = useAction();
-  const offline = useOfflineQueue(hackathonId);
-  const { add: queueScan } = offline;
+  const [busy, setBusy] = useState(false);
+  /** A pass that isn't on the saved list. It can still be kept and checked later. */
+  const [unknown, setUnknown] = useState<string | null>(null);
+  const router = useRouter();
+  const offline = useDeskOffline();
+  const { findPass, savedAt } = offline;
+
+  const lookupSaved = useCallback(async (raw: string) => {
+    const p = await findPass(raw);
+    setCode(raw);
+    if (p) {
+      setInfo({ saved: true, registrationId: p.registrationId, status: p.status, isInside: p.isInside, entries: 0, user: { name: p.name, organization: null, team: p.team }, history: [] });
+      return;
+    }
+    setInfo(null);
+    setUnknown(raw);
+  }, [findPass]);
 
   const lookup = useCallback(async (raw: string) => {
     setError(null);
-    if (!navigator.onLine) {
-      queueScan(raw);
-      setInfo(null);
-      setCode("");
-      toast.message("Saved offline. It syncs when the connection is back.");
-      return;
-    }
+    setUnknown(null);
+    if (!navigator.onLine) return lookupSaved(raw);
     try {
-      const data = await api<Lookup>(`/api/hackathons/${hackathonId}/attendance?code=${encodeURIComponent(raw)}`);
+      const data = await api<Lookup>(`/api/hackathons/${hackathonId}/attendance?code=${encodeURIComponent(raw)}`, { timeoutMs: DESK_TIMEOUT_MS });
       setInfo(data);
       setCode(raw);
     } catch (e) {
+      if (isUnreachable(e)) return lookupSaved(raw);
       setInfo(null);
-      if (!(e as Error & { status?: number }).status) {
-        queueScan(raw);
-        toast.message("Connection lost. Scan saved offline and will sync.");
-        return;
-      }
       setError((e as Error).message);
     }
-  }, [hackathonId, queueScan]);
+  }, [hackathonId, lookupSaved]);
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -174,10 +118,25 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
   useEffect(() => stop, [stop]);
 
   async function record(type: "CHECK_IN" | "CHECK_OUT") {
-    const res = await run<Lookup & { reentry: boolean }>(`/api/hackathons/${hackathonId}/attendance`, { body: { code, type }, success: type === "CHECK_IN" ? "Checked in" : "Checked out" });
-    if (res) {
-      setInfo(res);
-      if (res.reentry) setError(null);
+    if (!info) return;
+    const done = type === "CHECK_IN" ? "Checked in" : "Checked out";
+    const keep = () => {
+      offline.add({ registrationId: info.registrationId, name: info.user.name, type });
+      setInfo({ ...info, saved: true, isInside: type === "CHECK_IN" });
+      toast.success(`${done}. Kept on this phone until the connection is back.`);
+    };
+    if (info.saved && !navigator.onLine) return keep();
+    setBusy(true);
+    try {
+      setInfo(await api<Lookup>(`/api/hackathons/${hackathonId}/attendance`, { body: { code, type }, timeoutMs: DESK_TIMEOUT_MS }));
+      setError(null);
+      toast.success(done);
+      router.refresh();
+    } catch (e) {
+      if (isUnreachable(e)) keep();
+      else toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -215,12 +174,18 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
               <ul className="mt-2 space-y-1 text-xs">
                 {offline.queue.map((q, i) => q.error && (
                   <li key={i} className="flex items-center justify-between gap-2">
-                    <span><span className="font-mono">{q.code.slice(0, 14)}</span> · {q.error}</span>
+                    <span>{q.name ?? <span className="font-mono">{q.code?.slice(0, 14)}</span>} · {q.error}</span>
                     <button className="underline" onClick={() => offline.dismiss(i)}>Dismiss</button>
                   </li>
                 ))}
               </ul>
             )}
+          </div>
+        )}
+        {unknown && (
+          <div className="mb-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">
+            <p className="flex items-start gap-2"><ShieldAlert className="mt-0.5 size-4 shrink-0" />{savedAt ? <span>No connection, and this pass isn&apos;t on the list saved at <DateTime value={savedAt} format="time" />. Check the name with the organiser before letting them in.</span> : <span>No connection, and this phone has no saved list yet. Check the name on the printed list.</span>}</p>
+            <Button size="sm" variant="outline" className="mt-2" onClick={() => { offline.add({ code: unknown, type: "CHECK_IN" }); setUnknown(null); setCode(""); toast.message("Kept. It is checked when the connection is back."); }}>Check in anyway</Button>
           </div>
         )}
         {error && <p className="mb-3 flex items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger"><ShieldAlert className="size-4" />{error}</p>}
@@ -236,6 +201,7 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
             <div className="mt-4 flex items-center gap-2 text-sm">
               <span className="text-muted">Currently</span>
               <Badge tone={info.isInside ? "success" : "neutral"} dot>{info.isInside ? "Inside" : "Outside"}</Badge>
+              {info.saved && <span className="text-xs text-muted">from the list saved on this phone</span>}
               {info.entries > 0 && <span className="text-xs text-muted">{info.entries} entr{info.entries === 1 ? "y" : "ies"} so far</span>}
             </div>
             {info.status === "APPROVED" ? (
@@ -253,7 +219,7 @@ export function CheckInScanner({ hackathonId }: { hackathonId: string }) {
             )}
           </div>
         ) : (
-          !error && <div className="flex h-full min-h-48 items-center justify-center rounded-lg border border-dashed border-line-strong text-sm text-muted">Scan a pass to see who it belongs to.</div>
+          !error && !unknown && <div className="flex h-full min-h-48 items-center justify-center rounded-lg border border-dashed border-line-strong text-sm text-muted">Scan a pass to see who it belongs to.</div>
         )}
       </div>
     </div>

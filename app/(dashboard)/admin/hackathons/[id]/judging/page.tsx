@@ -12,7 +12,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/misc";
 import { EmptyState } from "@/components/common/page";
-import { AssignJudges, AutoAssign, PublishResults } from "@/components/admin/JudgingControls";
+import { AssignJudges, AutoAssign, PublishResults, ReopenScores } from "@/components/admin/JudgingControls";
 import { percent } from "@/lib/utils";
 
 export default async function JudgingAdminPage({ params }: { params: Promise<{ id: string }> }) {
@@ -74,7 +74,7 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
 
       {spread.rows.length > 0 && (
         <Card>
-          <CardHeader><div><CardTitle>Score spread</CardTitle><CardDescription>How much judges agree, out of 100. A gap of 20+ points is worth a second look before you publish. Event average: {spread.overall}.</CardDescription></div></CardHeader>
+          <CardHeader><div><CardTitle>Score spread</CardTitle><CardDescription>How much judges agree, out of 100. A gap of 20+ points is worth a second look before you publish. Event average: {spread.overall}.{!h.resultsPublishedAt && " Wrong score? Press the pencil beside it, and that judge can correct it."}</CardDescription></div></CardHeader>
           <CardContent className="grid gap-6 lg:grid-cols-[1fr_300px]">
             <div className="overflow-x-auto rounded-md border border-line">
               <Table>
@@ -83,7 +83,7 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
                   {spread.rows.map((r) => (
                     <TR key={r.submissionId}>
                       <TD><p className="font-medium">{r.title}</p><p className="text-xs text-muted">{r.teamName}</p></TD>
-                      <TD><div className="flex flex-wrap gap-1">{r.scores.map((x) => <span key={x.judgeId} className="rounded border border-line px-1.5 py-0.5 text-[12px] tabular"><span className="text-muted">{x.judgeName}</span> {x.score}</span>)}</div></TD>
+                      <TD><div className="flex flex-wrap gap-1">{r.scores.map((x) => <span key={x.judgeId} className="rounded border border-line px-1.5 py-0.5 text-[12px] tabular"><span className="text-muted">{x.judgeName}</span> {x.score}{!h.resultsPublishedAt && !x.paper && <ReopenScores hackathonId={id} assignmentId={x.assignmentId} judge={x.judgeName} team={r.teamName} />}</span>)}</div></TD>
                       <TD className="text-right text-[13px] tabular text-muted">{r.scores.length > 1 ? `${r.min}–${r.max}` : "1 judge"}</TD>
                       <TD className="text-right">{r.scores.length > 1 ? <Badge tone={r.spread >= 20 ? "danger" : r.spread >= 10 ? "warning" : "success"}>{r.spread}</Badge> : "—"}</TD>
                     </TR>

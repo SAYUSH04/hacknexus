@@ -2,7 +2,7 @@ import type { AnnouncementAudience, HelpKind, HelpRequestStatus, TaskStatus } fr
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { HELP_GOES_TO } from "@/lib/duties";
-import { badRequest, forbidden, notFound } from "@/lib/errors";
+import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { notify } from "./notifications";
 import { canActAs } from "./hackathons";
@@ -111,7 +111,7 @@ export async function createTask(
   }
   const task = await prisma.volunteerTask.create({ data: { ...input, hackathonId, createdById: actor.id } });
   if (input.assigneeId) {
-    await notify(input.assigneeId, { type: "VOLUNTEER", title: `New task: ${input.title}`, link: "/volunteer" });
+    await notify(input.assigneeId, { type: "VOLUNTEER", title: `New task: ${input.title}`, link: `/volunteer/${hackathonId}`, push: true });
   }
   await audit(actor.id, "task.create", "VolunteerTask", task.id, { hackathonId });
   return task;
@@ -127,7 +127,13 @@ export async function updateTask(actor: CurrentUser, taskId: string, input: { st
     if (task.assigneeId && task.assigneeId !== actor.id) throw forbidden("This task belongs to another volunteer.");
     if (!(await canActAs(actor, task.hackathonId, "VOLUNTEER"))) throw forbidden();
   }
-  return prisma.volunteerTask.update({ where: { id: taskId }, data: input });
+  // Claiming counts only while the task is still free, so two volunteers can't both take it.
+  const claiming = !isAdmin && !task.assigneeId;
+  // Starting a free task takes it, so the others can see who is on it.
+  if (claiming) input = { ...input, assigneeId: actor.id };
+  const { count } = await prisma.volunteerTask.updateMany({ where: { id: taskId, ...(claiming ? { assigneeId: null } : {}) }, data: input });
+  if (!count) throw conflict("Someone else just took this task.");
+  return { ...task, ...input };
 }
 
 export async function deleteTask(actor: CurrentUser, taskId: string) {
@@ -152,40 +158,56 @@ export async function createHelpRequest(user: CurrentUser, hackathonId: string, 
   const req = await prisma.helpRequest.create({
     data: { ...input, hackathonId, requesterId: user.id, teamId: team?.teamId ?? null },
   });
-  const volunteers = await prisma.eventStaff.findMany({ where: { hackathonId, role: "VOLUNTEER" }, select: { userId: true, duty: true } });
-  const onDuty = volunteers.filter((v) => !v.duty || HELP_GOES_TO[input.kind].includes(v.duty));
-  // Nobody with the right duty: everyone hears about it, so no request goes unseen.
-  await notify((onDuty.length ? onDuty : volunteers).map((v) => v.userId), {
-    type: "VOLUNTEER",
-    title: `${input.kind === "TECHNICAL" ? "Technical help" : "Help"} needed: ${input.title}`,
-    body: input.location ? `At ${input.location}` : undefined,
-    link: `/volunteer/${hackathonId}`,
-    push: true,
-  });
+  await alertVolunteers(req);
   return req;
 }
 
-export async function updateHelpRequest(actor: CurrentUser, id: string, input: { status?: HelpRequestStatus; claim?: boolean }) {
-  const req = await prisma.helpRequest.findUnique({ where: { id } });
+/** Tells the volunteers whose duty covers this request. */
+async function alertVolunteers(req: { hackathonId: string; title: string; location: string | null; kind: HelpKind }, exceptId?: string) {
+  const volunteers = (await prisma.eventStaff.findMany({ where: { hackathonId: req.hackathonId, role: "VOLUNTEER" }, select: { userId: true, duty: true } })).filter((v) => v.userId !== exceptId);
+  const onDuty = volunteers.filter((v) => !v.duty || HELP_GOES_TO[req.kind].includes(v.duty));
+  // Nobody with the right duty: everyone hears about it, so no request goes unseen.
+  await notify((onDuty.length ? onDuty : volunteers).map((v) => v.userId), {
+    type: "VOLUNTEER",
+    title: `${req.kind === "TECHNICAL" ? "Technical help" : "Help"} needed: ${req.title}`,
+    body: req.location ? `At ${req.location}` : undefined,
+    link: `/volunteer/${req.hackathonId}`,
+    push: true,
+  });
+}
+
+export async function updateHelpRequest(actor: CurrentUser, id: string, input: { status?: HelpRequestStatus; claim?: boolean; release?: boolean }) {
+  const req = await prisma.helpRequest.findUnique({ where: { id }, include: { assignee: { select: { name: true } } } });
   if (!req) throw notFound("Help request not found.");
   const isStaff = await canActAs(actor, req.hackathonId, "VOLUNTEER");
   const isOwner = req.requesterId === actor.id;
-  if (!isStaff && !(isOwner && input.status === "RESOLVED" && !input.claim)) throw forbidden();
+  if (!isStaff && !(isOwner && input.status === "RESOLVED" && !input.claim && !input.release)) throw forbidden();
 
-  const data: { status?: HelpRequestStatus; assigneeId?: string; resolvedAt?: Date | null } = {};
-  if (input.claim) {
-    data.assigneeId = actor.id;
-    data.status = "IN_PROGRESS";
+  if (input.release) {
+    // Only whoever is on it, or an organiser, can hand it back.
+    const { count } = await prisma.helpRequest.updateMany({
+      where: { id, status: "IN_PROGRESS", ...(actor.role === "ADMIN" ? {} : { assigneeId: actor.id }) },
+      data: { status: "OPEN", assigneeId: null },
+    });
+    if (!count) throw conflict("This request isn't yours to hand back any more.");
+    await alertVolunteers(req, actor.id);
+    await notify(req.requesterId, { type: "VOLUNTEER", title: "We're finding someone else to help you", body: req.title, push: true });
+    return { ...req, status: "OPEN" as const, assigneeId: null };
   }
+  if (input.claim) {
+    // The first tap wins, so two volunteers don't walk to the same table.
+    const { count } = await prisma.helpRequest.updateMany({ where: { id, status: "OPEN" }, data: { status: "IN_PROGRESS", assigneeId: actor.id } });
+    if (!count) throw conflict(req.status === "RESOLVED" ? "This request is already resolved." : `${req.assignee?.name ?? "Someone else"} is already on it.`);
+    if (!isOwner) await notify(req.requesterId, { type: "VOLUNTEER", title: `${actor.name} is on the way to help`, body: req.title, push: true });
+    return { ...req, status: "IN_PROGRESS" as const, assigneeId: actor.id };
+  }
+  const data: { status?: HelpRequestStatus; assigneeId?: null; resolvedAt?: Date | null } = {};
   if (input.status) {
     data.status = input.status;
     data.resolvedAt = input.status === "RESOLVED" ? new Date() : null;
+    if (input.status === "OPEN") data.assigneeId = null;
   }
-  const updated = await prisma.helpRequest.update({ where: { id }, data });
-  if (input.claim && !isOwner) {
-    await notify(req.requesterId, { type: "VOLUNTEER", title: `${actor.name} is on the way to help`, body: req.title, push: true });
-  }
-  return updated;
+  return prisma.helpRequest.update({ where: { id }, data });
 }
 
 export async function listHelpRequests(hackathonId: string) {
