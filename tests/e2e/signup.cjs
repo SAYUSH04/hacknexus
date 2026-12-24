@@ -24,6 +24,8 @@ async function person(email, password = "Password123") {
   };
   return { ctx, page, api };
 }
+/** Pages stream in: for a moment after loading, the text is there but hidden, or there twice. Wait for it to show. */
+const seen = (locator) => locator.filter({ visible: true }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
 const shot = async (page, name) => { await page.waitForLoadState("load"); await page.waitForTimeout(400); await page.screenshot({ path: path.join(ART, "shots", `signup-${String(++step).padStart(2, "0")}-${name}.png`), fullPage: true }); };
 const demo = (n) => `${n}@hacknexus.dev`;
 const eventId = (slug) => sql(`select id from "Hackathon" where slug='${slug}'`);
@@ -70,8 +72,8 @@ await lead.page.getByRole("button", { name: "Confirm registration" }).click();
 await lead.page.getByText("Open your event space").waitFor();
 ok(sql(`select phone from "Registration" r join "User" u on u.id=r."userId" where u.email='lina@example.com'`) === "+91 98765 43210", "registration stores the phone number");
 await a.goto(`${BASE}/admin/hackathons/${GREEN}/registrations?q=lina`);
-await a.getByText("Answers").click();
-ok(await a.getByText("+91 98765 43210").isVisible() && await a.locator("dd", { hasText: "M" }).isVisible(), "organisers see the phone number and answers");
+await a.getByText("Answers").filter({ visible: true }).first().click();
+ok(await seen(a.getByText("+91 98765 43210")) && await seen(a.locator("dd", { hasText: "M" })), "organisers see the phone number and answers");
 await shot(a, "admin-registrations");
 const csv = await (await admin.ctx.request.get(`${BASE}/api/hackathons/${GREEN}/export?type=registrations`)).text();
 ok(csv.split("\n")[0].includes('"Q: T-shirt size, unisex?"') && csv.includes("98765 43210"), "CSV has the phone number and a column per question");
@@ -103,7 +105,7 @@ await mate.page.getByLabel("T-shirt size").selectOption("L");
 await shot(mate.page, "join-new-person");
 await mate.page.getByRole("button", { name: /Register and join/ }).click();
 await mate.page.waitForURL(`**/teams/${TEAM}`);
-ok(await mate.page.getByText("Milo Mate").first().isVisible(), "a new person registers and joins in one step");
+ok(await seen(mate.page.getByText("Milo Mate").first()), "a new person registers and joins in one step");
 await mate.page.reload();
 ok(await mate.page.getByLabel("Team join link").count() === 0 && !(await mate.page.content()).includes(code), "members who aren't the leader don't get the link");
 r = await mate.api("POST", "/api/teams/join", { code }); ok(r.status === 409, "can't join twice");
@@ -123,7 +125,7 @@ ok(race.every((x) => x.status === 201) && sql(`select count(*) from "TeamMember"
 const mateId = sql(`select id from "User" where email='milo@example.com'`);
 await lead.api("DELETE", `/api/teams/${TEAM}/members/${mateId}`);
 r = await mate.api("POST", "/api/teams/join", { code }); ok(r.status === 404, "removing someone turns the link off");
-await mate.page.goto(`${BASE}/join/${code}`); ok(await mate.page.getByText("This join link doesn't work").isVisible(), "a dead link says so");
+await mate.page.goto(`${BASE}/join/${code}`); ok(await seen(mate.page.getByText("This join link doesn't work")), "a dead link says so");
 
 // ── Extra time ──
 const BYTE = sql(`select id from "Team" where name='Byte Me'`);
@@ -142,7 +144,7 @@ await shot(a, "extra-time");
 await a.getByRole("button", { name: "Save", exact: true }).click();
 await a.getByText("The team has been told").waitFor();
 await p1.page.goto(`${BASE}/teams/${BYTE}/submission`);
-ok(await p1.page.getByText("extra time for your team").isVisible(), "the team sees its own deadline");
+ok(await seen(p1.page.getByText("extra time for your team")), "the team sees its own deadline");
 r = await p1.api("PUT", `/api/teams/${BYTE}/submission`, project); ok(r.status === 200, "the team can submit in its extra time");
 const other = sql(`select t.id||'|'||u.email from "Team" t join "User" u on u.id=t."leaderId" where t."hackathonId"='${LIVE}' and t.id<>'${BYTE}' limit 1`).split("|");
 r = await (await person(other[1])).api("PUT", `/api/teams/${other[0]}/submission`, project); ok(r.status === 400, "other teams stay closed");
@@ -164,11 +166,10 @@ r = await judge.api("POST", `/api/hackathons/${LIVE}/judging/claim`, { submissio
 const asg = sql(`select a.id from "JudgeAssignment" a join "User" u on u.id=a."judgeId" where a."submissionId"='${sub}' and u.email='${demo("judge1")}'`);
 await judge.page.goto(`${BASE}/judge/${asg}`);
 ok(await judge.page.waitForURL(`**/judge/h/nexus-hack-winter/${BYTE}`).then(() => true, () => false), "an old scorecard address opens the hackathon ID page");
-await judge.page.getByText("Weighted score").waitFor();
-ok(await judge.page.getByText("Only organisers can see this").isVisible(), "judges are told when comments stay private");
+ok(await seen(judge.page.getByText("Only organisers can see this")), "judges are told when comments stay private");
 sql(`update "Hackathon" set "shareFeedback"=true, "resultsWinnersOnly"=true where id='${LIVE}'`);
 await judge.page.reload();
-ok(await judge.page.getByText("without your name").isVisible(), "judges are told when the team can read their comments");
+ok(await seen(judge.page.getByText("without your name")), "judges are told when the team can read their comments");
 await shot(judge.page, "judge-scoring");
 const crit = sql(`select id from "JudgingCriterion" where "hackathonId"='${LIVE}'`).split("\n");
 r = await judge.api("PUT", `/api/evaluations/${asg}`, { scores: Object.fromEntries(crit.map((c) => [c, 7])), comments: "Lovely offline-first idea. Cut the scope next time.", submit: true });
@@ -180,7 +181,7 @@ sql(`update "Submission" set status='SUBMITTED', "submittedAt"=now() where "hack
 r = await admin.api("POST", `/api/hackathons/${LIVE}/results`, { publish: true, finalistCount: 1, awards: [{ submissionId: sub, award: "Winner" }] });
 ok(r.status < 300, `results published (${r.status})`);
 await p1.page.reload();
-ok(await p1.page.getByText("Lovely offline-first").isVisible() && !(await p1.page.content()).includes("Priya"), "then the team reads the comment, without the judge's name");
+ok(await seen(p1.page.getByText("Lovely offline-first")) && !(await p1.page.content()).includes("Priya"), "then the team reads the comment, without the judge's name");
 await shot(p1.page, "team-feedback");
 const anon = await person();
 await anon.page.goto(`${BASE}/hackathons/nexus-hack-winter/results`);
@@ -189,15 +190,15 @@ const losers = sql(`select s.title from "ResultEntry" e join "Submission" s on s
 ok(html.includes("ClinicQ") && losers.length > 0 && losers.every((t) => !html.includes(t)) && !/70\.0/.test(html), `winners-only results leave out ${losers.length} other project(s) and all scores`);
 await shot(anon.page, "winners-only");
 await anon.page.goto(`${BASE}/hackathons/monsoon-build-2026/results`);
-ok(await anon.page.getByText("Scores are weighted averages").isVisible(), "events that show every score still do");
+ok(await seen(anon.page.getByText("Scores are weighted averages")), "events that show every score still do");
 
 // ── Live notifications ──
 const [w1, w2] = [p1, p9];
 await w1.page.goto(`${BASE}/dashboard`); await w2.page.goto(`${BASE}/dashboard`);
 await w1.page.waitForTimeout(1500);
 await admin.api("POST", "/api/announcements", { title: "Lunch is ready", body: "Hall B", audience: "PARTICIPANTS", pinned: false, notify: true });
-const seen = await Promise.all([w1, w2].map((x) => x.page.locator("[data-sonner-toast]", { hasText: "Lunch is ready" }).waitFor({ timeout: 9000 }).then(() => true, () => false)));
-ok(seen.every(Boolean), "an announcement pops up for everyone within seconds");
+const popped = await Promise.all([w1, w2].map((x) => x.page.locator("[data-sonner-toast]", { hasText: "Lunch is ready" }).waitFor({ timeout: 9000 }).then(() => true, () => false)));
+ok(popped.every(Boolean), "an announcement pops up for everyone within seconds");
 await w1.page.waitForTimeout(6000);
 ok(await w1.page.locator("[data-sonner-toast]", { hasText: "Lunch is ready" }).count() <= 1, "and only once");
 
