@@ -384,15 +384,21 @@ export async function getPublishedResults(hackathonId: string) {
     orderBy: [{ rank: "asc" }],
     include: {
       submission: {
-        select: { id: true, title: true, tagline: true, githubUrl: true, liveUrl: true, videoUrl: true, technologies: true, team: { select: { name: true } }, track: { select: { name: true } } },
+        select: { id: true, title: true, tagline: true, githubUrl: true, liveUrl: true, videoUrl: true, technologies: true, submittedAt: true, team: { select: { name: true } }, track: { select: { name: true } } },
       },
     },
   });
 }
 
-/** Results as the public may see them. With winners only, other teams and all scores are left out. */
+/**
+ * Results as the public may see them. With winners only, other teams and all
+ * scores are left out. A team judged on paper that never pressed Submit is
+ * listed by its name: its draft and links were never meant to be public.
+ */
 export async function getPublicResults(h: { id: string; resultsWinnersOnly: boolean }) {
-  const results = await getPublishedResults(h.id);
+  const results = (await getPublishedResults(h.id)).map((r) =>
+    r.submission.submittedAt ? r : { ...r, submission: { ...r.submission, title: r.submission.team.name, tagline: null, githubUrl: null, liveUrl: null, videoUrl: null } },
+  );
   if (!h.resultsWinnersOnly) return results;
   return results.filter((r) => r.award || r.isFinalist).map((r) => ({ ...r, rank: null, score: null }));
 }
