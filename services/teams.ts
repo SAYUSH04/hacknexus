@@ -2,8 +2,11 @@ import type { Hackathon, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AppError, badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
+import { audit } from "@/lib/audit";
+import { randomCode } from "@/lib/codes";
 import { eventLock, locked } from "@/lib/tx";
 import { notify } from "./notifications";
+import { confirmRegistration, registerTx, type SignUpInput } from "./registrations";
 
 /** A registration that lets you be on a team. Rejected/cancelled/waitlisted people can't. */
 const TEAM_ELIGIBLE = ["PENDING", "APPROVED"] as const;
@@ -209,6 +212,8 @@ export async function removeMember(user: CurrentUser, teamId: string, memberUser
       return;
     }
     await tx.teamMember.delete({ where: { id: member.id } });
+    // Someone who was removed may still have the join link, so it stops working.
+    if (!self) await tx.team.update({ where: { id: teamId }, data: { joinCode: null } });
     if (team.leaderId === memberUserId) {
       const next = others.sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())[0]!;
       await tx.team.update({ where: { id: teamId }, data: { leaderId: next.userId } });
@@ -237,6 +242,116 @@ export async function transferLeadership(user: CurrentUser, teamId: string, newL
     return team;
   });
   await notify(newLeaderId, { type: "TEAM", title: `You now lead ${team.name}`, link: `/teams/${teamId}` });
+}
+
+// ── Join link ─────────────────────────────────────────────────────────
+
+/** Makes a new join link for the team; any earlier link stops working. */
+export async function createJoinLink(user: CurrentUser, teamId: string) {
+  const team = await loadTeam(teamId);
+  assertLeader(team, user);
+  assertTeamsOpen(team.hackathon);
+  const joinCode = randomCode(16);
+  await prisma.team.update({ where: { id: teamId }, data: { joinCode } });
+  return joinCode;
+}
+
+export async function removeJoinLink(user: CurrentUser, teamId: string) {
+  assertLeader(await loadTeam(teamId), user);
+  await prisma.team.update({ where: { id: teamId }, data: { joinCode: null } });
+}
+
+/** The current join code, for the team's leader only. */
+export async function getJoinCode(user: CurrentUser, teamId: string) {
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { joinCode: true, leaderId: true } });
+  return team && (team.leaderId === user.id || user.role === "ADMIN") ? team.joinCode : null;
+}
+
+/** What someone holding a join link sees before joining. Null when the link doesn't work (any more). */
+export async function findTeamByJoinCode(code: string) {
+  return prisma.team.findUnique({
+    where: { joinCode: code.trim().toUpperCase().slice(0, 40) },
+    select: {
+      id: true,
+      name: true,
+      _count: { select: { members: true, invitations: { where: { status: "PENDING" } } } },
+      hackathon: {
+        select: {
+          id: true, slug: true, title: true, status: true, maxTeamSize: true, requireApproval: true, requirePhone: true, registrationQuestions: true,
+          submissionDeadline: true, registrationOpensAt: true, registrationClosesAt: true, startsAt: true, endsAt: true,
+        },
+      },
+    },
+  });
+}
+
+/** Joins a team through its link, registering the person for the event first if they aren't yet. */
+export async function joinByCode(user: CurrentUser, code: string, signUp: SignUpInput) {
+  if (user.role !== "PARTICIPANT") throw forbidden("Only participant accounts can join a team.");
+  const found = await findTeamByJoinCode(code);
+  const gone = () => notFound("This join link doesn't work any more. Ask the team leader for a new one.");
+  if (!found) throw gone();
+  return locked(eventLock(found.hackathon.id), async (tx) => {
+    const team = await tx.team.findFirst({
+      // Checked again here: the leader may have turned the link off a moment ago.
+      where: { id: found.id, joinCode: code.trim().toUpperCase() },
+      include: { hackathon: true, members: true, invitations: { where: { status: "PENDING" } } },
+    });
+    if (!team) throw gone();
+    const h = team.hackathon;
+    assertTeamsOpen(h);
+    if (team.members.some((m) => m.userId === user.id)) throw conflict("You're already on this team.");
+    // A pending invite holds a seat, unless it's this person's own.
+    const held = team.invitations.filter((i) => i.invitedUserId !== user.id).length;
+    if (team.members.length + held >= h.maxTeamSize) throw badRequest("This team is already full.");
+
+    const reg = await tx.registration.findUnique({ where: { hackathonId_userId: { hackathonId: h.id, userId: user.id } } });
+    let made: Awaited<ReturnType<typeof registerTx>> | null = null;
+    if (!reg || reg.status === "CANCELLED") {
+      made = await registerTx(tx, user, h, signUp);
+      // Undoes the registration too: joining the waitlist is a choice to make on the event page.
+      if (made.status === "WAITLISTED") throw badRequest("This event is full, so you can't join a team yet. You can join the waitlist on the event page.");
+    }
+    await assertEligible(tx, user.id, h);
+    await tx.teamMember.create({ data: { teamId: team.id, userId: user.id, hackathonId: h.id } });
+    await tx.teamInvitation.updateMany({
+      where: { invitedUserId: user.id, status: "PENDING", team: h.allowMultipleTeams ? { id: team.id } : { hackathonId: h.id } },
+      data: { status: "CANCELLED", respondedAt: new Date() },
+    });
+    if (made) await confirmRegistration(tx, user, h, made.status);
+    await notify(team.members.map((m) => m.userId), { type: "TEAM", title: `${user.name} joined ${team.name}`, body: "They used your team's join link.", link: `/teams/${team.id}` }, tx);
+    return { teamId: team.id };
+  });
+}
+
+// ── Extra time ────────────────────────────────────────────────────────
+
+const MAX_EXTRA_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Lets one team submit after the event's deadline. Null takes the extra time back. */
+export async function setExtraTime(actor: CurrentUser, teamId: string, until: Date | null) {
+  const team = await loadTeam(teamId);
+  const h = team.hackathon;
+  if (until) {
+    if (h.status !== "PUBLISHED") throw badRequest("The hackathon isn't active.");
+    if (h.resultsPublishedAt) throw badRequest("Results are already published. Unpublish them before giving extra time.");
+    if (until <= h.submissionDeadline) throw badRequest("Pick a time after the event's submission deadline.");
+    if (until <= new Date()) throw badRequest("Pick a time in the future.");
+    if (until.getTime() - h.submissionDeadline.getTime() > MAX_EXTRA_MS) throw badRequest("Extra time can be at most 7 days after the deadline.");
+  }
+  await prisma.$transaction([
+    prisma.team.update({ where: { id: teamId }, data: { extendedUntil: until } }),
+    // Reminders already sent were for the old deadline, so send them again for the new one.
+    prisma.submissionReminder.deleteMany({ where: { teamId } }),
+  ]);
+  await notify(team.members.map((m) => m.userId), {
+    type: "SUBMISSION",
+    title: until ? `${team.name} has extra time to submit` : `Extra time for ${team.name} was removed`,
+    body: until ? "An organiser moved your team's deadline. The new time is on your submission page." : "The event's normal submission deadline applies again.",
+    link: `/teams/${teamId}/submission`,
+    email: true,
+  });
+  await audit(actor.id, "team.extra-time", "Team", teamId, { until });
 }
 
 // ── Reads ─────────────────────────────────────────────────────────────

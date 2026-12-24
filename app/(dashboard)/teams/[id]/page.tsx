@@ -2,7 +2,7 @@ import { orNotFound } from "@/lib/page";
 import Link from "next/link";
 import { FileCode2 } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
-import { getTeam } from "@/services/teams";
+import { getJoinCode, getTeam } from "@/services/teams";
 import { submissionEligibility } from "@/services/submissions";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/common/page";
@@ -13,16 +13,24 @@ import { Button } from "@/components/ui/button";
 import { CancelInviteButton, InviteForm, MemberList, TeamSettingsForm } from "@/components/teams/TeamManager";
 import { TeammateSuggestions } from "@/components/matching/Suggestions";
 import { aiEnabled } from "@/lib/ai";
+import { extras } from "@/lib/features";
+import { teamDeadline } from "@/lib/phase";
+import { appUrl } from "@/lib/email";
+import { getTeamFeedback } from "@/services/judging";
+import { JoinLink } from "@/components/teams/JoinLink";
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
   const { team, isLeader } = await orNotFound(getTeam(id, user));
   const h = team.hackathon;
-  const [tracks, eligibility] = await Promise.all([
+  const [tracks, eligibility, joinCode, feedback] = await Promise.all([
     prisma.track.findMany({ where: { hackathonId: h.id }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     submissionEligibility(team.id),
+    getJoinCode(user, team.id),
+    getTeamFeedback(team.id),
   ]);
+  const deadline = teamDeadline(h, team);
   const locked = new Date() > h.submissionDeadline || h.status !== "PUBLISHED";
   const seatsLeft = h.maxTeamSize - team.members.length - team.invitations.length;
 
@@ -44,9 +52,13 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           </Card>
           {isLeader && !locked && (
             <Card>
-              <CardHeader><div><CardTitle>Invite teammates</CardTitle><CardDescription>They need a HackNexus account and a registration for {h.title}. {seatsLeft > 0 ? `${seatsLeft} seat(s) left.` : "Your team is full."}</CardDescription></div></CardHeader>
+              <CardHeader><div><CardTitle>Invite teammates</CardTitle><CardDescription>{seatsLeft > 0 ? `${seatsLeft} seat(s) left.` : "Your team is full."}</CardDescription></div></CardHeader>
               <CardContent className="space-y-4">
-                <InviteForm teamId={team.id} disabled={seatsLeft <= 0} />
+                <JoinLink teamId={team.id} url={joinCode ? `${appUrl()}/join/${joinCode}` : null} />
+                <div className="border-t border-line pt-4">
+                  <p className="mb-2 text-[13px] text-muted">Or invite by email someone who already registered for {h.title}.</p>
+                  <InviteForm teamId={team.id} disabled={seatsLeft <= 0} />
+                </div>
                 {team.invitations.length > 0 && (
                   <ul className="divide-y divide-line rounded-md border border-line">
                     {team.invitations.map((inv) => (
@@ -60,7 +72,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
               </CardContent>
             </Card>
           )}
-          {!locked && seatsLeft > 0 && (
+          {extras.matching && !locked && seatsLeft > 0 && (
             <Card>
               <CardHeader>
                 <div>
@@ -92,7 +104,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
               ) : (
                 <p className="text-muted">No submission yet.</p>
               )}
-              <p className="text-xs text-muted">Deadline <DateTime value={h.submissionDeadline} /></p>
+              <p className="text-xs text-muted">Deadline <DateTime value={deadline} />{deadline > h.submissionDeadline && " (extra time for your team)"}</p>
               {!eligibility.ok && (
                 <ul className="space-y-1 rounded-md bg-warning-soft p-3 text-xs text-warning">
                   {eligibility.reasons.map((r) => <li key={r}>• {r}</li>)}
@@ -100,6 +112,16 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
               )}
             </CardContent>
           </Card>
+          {feedback && (
+            <Card>
+              <CardHeader><div><CardTitle>Feedback from the judges</CardTitle><CardDescription>Only your team can see this. Judges&apos; names are left out.</CardDescription></div></CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                {feedback.length === 0 ? <p className="text-muted">The judges didn&apos;t leave written comments.</p> : feedback.map((f, i) => (
+                  <blockquote key={i} className="prose-plain rounded-md border border-line bg-sunken/50 p-3 text-ink-2">{f}</blockquote>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </>

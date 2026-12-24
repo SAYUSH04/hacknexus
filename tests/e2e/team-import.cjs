@@ -137,6 +137,12 @@ const google = http.createServer((req, res) => {
   sql(`update "Hackathon" set "maxParticipants"=1 where id='${H}'`);
   ok((await post(api, { plan: { headers: again.json.headers, rows: again.json.rows, columns: again.json.columns }, pick: [1] })).status === 400, "the event's seat limit is respected");
   sql(`update "Hackathon" set "maxParticipants"=${max} where id='${H}'`);
+  // Someone who already signed up on the site, then also filled in the form.
+  sql(`insert into "User" (id, name, email, password, "updatedAt") values ('early-bird', 'Early Bird', 'early@college.test', 'x', now())`);
+  sql(`insert into "Registration" (id, "hackathonId", "userId", status, phone, "formAnswers", "checkInCode", "updatedAt") values ('early-reg', '${H}', 'early-bird', 'APPROVED', '111 222 3333', '[{"q":"T-shirt size","a":"M"}]', 'EARLYBIRD1', now())`);
+  const early = { headers: HEAD, columns: a.json.columns, rows: [["12/22/2026", "early@college.test", "Early Bird", "999", "", "", "", "", "", "1RV21CS777"]] };
+  const er = await post(api, { plan: early, pick: [0] });
+  ok(er.status === 201 && sql(`select phone || (select string_agg(x->>'a', ',') from jsonb_array_elements("formAnswers") x) from "Registration" where id='early-reg'`) === "111 222 3333M,1RV21CS777", `an import keeps the phone number and answers someone gave on the site (${er.status})`);
 
   // ── 3. In the browser: import a file, name a team, edit, print logins ─
   await page.goto(`${BASE}/admin/hackathons/${H}/teams/import`);
@@ -158,6 +164,12 @@ const google = http.createServer((req, res) => {
   await page.getByLabel("Search teams").fill("");
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(ART, "shots", "team-import-teams.png"), fullPage: true });
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  // Polled, because the "Team saved" note and Nexi's speech bubble pass over it for a few seconds.
+  const clear = () => page.locator("main button").last().evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+  let free = false;
+  for (let i = 0; i < 40 && !(free = await clear()); i++) await page.waitForTimeout(250);
+  ok(free, "Nexi doesn't cover the last row's buttons");
   await page.getByRole("button", { name: "Edit Night Owls" }).click();
   const tara = page.getByRole("dialog").locator("li", { hasText: "Tara Iyer" });
   await tara.getByLabel("Email").fill("tara@college.test");

@@ -9,7 +9,7 @@ import { useAction } from "@/hooks/use-action";
 
 type Criterion = { id: string; name: string; description: string | null; weight: number; maxScore: number };
 
-export function ScoringForm({ assignmentId, criteria, initialScores, initialComments, locked, doneHref = "/judge" }: { assignmentId: string; criteria: Criterion[]; initialScores: Record<string, number>; initialComments: string; locked: boolean; doneHref?: string }) {
+export function ScoringForm({ assignmentId, criteria, initialScores, initialComments, locked, shareFeedback, doneHref = "/judge" }: { assignmentId: string; criteria: Criterion[]; initialScores: Record<string, number>; initialComments: string; locked: boolean; shareFeedback: boolean; doneHref?: string }) {
   const router = useRouter();
   const { run, busy } = useAction();
   const [scores, setScores] = useState<Record<string, number>>(initialScores);
@@ -49,7 +49,7 @@ export function ScoringForm({ assignmentId, criteria, initialScores, initialComm
           </div>
         );
       })}
-      <Field label="Feedback for the team" htmlFor="comments" hint="Organisers can see this. Be specific and kind.">
+      <Field label={shareFeedback ? "Feedback for the team" : "Comments"} htmlFor="comments" hint={shareFeedback ? "The team can read this after results are out, without your name. Be specific and kind." : "Only organisers can see this."}>
         <Textarea id="comments" value={comments} onChange={(e) => setComments(e.target.value)} rows={4} disabled={locked} maxLength={4000} />
       </Field>
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface/95 px-4 py-3 shadow-pop backdrop-blur">

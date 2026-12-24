@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { Building2 } from "lucide-react";
+import { extras } from "@/lib/features";
 import { listSponsors } from "@/services/sponsors";
 import { EmptyState, PageHeader } from "@/components/common/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,7 @@ export default async function AdminSponsorsPage() {
   const sponsors = await listSponsors();
   return (
     <>
-      <PageHeader title="Sponsors" description="Organisations that support your events. Link a representative's account (with the sponsor role) so they can manage their profile and see engagement." />
+      <PageHeader title="Sponsors" description={`Organisations that support your events.${extras.sponsorLogins ? " Link a representative's account (with the sponsor role) so they can manage their profile and see engagement." : " Their logos appear on the event page."}`} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[380px_1fr]">
         <Card className="h-fit"><CardHeader><CardTitle>New sponsor</CardTitle></CardHeader><CardContent><SponsorProfileForm submitLabel="Add sponsor" /></CardContent></Card>
         <div className="space-y-4">
@@ -32,10 +33,12 @@ export default async function AdminSponsorsPage() {
               </CardHeader>
               <CardContent className="grid gap-6 xl:grid-cols-[1fr_320px]">
                 <SponsorProfileForm id={s.id} initial={s} />
-                <div>
-                  <p className="mb-2 text-sm font-medium">Representatives</p>
-                  <SponsorMembers sponsorId={s.id} members={s.members} />
-                </div>
+                {extras.sponsorLogins && (
+                  <div>
+                    <p className="mb-2 text-sm font-medium">Representatives</p>
+                    <SponsorMembers sponsorId={s.id} members={s.members} />
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

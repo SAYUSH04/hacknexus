@@ -9,6 +9,7 @@ import { PhaseBadge, StatusBadge } from "@/components/common/status";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { AnnouncementList } from "./Announcements";
+import { extras } from "@/lib/features";
 import { percent } from "@/lib/utils";
 
 export async function JudgeDashboard({ user }: { user: CurrentUser }) {
@@ -22,7 +23,7 @@ export async function JudgeDashboard({ user }: { user: CurrentUser }) {
 
   return (
     <>
-      <PageHeader title={`Welcome, ${user.name.split(" ")[0]}`} description="Your judging assignments across events." actions={<Button asChild><Link href="/judge"><Gavel /> Open judging queue</Link></Button>} />
+      <PageHeader title={`Welcome, ${user.name.split(" ")[0]}`} description="Your judging assignments across events." actions={<Button asChild><Link href="/judge"><Gavel /> {extras.judgeQueue ? "Open judging queue" : "Start judging"}</Link></Button>} />
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Assigned events" value={events.length} icon={Trophy} />
         <StatCard label="Assigned projects" value={queue.length} icon={ClipboardList} />
@@ -32,7 +33,7 @@ export async function JudgeDashboard({ user }: { user: CurrentUser }) {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
         <Section title="Next up">
           {pending.length === 0 ? (
-            <EmptyState icon={CheckCircle2} title={queue.length ? "All caught up" : "No projects assigned yet"} description={queue.length ? "Every project assigned to you has been scored." : "Organisers will assign projects once submissions close."} />
+            <EmptyState icon={CheckCircle2} title={queue.length ? "All caught up" : "No projects assigned yet"} description={queue.length ? "Every project assigned to you has been scored." : "Open an event with its hackathon ID to choose teams, or wait for an organiser to assign some."} />
           ) : (
             <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
               {pending.slice(0, 6).map((a) => (
@@ -43,7 +44,7 @@ export async function JudgeDashboard({ user }: { user: CurrentUser }) {
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge status={a.evaluation?.status ?? "TODO"} label={a.evaluation ? "Draft saved" : "Not started"} />
-                    <Button asChild size="sm" variant="outline"><Link href={`/judge/${a.id}`}>Score</Link></Button>
+                    <Button asChild size="sm" variant="outline"><Link href={extras.judgeQueue ? `/judge/${a.id}` : `/judge/h/${encodeURIComponent(a.hackathon.slug)}/${a.submission.teamId}`}>Score</Link></Button>
                   </div>
                 </li>
               ))}

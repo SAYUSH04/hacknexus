@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Crown, KeyRound, Pencil, Search, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { ExtraTime } from "@/components/admin/ExtraTime";
 import { CredentialSheet, type Credential } from "@/components/admin/StaffAccounts";
 import { StatusBadge } from "@/components/common/status";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +20,7 @@ type Track = { id: string; name: string };
 type Logins = { credentials: Credential[]; hackathon: { id: string; title: string; slug: string }; alreadyIn: number };
 type Member = AdminTeam["members"][number];
 
-export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membersOpen, importButton }: { hackathonId: string; teams: AdminTeam[]; tracks: Track[]; minSize: number; maxSize: number; membersOpen: boolean; importButton: React.ReactNode }) {
+export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membersOpen, deadline, closed, importButton }: { hackathonId: string; teams: AdminTeam[]; tracks: Track[]; minSize: number; maxSize: number; membersOpen: boolean; deadline: Date; closed: boolean; importButton: React.ReactNode }) {
   const [q, setQ] = useState("");
   const [unnamedOnly, setUnnamedOnly] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
 
       <div className="overflow-hidden rounded-lg border border-line bg-surface">
         <Table>
-          <THead><tr><TH>Team</TH><TH>Members</TH><TH>Track</TH><TH>Size</TH><TH>Submission</TH><TH><span className="sr-only">Actions</span></TH></tr></THead>
+          <THead><tr><TH>Team</TH><TH>Members</TH><TH>Track</TH><TH>Size</TH><TH>Submission</TH><TH>Extra time</TH><TH><span className="sr-only">Actions</span></TH></tr></THead>
           <TBody>
             {shown.map((t) => (
               <TR key={t.id}>
@@ -93,6 +94,7 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
                 <TD className="text-[13px] text-muted">{t.track ?? "—"}</TD>
                 <TD><Badge tone={t.members.length >= minSize && t.members.length <= maxSize ? "neutral" : "warning"}>{t.members.length}/{maxSize}</Badge></TD>
                 <TD>{t.submission ? <><StatusBadge status={t.submission.status} /><p className="mt-0.5 text-xs text-muted">{t.submission.title}</p></> : <span className="text-[13px] text-faint">None</span>}</TD>
+                <TD><ExtraTime teamId={t.id} teamName={t.name} deadline={deadline} until={t.extendedUntil} closed={closed} /></TD>
                 <TD><Button size="sm" variant="ghost" aria-label={`Edit ${t.name}`} onClick={() => setEditing(t.id)}><Pencil /> Edit</Button></TD>
               </TR>
             ))}

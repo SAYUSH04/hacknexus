@@ -24,6 +24,9 @@ const RULES: Rule[] = [
   { match: /^\/hackathons$/, tips: [
     { mood: "think", text: "Pick an event that's open for registration to get started." },
   ] },
+  { match: /^\/join\//, tips: [
+    { mood: "wave", text: "A teammate wants you! Join here and you're registered too." },
+  ] },
   { match: /^\/verify/, tips: [
     { mood: "work", text: "Type a certificate ID like HNX-ABCD-1234 and I'll check it's real." },
   ] },
@@ -45,9 +48,9 @@ const RULES: Rule[] = [
     { mood: "think", text: "A short, clear description helps judges a lot." },
   ] },
   { match: /^\/teams\/[^/]+$/, tips: [
-    { mood: "work", text: "Invite teammates by email, then head to Submission when you're ready." },
+    { mood: "work", text: "Share your join link with teammates, then head to Submission when you're ready." },
   ] },
-  { match: /^\/teams$/, tips: [{ mood: "think", text: "Create a team, or accept an invite to join one." }] },
+  { match: /^\/teams$/, tips: [{ mood: "think", text: "Create a team, or open a join link from a teammate." }] },
   { match: /^\/notifications$/, tips: [{ mood: "work", text: "Everything I've told you lives here. Urgent ones are marked." }] },
   { match: /^\/profile$/, tips: [{ mood: "think", text: "Add your skills so teams looking for people can find you." }] },
 
@@ -82,6 +85,7 @@ const RULES: Rule[] = [
     { mood: "work", text: "Tick several people to approve them in one go. Each gets a notification." },
   ] },
   { match: /^\/admin\/hackathons\/[^/]+\/teams$/, tips: [
+    { mood: "think", text: "A team ran into trouble? Give just them extra time to submit." },
     { mood: "work", text: "Took sign-ups with a Google Form? Import its answers and the teams register themselves." },
   ] },
   { match: /^\/admin\/hackathons\/[^/]+\/judging\/paper$/, tips: [

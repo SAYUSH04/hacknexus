@@ -14,7 +14,7 @@ export default async function AdminTeamsPage({ params }: { params: Promise<{ id:
   const [h, teams] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({
       where: { id },
-      select: { minTeamSize: true, maxTeamSize: true, status: true, submissionDeadline: true, tracks: { orderBy: { order: "asc" }, select: { id: true, name: true } } },
+      select: { minTeamSize: true, maxTeamSize: true, status: true, submissionDeadline: true, resultsPublishedAt: true, tracks: { orderBy: { order: "asc" }, select: { id: true, name: true } } },
     }),
     listTeamsForAdmin(id),
   ]);
@@ -23,5 +23,5 @@ export default async function AdminTeamsPage({ params }: { params: Promise<{ id:
     return <EmptyState icon={UsersRound} title="No teams yet" description="Participants create teams after registering. If you took sign-ups with a Google Form, import its answers here." action={importButton} />;
   }
   const open = h.status === "PUBLISHED" && new Date() <= h.submissionDeadline;
-  return <AdminTeams hackathonId={id} teams={teams} tracks={h.tracks} minSize={h.minTeamSize} maxSize={h.maxTeamSize} membersOpen={open} importButton={importButton} />;
+  return <AdminTeams hackathonId={id} teams={teams} tracks={h.tracks} minSize={h.minTeamSize} maxSize={h.maxTeamSize} membersOpen={open} deadline={h.submissionDeadline} closed={h.status !== "PUBLISHED" || !!h.resultsPublishedAt} importButton={importButton} />;
 }

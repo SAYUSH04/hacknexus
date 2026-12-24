@@ -1,3 +1,4 @@
+import { readAnswers } from "@/lib/registration-questions";
 import { prisma } from "@/lib/prisma";
 import type { Sheet } from "@/lib/xlsx";
 import { computeLeaderboard, getPublishedResults } from "./judging";
@@ -14,7 +15,7 @@ export async function buildEventBackup(hackathonId: string): Promise<{ slug: str
     include: { criteria: { orderBy: { order: "asc" } }, tracks: { orderBy: { order: "asc" } } },
   });
   const [regs, teams, submissions, evaluations, attendance, redemptions, staff, schedule, help, board, published] = await Promise.all([
-    prisma.registration.findMany({ where: { hackathonId }, orderBy: { createdAt: "asc" }, omit: { phone: false }, include: { user: { select: { name: true, email: true, organization: true, experienceLevel: true } } } }),
+    prisma.registration.findMany({ where: { hackathonId }, orderBy: { createdAt: "asc" }, omit: { phone: false, formAnswers: false }, include: { user: { select: { name: true, email: true, organization: true, experienceLevel: true } } } }),
     prisma.team.findMany({ where: { hackathonId }, orderBy: { name: "asc" }, include: { track: true, members: { include: { user: { select: { name: true, email: true } } } }, submission: { select: { title: true, status: true } } } }),
     prisma.submission.findMany({ where: { hackathonId }, orderBy: { submittedAt: "asc" }, include: { team: { select: { name: true } }, track: true, problemStatement: { select: { title: true } } } }),
     prisma.evaluation.findMany({ where: { submission: { hackathonId } }, orderBy: { updatedAt: "asc" }, include: { judge: { select: { name: true, email: true } }, submission: { select: { title: true, team: { select: { name: true } } } }, scores: true } }),
@@ -57,6 +58,7 @@ export async function buildEventBackup(hackathonId: string): Promise<{ slug: str
         name: r.user.name, email: r.user.email, phone: r.phone ?? "", organization: r.user.organization ?? "", status: r.status,
         "check-in code": r.checkInCode, "checked in": checkedIn.has(r.userId), team: teamOf.get(r.userId) ?? "",
         experience: r.user.experienceLevel ?? "", registered: r.createdAt,
+        answers: readAnswers(r.formAnswers).map((x) => `${x.q}: ${x.a}`).join("\n"),
       })),
     },
     {

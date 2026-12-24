@@ -8,9 +8,10 @@ import { StatusBadge } from "@/components/common/status";
 import { DateTime } from "@/components/common/date-time";
 import { useAction } from "@/hooks/use-action";
 import { humanize } from "@/lib/utils";
+import { readAnswers } from "@/lib/registration-questions";
 
 type Row = {
-  id: string; status: string; createdAt: string | Date; motivation: string | null; experience: string | null;
+  id: string; status: string; createdAt: string | Date; motivation: string | null; experience: string | null; phone: string | null; formAnswers: unknown;
   user: { name: string; email: string; organization: string | null; teamMemberships: { team: { name: string } }[] };
 };
 
@@ -51,7 +52,16 @@ export function RegistrationTable({ hackathonId, rows }: { hackathonId: string; 
               <TD>
                 <p className="font-medium">{r.user.name}</p>
                 <p className="text-xs text-muted">{r.user.email}{r.user.organization ? ` · ${r.user.organization}` : ""}</p>
+                {r.phone && <p className="text-xs text-muted"><a href={`tel:${r.phone.replace(/[^+\d]/g, "")}`} className="hover:text-ink hover:underline">{r.phone}</a></p>}
                 {r.motivation && <p className="mt-1 line-clamp-2 max-w-md text-xs text-ink-2" title={r.motivation}>&ldquo;{r.motivation}&rdquo;</p>}
+                {readAnswers(r.formAnswers).length > 0 && (
+                  <details className="mt-1 max-w-md text-xs">
+                    <summary className="cursor-pointer text-muted hover:text-ink">Answers</summary>
+                    <dl className="mt-1 space-y-1">
+                      {readAnswers(r.formAnswers).map((x, i) => <div key={i}><dt className="text-muted">{x.q}</dt><dd className="text-ink-2">{x.a}</dd></div>)}
+                    </dl>
+                  </details>
+                )}
               </TD>
               <TD className="text-[13px]">{r.user.teamMemberships[0]?.team.name ?? <span className="text-faint">Solo</span>}</TD>
               <TD className="text-[13px] text-muted">{r.experience ? humanize(r.experience) : "—"}</TD>

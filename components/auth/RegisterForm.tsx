@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { api } from "@/lib/client";
 
 type Errors = Partial<Record<"name" | "email" | "password" | "form", string>>;
 
-export function RegisterForm() {
+export function RegisterForm({ next = "/dashboard" }: { next?: string }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState(false);
@@ -28,9 +29,9 @@ export function RegisterForm() {
       await api("/api/auth/register", { body });
       // Sign straight in so new users land on their dashboard.
       const res = await signIn("credentials", { ...body, redirect: false });
-      if (res?.error) router.push("/login?registered=1");
+      if (res?.error) router.push(`/login?registered=1&callbackUrl=${encodeURIComponent(next)}`);
       else {
-        router.replace("/dashboard");
+        router.replace(next);
         router.refresh();
       }
     } catch (err) {
@@ -60,6 +61,10 @@ export function RegisterForm() {
       <Button type="submit" size="lg" loading={loading} className="mt-2">
         Create account
       </Button>
+      <p className="text-xs text-muted">
+        By creating an account you agree to the <Link href="/terms" target="_blank" className="underline hover:text-ink">terms</Link> and the{" "}
+        <Link href="/code-of-conduct" target="_blank" className="underline hover:text-ink">code of conduct</Link>. The <Link href="/privacy" target="_blank" className="underline hover:text-ink">privacy page</Link> says what we store.
+      </p>
     </form>
   );
 }

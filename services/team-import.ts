@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { checkInCode, randomCode, tempPassword } from "@/lib/codes";
 import type { CurrentUser } from "@/lib/auth/session";
+import { readAnswers } from "@/lib/registration-questions";
 import { sheetCsvUrl, type Table } from "@/lib/spreadsheet";
 import { guessColumns, nameKey, readAnswer, TARGET_PATTERN, type ColumnTarget, type FormPerson } from "@/lib/team-form";
 import { eventLock, locked } from "@/lib/tx";
@@ -183,7 +184,7 @@ export async function importTeams(actor: CurrentUser, hackathonId: string, input
     // Registrations. Anyone already pending, waitlisted or cancelled is brought up to date.
     const userIds = [...new Set(people.map((p) => idOf.get(p.login)!))];
     const decided = { status, decidedById: input.approve ? actor.id : null, decidedAt: input.approve ? new Date() : null, decisionNote: "Registered from the Google Form" };
-    const before = await tx.registration.findMany({ where: { hackathonId, userId: { in: userIds } }, select: { id: true, userId: true, status: true, phone: true } });
+    const before = await tx.registration.findMany({ where: { hackathonId, userId: { in: userIds } }, select: { id: true, userId: true, status: true, phone: true, formAnswers: true } });
     const regOf = new Map(before.map((r) => [r.userId, r]));
     const seen = new Set<string>();
     const fresh: Prisma.RegistrationCreateManyInput[] = [];
@@ -196,7 +197,10 @@ export async function importTeams(actor: CurrentUser, hackathonId: string, input
       if (!old) fresh.push({ ...decided, ...details, hackathonId, userId, checkInCode: checkInCode() });
       else {
         const keep = old.status === "APPROVED" || (old.status === "PENDING" && !input.approve);
-        await tx.registration.update({ where: { id: old.id }, data: { ...(keep ? {} : decided), phone: old.phone ?? details.phone, formAnswers: details.formAnswers } });
+        // What they answered when they signed up here stays; the form's answers join it.
+        const answered = readAnswers(old.formAnswers);
+        const added = details.formAnswers?.filter((n) => !answered.some((x) => x.q === n.q));
+        await tx.registration.update({ where: { id: old.id }, data: { ...(keep ? {} : decided), phone: old.phone ?? details.phone, formAnswers: added?.length ? [...answered, ...added] : undefined } });
       }
     }
     await tx.registration.createMany({ data: fresh });
@@ -280,7 +284,7 @@ export async function listTeamsForAdmin(hackathonId: string) {
     where: { hackathonId },
     orderBy: [{ createdAt: "asc" }, { name: "asc" }],
     select: {
-      id: true, name: true, needsName: true, trackId: true, lookingForMembers: true, leaderId: true,
+      id: true, name: true, needsName: true, trackId: true, lookingForMembers: true, leaderId: true, extendedUntil: true,
       track: { select: { name: true } },
       submission: { select: { status: true, title: true } },
       members: {

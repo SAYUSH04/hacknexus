@@ -37,8 +37,7 @@ export function NotificationBell() {
       poll = setInterval(load, 30_000);
       return () => clearInterval(poll);
     }
-    const es = new EventSource("/api/notifications/stream");
-    es.addEventListener("update", (e) => {
+    const onUpdate = (e: Event) => {
       const data = JSON.parse((e as MessageEvent).data) as { unread: number; newest: (UrgentItem & { urgent?: boolean; readAt?: string | null }) | null };
       setUnread(data.unread);
       if (data.newest) {
@@ -47,8 +46,31 @@ export function NotificationBell() {
         load();
         router.refresh();
       }
-    });
-    return () => es.close();
+    };
+    let es: EventSource | null = null;
+    const connect = () => {
+      if (es) return;
+      es = new EventSource("/api/notifications/stream");
+      es.addEventListener("update", onUpdate);
+    };
+    // A tab nobody has looked at for 2 minutes stops listening, and catches up when it's opened again.
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const onVisibility = () => {
+      clearTimeout(idle);
+      if (document.visibilityState === "visible") {
+        if (!es) load();
+        connect();
+      } else {
+        idle = setTimeout(() => { es?.close(); es = null; }, 120_000);
+      }
+    };
+    connect();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearTimeout(idle);
+      document.removeEventListener("visibilitychange", onVisibility);
+      es?.close();
+    };
   }, [load, router]);
 
   async function markAll() {

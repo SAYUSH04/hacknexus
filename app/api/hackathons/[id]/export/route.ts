@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { badRequest } from "@/lib/errors";
 import { toCsv } from "@/lib/utils";
+import { readAnswers } from "@/lib/registration-questions";
 import { listRegistrations } from "@/services/registrations";
 import { getPublishedResults, computeLeaderboard } from "@/services/judging";
 
@@ -22,10 +23,13 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { para
   if (type === "registrations") {
     const status = url.searchParams.get("status") as RegistrationStatus | null;
     const regs = await listRegistrations(id, { status: status ?? undefined });
+    // One column per question anyone answered.
+    const questions = [...new Set(regs.flatMap((r) => readAnswers(r.formAnswers).map((x) => x.q)))];
     rows = regs.map((r) => ({
       name: r.user.name, email: r.user.email, phone: r.phone ?? "", organization: r.user.organization ?? "", status: r.status,
       team: r.user.teamMemberships[0]?.team.name ?? "", experience: r.experience ?? "", skills: r.user.skills.join("; "),
       motivation: r.motivation ?? "", registeredAt: r.createdAt, decidedAt: r.decidedAt ?? "",
+      ...Object.fromEntries(questions.map((q) => [`Q: ${q}`, readAnswers(r.formAnswers).find((x) => x.q === q)?.a ?? ""])),
     }));
   } else if (type === "teams") {
     const teams = await prisma.team.findMany({ where: { hackathonId: id }, include: { members: { include: { user: { select: { name: true, email: true } } } }, track: true, submission: { select: { status: true, title: true } } } });

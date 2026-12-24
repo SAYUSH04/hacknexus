@@ -95,8 +95,8 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 - [ ] Download a certificate and open its `/verify/...` link on another device
 - [ ] As admin: add the schedule and FAQ (or draft one), add sponsors, assign mentors
 - [ ] As mentor: publish office-hour slots; as a team, book one and send a help request
-- [ ] Ask the event assistant a question on the public event page
-- [ ] As admin: run a similarity scan after submissions close and review any flags
+- [ ] As a team leader: create a join link, open it in another browser and join with a new account
+- [ ] Read `/privacy`, `/terms` and `/code-of-conduct` and change anything that isn't true for your event
 - [ ] On the volunteer desk, turn on airplane mode, scan a pass, then go back online and check it syncs
 - [ ] Try it on a phone (layout is responsive)
 
@@ -128,11 +128,19 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Rubric presets + automatic tie-breaks | `lib/rubrics.ts`, `services/rubrics.ts`, `computeLeaderboard` in `services/judging.ts` |
 | One-click Excel backup | `services/backup.ts`, `lib/xlsx.ts`, `app/api/hackathons/[id]/backup` |
 | Install on phone (PWA, offline pages) | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `app/offline` |
+| Sign-up questions, join links, extra time | `lib/registration-questions.ts`, `services/teams.ts`, `app/(public)/join/[code]`, `components/admin/ExtraTime.tsx` |
+| Privacy, terms, code of conduct | `app/(public)/privacy`, `/terms`, `/code-of-conduct` |
+| Hidden extras | `lib/features.ts` (similarity checks, sponsor logins, event assistant, team suggestions, judging queue) |
+| Live notifications | `services/live.ts`, `app/api/notifications/stream` |
 | Light / dark mode | `.dark` tokens in `app/globals.css`, `components/common/theme.tsx` |
 | Claude calls (optional) | `lib/ai.ts` |
 | Database schema | `prisma/schema.prisma` |
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md).
+
+### Hidden extras
+
+Five extras are built but hidden to keep the site simple. To show some again, set `NEXT_PUBLIC_SHOW_EXTRAS` in Vercel to any of `similarity`, `sponsor-logins`, `assistant`, `matching`, `judge-queue` (comma separated) and redeploy. No data was removed.
 
 ## 4. Scripts
 

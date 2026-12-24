@@ -37,9 +37,12 @@ export function PublicFooter() {
     <footer className="mt-24 border-t-[1.5px] border-frame/15 bg-surface/60">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p className="font-pixel text-[13px]">hacknexus :: the hackathon operating system</p>
-        <div className="flex gap-5">
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Link href="/hackathons" className="hover:text-ink">Hackathons</Link>
           <Link href="/verify" className="hover:text-ink">Verify certificate</Link>
+          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/terms" className="hover:text-ink">Terms</Link>
+          <Link href="/code-of-conduct" className="hover:text-ink">Code of conduct</Link>
           <Link href="/login" className="hover:text-ink">Sign in</Link>
         </div>
       </div>

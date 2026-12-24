@@ -33,7 +33,7 @@
 
 ## Real-time
 
-- Notifications stream over **Server-Sent Events** (`/api/notifications/stream`): a new notification appears as a toast within ~3 seconds. Streams close after ~50 s and the browser reconnects, which works on serverless hosts.
+- Notifications stream over **Server-Sent Events** (`/api/notifications/stream`): a new notification appears as a toast within ~3 seconds. All streams on a server share one small database check every 3 seconds (`services/live.ts`), so the cost doesn't grow with every open tab. Streams close after ~2 minutes and the browser reconnects, which works on serverless hosts. A tab nobody has looked at for 2 minutes disconnects until it's opened again.
 - Live desks (volunteer check-in, admin overview, judging) refresh their data every 20 s while visible.
 
 ## AI helpers and fallbacks

@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea, Checkbox } from "@/components/ui/input";
+import { Field, Input, Checkbox } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { SignUpFields, readSignUp } from "@/components/public/SignUpFields";
+import type { Question } from "@/lib/registration-questions";
 import { useAction } from "@/hooks/use-action";
 
-export function RegisterDialog({ hackathonId, title, requireApproval, full }: { hackathonId: string; title: string; requireApproval: boolean; full: boolean }) {
+export function RegisterDialog({ hackathonId, title, requireApproval, full, requirePhone, questions, phone }: { hackathonId: string; title: string; requireApproval: boolean; full: boolean; requirePhone: boolean; questions: Question[]; phone: string | null }) {
   const { run, busy } = useAction();
   const [open, setOpen] = useState(false);
   const [withTeam, setWithTeam] = useState(false);
@@ -17,8 +19,7 @@ export function RegisterDialog({ hackathonId, title, requireApproval, full }: { 
     const f = new FormData(e.currentTarget);
     const res = await run(`/api/hackathons/${hackathonId}/register`, {
       body: {
-        motivation: f.get("motivation"),
-        experience: f.get("experience") || undefined,
+        ...readSignUp(f, questions),
         teamName: withTeam ? f.get("teamName") : null,
       },
       success: full ? "You're on the waitlist" : requireApproval ? "Registration sent for review" : "You're registered!",
@@ -33,16 +34,7 @@ export function RegisterDialog({ hackathonId, title, requireApproval, full }: { 
       </DialogTrigger>
       <DialogContent title={`Register for ${title}`} description={full ? "The event is at capacity. You'll be added to the waitlist and moved up automatically if a spot opens." : requireApproval ? "Organisers review every registration. You'll get a notification when it's decided." : "Registration is confirmed instantly."}>
         <form onSubmit={onSubmit} className="grid gap-4">
-          <Field label="Experience level" htmlFor="experience">
-            <Select id="experience" name="experience" defaultValue="INTERMEDIATE">
-              <option value="BEGINNER">Beginner, this is one of my first hackathons</option>
-              <option value="INTERMEDIATE">Intermediate, I&apos;ve done a few</option>
-              <option value="ADVANCED">Advanced, I&apos;m a regular</option>
-            </Select>
-          </Field>
-          <Field label="Why do you want to join?" htmlFor="motivation" hint="Optional. Helps organisers review faster.">
-            <Textarea id="motivation" name="motivation" maxLength={1000} rows={3} />
-          </Field>
+          <SignUpFields requirePhone={requirePhone} questions={questions} phone={phone} />
           {!full && (
             <div className="rounded-lg border border-line bg-sunken/50 p-3">
               <Checkbox checked={withTeam} onChange={(e) => setWithTeam(e.target.checked)} label="Register as a team. I'll create the team now and invite teammates after." />

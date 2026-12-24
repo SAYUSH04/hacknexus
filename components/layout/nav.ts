@@ -28,7 +28,7 @@ export function navFor(role: Role): NavGroup[] {
           ],
         },
         { label: "Event operations", items: [
-          { href: "/judge", label: "Judging queue", icon: "gavel" },
+          { href: "/judge", label: "Judging", icon: "gavel" },
           { href: "/volunteer", label: "Volunteer desk", icon: "scan" },
           { href: "/mentor", label: "Mentoring", icon: "graduation", match: "/mentor" },
         ] },
@@ -40,7 +40,7 @@ export function navFor(role: Role): NavGroup[] {
         {
           items: [
             { href: "/dashboard", label: "Overview", icon: "layout" },
-            { href: "/judge", label: "Judging queue", icon: "gavel", match: "/judge" },
+            { href: "/judge", label: "Judging", icon: "gavel", match: "/judge" },
             { href: "/hackathons", label: "Explore hackathons", icon: "compass" },
           ],
         },

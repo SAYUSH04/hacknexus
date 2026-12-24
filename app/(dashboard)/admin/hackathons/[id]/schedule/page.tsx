@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/auth/session";
 import { aiEnabled } from "@/lib/ai";
+import { extras } from "@/lib/features";
 import { findConflicts, listFaq, listSchedule } from "@/services/schedule";
 import { recentQuestions } from "@/services/assistant";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +11,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
-  const [items, faqs, questions] = await Promise.all([listSchedule(id), listFaq(id), recentQuestions(id, 25)]);
+  const [items, faqs, questions] = await Promise.all([listSchedule(id), listFaq(id), extras.assistant ? recentQuestions(id, 25) : []]);
   const conflicts = findConflicts(items);
   const unanswered = questions.filter((q) => !q.answered);
 
@@ -35,33 +36,35 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
 
       <div className="space-y-6">
         <Card>
-          <CardHeader><div><CardTitle>Official FAQ</CardTitle><CardDescription>The event assistant answers from these first, along with your rules and schedule.</CardDescription></div></CardHeader>
+          <CardHeader><div><CardTitle>Official FAQ</CardTitle><CardDescription>{extras.assistant ? "The event assistant answers from these first, along with your rules and schedule." : "Shown on the public event page."}</CardDescription></div></CardHeader>
           <CardContent><FaqEditor hackathonId={id} faqs={faqs} /></CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <div>
-              <CardTitle>What people are asking</CardTitle>
-              <CardDescription>
-                {unanswered.length ? `${unanswered.length} recent question${unanswered.length === 1 ? "" : "s"} the assistant couldn't answer. Add them to the FAQ.` : "Questions asked to the event assistant."}
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {questions.length === 0 ? (
-              <p className="text-sm text-muted">No questions yet.</p>
-            ) : (
-              <ul className="divide-y divide-line text-sm">
-                {questions.map((q) => (
-                  <li key={q.id} className="py-2">
-                    <p className={q.answered ? "" : "font-medium text-warning"}>{q.question}</p>
-                    <p className="text-xs text-muted">{q.user?.name ?? "Someone"} · <RelativeTime value={q.createdAt} />{q.answered ? "" : " · not answered"}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        {extras.assistant && (
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>What people are asking</CardTitle>
+                <CardDescription>
+                  {unanswered.length ? `${unanswered.length} recent question${unanswered.length === 1 ? "" : "s"} the assistant couldn't answer. Add them to the FAQ.` : "Questions asked to the event assistant."}
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {questions.length === 0 ? (
+                <p className="text-sm text-muted">No questions yet.</p>
+              ) : (
+                <ul className="divide-y divide-line text-sm">
+                  {questions.map((q) => (
+                    <li key={q.id} className="py-2">
+                      <p className={q.answered ? "" : "font-medium text-warning"}>{q.question}</p>
+                      <p className="text-xs text-muted">{q.user?.name ?? "Someone"} · <RelativeTime value={q.createdAt} />{q.answered ? "" : " · not answered"}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
