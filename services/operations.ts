@@ -160,6 +160,7 @@ export async function createHelpRequest(user: CurrentUser, hackathonId: string, 
     title: `${input.kind === "TECHNICAL" ? "Technical help" : "Help"} needed: ${input.title}`,
     body: input.location ? `At ${input.location}` : undefined,
     link: `/volunteer/${hackathonId}`,
+    push: true,
   });
   return req;
 }
@@ -182,7 +183,7 @@ export async function updateHelpRequest(actor: CurrentUser, id: string, input: {
   }
   const updated = await prisma.helpRequest.update({ where: { id }, data });
   if (input.claim && !isOwner) {
-    await notify(req.requesterId, { type: "VOLUNTEER", title: `${actor.name} is on the way to help`, body: req.title });
+    await notify(req.requesterId, { type: "VOLUNTEER", title: `${actor.name} is on the way to help`, body: req.title, push: true });
   }
   return updated;
 }

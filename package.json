@@ -14,6 +14,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "test:backup": "npm run db:seed && node tests/e2e/backup.cjs",
+    "test:event": "npm run db:seed && node tests/e2e/full-event.cjs",
     "make-admin": "tsx scripts/make-admin.ts",
     "reset-two-step": "tsx scripts/reset-two-step.ts",
     "vercel-build": "node scripts/vercel-build.mjs",

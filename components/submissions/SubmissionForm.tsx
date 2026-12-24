@@ -106,7 +106,7 @@ export function SubmissionForm({
           </CardContent>
         </Card>
 
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/90 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
+        <div data-bottom-bar className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/90 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
           {submitted ? (
             <Button type="submit" variant="brand" loading={busy}><Save /> Save changes</Button>
           ) : (

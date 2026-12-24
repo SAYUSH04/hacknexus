@@ -43,8 +43,9 @@ export function RestoreForm() {
   function pick(fl: FileList | null) {
     const hnx = [...(fl ?? [])].filter((f) => f.name.endsWith(".hnx"));
     setFiles(hnx);
-    setChosen(hnx.filter((f) => f.name.startsWith("hacknexus-")).map((f) => f.name).sort().at(-1) ?? "");
-    setError(hnx.length ? null : "There are no .hnx backup files there.");
+    const newest = hnx.filter((f) => f.name.startsWith("hacknexus-")).map((f) => f.name).sort().at(-1) ?? "";
+    setChosen(newest);
+    setError(newest ? null : hnx.length ? "Pick a backup whose name starts with “hacknexus-”. If you renamed it, change the name back first." : "There are no .hnx backup files there.");
   }
 
   async function attempt(label: string, fn: () => Promise<void>) {
