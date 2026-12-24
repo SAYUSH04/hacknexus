@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { badRequest, forbidden, notFound } from "@/lib/errors";
+import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { SubmissionInput } from "@/lib/validations/submission";
 import { locked } from "@/lib/tx";
@@ -88,12 +88,15 @@ export async function saveSubmission(user: CurrentUser, teamId: string, input: S
     [...(team.submission?.screenshots ?? []), ...(team.submission?.documents ?? [])],
   );
 
-  const { submit, ...fields } = input;
+  const { submit, baseVersion, ...fields } = input;
   const technologies = [...new Set(fields.technologies.map((t) => t.trim()).filter(Boolean))];
 
   const saved = await locked(`submission:${teamId}`, async (tx) => {
     // Read again here: a teammate may have submitted while this save was on its way.
     const existing = await tx.submission.findUnique({ where: { teamId } });
+    if (existing && baseVersion != null && baseVersion !== existing.version) {
+      throw conflict("Someone on your team saved a newer version while this page was open.");
+    }
     // Once submitted it stays submitted; later edits (before the deadline) update the final version.
     const status = submit || existing?.status === "SUBMITTED" ? "SUBMITTED" : "DRAFT";
     const data = {

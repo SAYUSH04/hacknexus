@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import bcrypt from "bcryptjs";
 import type { RegistrationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -59,10 +60,37 @@ export async function searchAttendees(viewer: CurrentUser, hackathonId: string, 
 }
 
 /** Manual check-in/out from a search result. Same rules as scanning a QR pass. */
-export async function deskCheckIn(actor: CurrentUser, hackathonId: string, registrationId: string, type?: "CHECK_IN" | "CHECK_OUT") {
+export async function deskCheckIn(actor: CurrentUser, hackathonId: string, registrationId: string, type?: "CHECK_IN" | "CHECK_OUT", scannedAt?: Date) {
   const reg = await prisma.registration.findFirst({ where: { id: registrationId, hackathonId }, select: { checkInCode: true } });
   if (!reg) throw notFound("Registration not found.");
-  return recordAttendance(actor, hackathonId, reg.checkInCode, type, "Checked in at the desk");
+  return recordAttendance(actor, hackathonId, reg.checkInCode, type, scannedAt ? "At the desk, offline" : "Checked in at the desk", scannedAt);
+}
+
+/** How a pass appears in the saved list: enough to recognise a scanned one, not to make one. */
+const passKey = (code: string) => createHash("sha256").update(code).digest("hex").slice(0, 24);
+
+/**
+ * The list a desk keeps on the phone so names, search and check-in still work
+ * when the Wi-Fi drops. Names, teams and in or out only: no emails or passes.
+ */
+export async function deskRoster(hackathonId: string) {
+  const regs = await prisma.registration.findMany({
+    where: { hackathonId, status: { not: "CANCELLED" } },
+    orderBy: { user: { name: "asc" } },
+    select: {
+      id: true, status: true, checkInCode: true,
+      user: { select: { name: true, teamMemberships: { where: { hackathonId }, select: { team: { select: { name: true } } } } } },
+      attendance: { orderBy: { createdAt: "desc" }, take: 1, select: { type: true } },
+    },
+  });
+  return regs.map((r) => ({
+    registrationId: r.id,
+    key: passKey(r.checkInCode),
+    status: r.status,
+    name: r.user.name,
+    team: r.user.teamMemberships[0]?.team.name ?? null,
+    isInside: r.attendance[0]?.type === "CHECK_IN",
+  }));
 }
 
 /**

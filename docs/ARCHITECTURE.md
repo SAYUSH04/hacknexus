@@ -53,7 +53,9 @@ Flags are never automatic penalties: an organizer marks each one cleared or need
 
 - **Mentors** are event staff with the `MENTOR` role. They publish office-hour slots; a team books a slot with a conditional update so two teams can't take the same one, and may hold two upcoming bookings. Help requests go to every mentor of the event.
 - **Sponsors** are organizations with members who have the `SPONSOR` role. The public showcase counts anonymous views and link clicks. The talent export lists only approved participants who opted in with "share with sponsors".
-- **Offline check-in:** the scanner queues scans in the browser when offline and sends them with their original scan time when back online (accepted up to 24 hours late).
+- **Offline check-in:** the desk keeps a list on the device (name, team, registration status, in or out, and a fingerprint of each pass; no emails or pass codes), refreshed every 2 minutes. Offline, passes and searches are matched against it, and check-ins are queued with an explicit in or out and sent with their original time when back online (accepted up to 24 hours late). A check-in that turns out to be done already is dropped quietly. Signing out removes the list.
+- **Unsaved work:** a judge's marks save themselves to the server as a draft; a team's project text is kept in the browser until it is saved. Saving a project sends the version it was opened with, so a newer save by a teammate is never overwritten silently.
+- **Background refresh:** `LiveRefresh` checks the connection first, because a failed `router.refresh()` makes Next.js reload the page.
 
 ## Not built yet
 

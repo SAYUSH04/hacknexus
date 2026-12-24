@@ -33,7 +33,7 @@ const RULES: Rule[] = [
 
   // Participant
   { match: /^\/dashboard$/, roles: ["PARTICIPANT"], tips: [
-    { mood: "wave", text: "Welcome back! Each event card shows your next step." },
+    { mood: "wave", text: "Welcome back! The green card shows what to do next." },
     { mood: "think", text: "The progress bar goes: registered → approved → team → checked in → submitted." },
     { mood: "work", text: "See “Turn on alerts” at the top? Tap it so urgent news reaches your phone." },
   ] },

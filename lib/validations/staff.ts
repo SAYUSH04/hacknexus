@@ -43,7 +43,11 @@ export const walkInSchema = z.object({
 export const deskCheckInSchema = z.object({
   registrationId: z.string().min(1).max(40),
   type: z.enum(["CHECK_IN", "CHECK_OUT"]).optional(),
+  /** Set when a check-in made offline is synced later. */
+  scannedAt: z.coerce.date().optional(),
 });
+
+export const reopenSchema = z.object({ assignmentId: z.string().min(1).max(40) });
 
 export const conflictSchema = z.object({
   submissionId: z.string().min(1).max(40),

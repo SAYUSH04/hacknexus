@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Shuffle, Trophy, Undo2 } from "lucide-react";
+import { PencilLine, Shuffle, Trophy, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +61,7 @@ export function PublishResults({ hackathonId, published, rows }: { hackathonId: 
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-sm"><Badge tone="success" dot>Published</Badge> Results are public and scores are locked.</p>
-        <Button variant="outline" loading={busy} onClick={() => confirm("Unpublish results? The results page will be hidden and judges can edit again.") && run(`/api/hackathons/${hackathonId}/results`, { body: { publish: false }, success: "Results unpublished" })}><Undo2 /> Unpublish</Button>
+        <Button variant="outline" loading={busy} onClick={() => confirm("Unpublish results? The results page will be hidden, and you can reopen a judge's scores to correct them.") && run(`/api/hackathons/${hackathonId}/results`, { body: { publish: false }, success: "Results unpublished" })}><Undo2 /> Unpublish</Button>
       </div>
     );
   }
@@ -93,5 +93,22 @@ export function PublishResults({ hackathonId, published, rows }: { hackathonId: 
         <Trophy /> Publish results
       </Button>
     </div>
+  );
+}
+
+/** Gives one submitted scorecard back to its judge, after a wrong score. */
+export function ReopenScores({ hackathonId, assignmentId, judge, team }: { hackathonId: string; assignmentId: string; judge: string; team: string }) {
+  const { run, busy } = useAction();
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      aria-label={`Let ${judge} change the scores for ${team}`}
+      title="Let this judge change their scores"
+      className="-my-0.5 -mr-1 ml-1 inline-grid size-6 place-items-center rounded align-middle text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
+      onClick={() => confirm(`Let ${judge} change their scores for ${team}? They leave the ranking until ${judge} submits them again.`) && run(`/api/hackathons/${hackathonId}/judging/reopen`, { body: { assignmentId }, success: `${judge} can change their scores now` })}
+    >
+      <PencilLine className="size-3.5" />
+    </button>
   );
 }

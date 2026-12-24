@@ -20,6 +20,7 @@ import { appUrl } from "@/lib/email";
 import { getTeamFeedback } from "@/services/judging";
 import { teamPasses } from "@/services/team-logins";
 import { AddTeammate } from "@/components/teams/Teammates";
+import { HelpRequestDialog } from "@/components/participant/HelpRequestForm";
 import { JoinLink } from "@/components/teams/JoinLink";
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,6 +39,8 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const runsTeam = team.oneLogin && team.leaderId === user.id;
   const deadline = teamDeadline(h, team);
   const locked = new Date() > h.submissionDeadline || h.status !== "PUBLISHED";
+  // The same rule as asking: an approved registration, while the event is on.
+  const helpOpen = h.status === "PUBLISHED" && new Date() <= h.endsAt && !!(await prisma.registration.findFirst({ where: { hackathonId: h.id, userId: user.id, status: "APPROVED" }, select: { id: true } }));
   const seatsLeft = h.maxTeamSize - team.members.length - team.invitations.length;
 
   return (
@@ -46,7 +49,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         back={{ href: "/teams", label: "Teams" }}
         title={team.name}
         description={<>{h.title} · {team.members.length}/{h.maxTeamSize} members{team.track ? ` · ${team.track.name}` : ""}</>}
-        actions={<Button asChild variant="brand"><Link href={`/teams/${team.id}/submission`}><FileCode2 /> {team.submission ? "Edit submission" : "Start submission"}</Link></Button>}
+        actions={<>{helpOpen && <HelpRequestDialog hackathonId={h.id} />}<Button asChild variant="brand"><Link href={`/teams/${team.id}/submission`}><FileCode2 /> {team.submission ? "Edit submission" : "Start submission"}</Link></Button></>}
       />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">

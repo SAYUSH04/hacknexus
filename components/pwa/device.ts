@@ -1,5 +1,7 @@
 "use client";
 
+import { dropAllDrafts, dropRosters } from "@/lib/device-store";
+
 /** Browser-side helpers for the service worker, push alerts and the page cache. */
 
 export const pushSupported = () =>
@@ -78,6 +80,9 @@ export async function syncPush(): Promise<boolean> {
 
 /** Sign-out on a shared device: stop alerts for this account and drop cached pages. */
 export async function clearDeviceData({ unsubscribe = true } = {}) {
+  dropRosters();
+  // Kept when a session merely ran out: the same person signs in again and carries on.
+  if (unsubscribe) dropAllDrafts();
   try {
     if (!("serviceWorker" in navigator)) return;
     const reg = await navigator.serviceWorker.getRegistration();

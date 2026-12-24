@@ -16,7 +16,7 @@ export function useAction() {
 
   async function run<T>(
     url: string,
-    opts: { method?: string; body?: unknown; success?: string; refresh?: boolean; onSuccess?: (data: T) => void } = {},
+    opts: { method?: string; body?: unknown; success?: string; refresh?: boolean; onSuccess?: (data: T) => void; /** Return true when the caller dealt with the error itself. */ onError?: (e: Error & { status?: number }) => boolean } = {},
   ): Promise<T | undefined> {
     setBusy(true);
     try {
@@ -26,7 +26,7 @@ export function useAction() {
       if (opts.refresh !== false) startTransition(() => router.refresh());
       return data;
     } catch (e) {
-      toast.error((e as Error).message);
+      if (!opts.onError?.(e as Error)) toast.error((e as Error).message);
       return undefined;
     } finally {
       setBusy(false);

@@ -65,6 +65,8 @@ jobs:
         run: npm run test:e2e
       - name: Backup and restore test
         run: npm run test:backup
+      - name: Dropped connections and clashes
+        run: npm run test:resilience
       - name: Whole hackathon, start to finish
         run: npm run test:event
       - name: Upload screenshots and server log

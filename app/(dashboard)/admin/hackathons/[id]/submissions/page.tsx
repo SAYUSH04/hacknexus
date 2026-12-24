@@ -7,22 +7,36 @@ import { DateTime } from "@/components/common/date-time";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { safeUrl } from "@/lib/utils";
+import { unsubmittedTeams } from "@/services/event-day";
+import { RemindTeams } from "@/components/admin/EventTodos";
 
 export default async function AdminSubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
-  const subs = await prisma.submission.findMany({
+  const [missing, subs] = await Promise.all([unsubmittedTeams(id), prisma.submission.findMany({
     where: { hackathonId: id },
     orderBy: [{ status: "desc" }, { submittedAt: "asc" }],
     include: {
       team: { select: { name: true } }, track: { select: { name: true } }, problemStatement: { select: { title: true } },
       assignments: { include: { judge: { select: { name: true } }, evaluation: { select: { status: true } } } },
     },
-  });
-  if (subs.length === 0) return <EmptyState icon={FileCode2} title="No submissions yet" description="Teams can save drafts once hacking starts." />;
+  })]);
+  const waiting = missing.teams.length > 0 && (
+    <Card className="flex flex-wrap items-center justify-between gap-3 bg-butter/60 p-4">
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">{missing.teams.length} team{missing.teams.length === 1 ? " hasn't" : "s haven't"} submitted</p>
+        <ul className="mt-2 flex flex-wrap gap-1.5">
+          {missing.teams.map((t) => <li key={t.id}><Badge tone={t.draft ? "warning" : "neutral"}>{t.name}: {t.draft ? "draft" : "nothing yet"}{t.open ? "" : ", closed"}</Badge></li>)}
+        </ul>
+      </div>
+      {missing.canRemind && <RemindTeams hackathonId={id} />}
+    </Card>
+  );
+  if (subs.length === 0) return <div className="grid gap-3">{waiting}<EmptyState icon={FileCode2} title="No submissions yet" description="Teams can save drafts once hacking starts." /></div>;
   return (
     <div className="grid gap-3">
+      {waiting}
       {subs.map((s) => {
         const links = [
           { u: safeUrl(s.githubUrl), i: GitBranch, l: "Repository" },

@@ -168,6 +168,35 @@ export async function saveEvaluation(
   });
 }
 
+/**
+ * A judge submitted the wrong score: gives the scorecard back to them as a
+ * draft, with their marks still filled in. It leaves the ranking until they
+ * submit it again. Only organisers can do this, and it is in the audit log.
+ */
+export async function reopenEvaluation(actor: CurrentUser, hackathonId: string, assignmentId: string) {
+  const a = await prisma.judgeAssignment.findFirst({
+    where: { id: assignmentId, hackathonId },
+    select: { judgeId: true, submissionId: true, submission: { select: { teamId: true, team: { select: { name: true } } } }, hackathon: { select: { slug: true } } },
+  });
+  if (!a) throw notFound("Scorecard not found.");
+  const { teamId, team } = a.submission;
+  await locked(`scorecard:${assignmentId}`, async (tx) => {
+    const h = await tx.hackathon.findUnique({ where: { id: hackathonId }, select: { resultsPublishedAt: true } });
+    if (h?.resultsPublishedAt) throw badRequest("Results are published. Unpublish them first.");
+    if (await tx.scoreSheet.count({ where: { teamId, judgeId: a.judgeId, status: "CONFIRMED" } })) throw badRequest("These marks came from a paper sheet. Correct them under Upload filled sheets.");
+    const { count } = await tx.evaluation.updateMany({ where: { assignmentId, status: "SUBMITTED" }, data: { status: "DRAFT", submittedAt: null } });
+    if (!count) throw badRequest("This scorecard is already open.");
+  });
+  await audit(actor.id, "judging.reopen", "Submission", a.submissionId, { judgeId: a.judgeId });
+  await notify(a.judgeId, {
+    type: "JUDGING",
+    title: `You can change your scores for ${team.name}`,
+    body: "Your marks are still filled in. Correct them, then press Submit evaluation again.",
+    link: `/judge/h/${encodeURIComponent(a.hackathon.slug)}/${teamId}`,
+    push: true,
+  });
+}
+
 export async function listJudgeQueue(judgeId: string) {
   return prisma.judgeAssignment.findMany({
     where: { judgeId, hackathon: { status: { not: "DRAFT" } } },
@@ -423,7 +452,8 @@ export type SpreadRow = {
   submissionId: string;
   title: string;
   teamName: string;
-  scores: { judgeId: string; judgeName: string; score: number }[];
+  /** paper: the marks were read from a score sheet, so they are corrected there. */
+  scores: { assignmentId: string; judgeId: string; judgeName: string; score: number; paper: boolean }[];
   min: number;
   max: number;
   spread: number;
@@ -436,13 +466,15 @@ export type SpreadRow = {
  * the event average, so a very harsh or generous judge stands out.
  */
 export async function scoreSpread(hackathonId: string) {
-  const [criteria, evaluations] = await Promise.all([
+  const [criteria, sheets, evaluations] = await Promise.all([
     prisma.judgingCriterion.findMany({ where: { hackathonId } }),
+    prisma.scoreSheet.findMany({ where: { batch: { hackathonId }, status: "CONFIRMED" }, select: { teamId: true, judgeId: true } }),
     prisma.evaluation.findMany({
       where: { status: "SUBMITTED", assignment: { hackathonId } },
-      include: { scores: true, judge: { select: { id: true, name: true } }, submission: { select: { id: true, title: true, team: { select: { name: true } } } } },
+      include: { scores: true, judge: { select: { id: true, name: true } }, submission: { select: { id: true, title: true, teamId: true, team: { select: { name: true } } } } },
     }),
   ]);
+  const onPaper = new Set(sheets.map((s) => `${s.teamId}:${s.judgeId}`));
   const totalWeight = criteria.reduce((s, c) => s + c.weight, 0) || 1;
   const weighted = (scores: { criterionId: string; value: number }[]) =>
     (criteria.reduce((sum, c) => sum + ((scores.find((x) => x.criterionId === c.id)?.value ?? 0) / c.maxScore) * c.weight, 0) / totalWeight) * 100;
@@ -453,7 +485,7 @@ export async function scoreSpread(hackathonId: string) {
   for (const e of evaluations) {
     const score = weighted(e.scores);
     const row = bySub.get(e.submissionId) ?? { submissionId: e.submissionId, title: e.submission.title, teamName: e.submission.team.name, scores: [], min: 0, max: 0, spread: 0, stdev: 0 };
-    row.scores.push({ judgeId: e.judge.id, judgeName: e.judge.name, score: round(score) });
+    row.scores.push({ assignmentId: e.assignmentId, judgeId: e.judge.id, judgeName: e.judge.name, score: round(score), paper: onPaper.has(`${e.submission.teamId}:${e.judge.id}`) });
     bySub.set(e.submissionId, row);
     const j = byJudge.get(e.judge.id) ?? { judgeId: e.judge.id, name: e.judge.name, total: 0, n: 0 };
     j.total += score;

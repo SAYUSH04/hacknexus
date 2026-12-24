@@ -22,6 +22,8 @@ export const submissionSchema = z.object({
   trackId: z.string().nullable().optional(),
   problemStatementId: z.string().nullable().optional(),
   submit: z.boolean().default(false),
+  /** The version the page was opened with (0: none yet). Left out to save over whatever is there. */
+  baseVersion: z.number().int().min(0).optional(),
 });
 
 export type SubmissionInput = z.infer<typeof submissionSchema>;

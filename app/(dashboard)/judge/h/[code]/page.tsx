@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Printer, Search, Users } from "lucide-react";
+import { ArrowRight, Printer, Search, Users } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { listTeamsForJudge } from "@/services/judge-portal";
 import { PageHeader, EmptyState, StatCard } from "@/components/common/page";
@@ -43,6 +43,8 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
   );
   const ready = rows.filter((r) => r.my !== "none" && r.my !== "conflict").length;
   const done = rows.filter((r) => r.my === "done").length;
+  // Their own drafts first, then teams the organiser gave them, then the rest.
+  const next = h.resultsPublishedAt ? undefined : rows.filter((r) => r.my === "draft").concat(rows.filter((r) => r.my === "todo" && r.assigned), rows.filter((r) => r.my === "todo"))[0];
   const base = `/judge/h/${encodeURIComponent(h.slug)}`;
 
   return (
@@ -60,6 +62,13 @@ export default async function JudgeTeamsPage({ params, searchParams }: { params:
         <StatCard label="You've scored" value={done} hint={ready ? `of ${ready}` : undefined} />
         <StatCard label="Criteria" value={h.criteria.length} hint={h.criteria.map((c) => c.name).slice(0, 2).join(", ") + (h.criteria.length > 2 ? "…" : "")} />
       </div>
+      {next && done + rows.filter((r) => r.my === "draft").length > 0 && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border-[1.5px] border-frame bg-butter/60 px-4 py-3">
+          <p className="text-sm"><b>{done} of {ready} scored.</b> {next.my === "draft" ? `Your scores for ${next.name} aren't submitted yet.` : `Next team: ${next.name}.`}</p>
+          <Button asChild variant="brand"><Link href={`${base}/${next.id}`}>{next.my === "draft" ? "Finish" : "Score"} {next.name} <ArrowRight /></Link></Button>
+        </div>
+      )}
+      {!h.resultsPublishedAt && ready > 0 && done === ready && <p className="mb-6 rounded-lg border-[1.5px] border-frame bg-mint/60 px-4 py-3 text-sm font-semibold">You&apos;ve scored every submitted team. Thank you!</p>}
       {h.resultsPublishedAt && <p className="mb-4 rounded-md border border-line bg-sunken px-3 py-2 text-sm">Results are published, so scores are locked. You can still read every project.</p>}
 
       <form className="mb-4 flex flex-wrap gap-2">

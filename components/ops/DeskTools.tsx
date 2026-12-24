@@ -1,23 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Copy, LogIn, LogOut, Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/status";
+import { DateTime } from "@/components/common/date-time";
 import { useAction } from "@/hooks/use-action";
-import { api } from "@/lib/client";
+import { api, isUnreachable } from "@/lib/client";
+import { DESK_TIMEOUT_MS, useDeskOffline } from "./DeskOffline";
 
 type Result = {
-  registrationId: string; status: string; name: string; email: string; organization: string | null;
-  team: string | null; isInside: boolean; lastSeenAt: string | null;
+  registrationId: string; status: string; name: string; email: string | null; organization: string | null;
+  team: string | null; isInside: boolean;
 };
 
 /** Search by name, email or team and check people in by hand (lost phone, no QR). */
 export function AttendeeLookup({ hackathonId }: { hackathonId: string }) {
-  const { run, busy } = useAction();
+  const router = useRouter();
+  const desk = useDeskOffline();
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -26,12 +32,20 @@ export function AttendeeLookup({ hackathonId }: { hackathonId: string }) {
   async function search(term: string) {
     const n = ++seq.current;
     if (term.trim().length < 2) { setResults(null); return; }
+    const fromSaved = () => {
+      const t = term.trim().toLowerCase();
+      setSaved(true);
+      setResults((desk.people ?? []).filter((p) => p.name.toLowerCase().includes(t) || p.team?.toLowerCase().includes(t)).slice(0, 15).map((p) => ({ ...p, email: null, organization: null })));
+    };
+    if (!navigator.onLine) return fromSaved();
     setLoading(true);
     try {
-      const res = await api<{ results: Result[] }>(`/api/hackathons/${hackathonId}/desk/search?q=${encodeURIComponent(term.trim())}`);
-      if (n === seq.current) setResults(res.results);
+      const res = await api<{ results: Result[] }>(`/api/hackathons/${hackathonId}/desk/search?q=${encodeURIComponent(term.trim())}`, { timeoutMs: DESK_TIMEOUT_MS });
+      if (n === seq.current) { setSaved(false); setResults(res.results); }
     } catch (e) {
-      if (n === seq.current) toast.error((e as Error).message);
+      if (n !== seq.current) return;
+      if (isUnreachable(e)) fromSaved();
+      else toast.error((e as Error).message);
     } finally {
       if (n === seq.current) setLoading(false);
     }
@@ -45,8 +59,26 @@ export function AttendeeLookup({ hackathonId }: { hackathonId: string }) {
 
   async function toggle(r: Result) {
     const type = r.isInside ? "CHECK_OUT" : "CHECK_IN";
-    const ok = await run(`/api/hackathons/${hackathonId}/desk/check-in`, { body: { registrationId: r.registrationId, type }, success: `${r.name} checked ${type === "CHECK_IN" ? "in" : "out"}` });
-    if (ok) setResults((rs) => rs?.map((x) => (x.registrationId === r.registrationId ? { ...x, isInside: !r.isInside } : x)) ?? null);
+    const done = `${r.name} checked ${type === "CHECK_IN" ? "in" : "out"}`;
+    const show = () => setResults((rs) => rs?.map((x) => (x.registrationId === r.registrationId ? { ...x, isInside: !r.isInside } : x)) ?? null);
+    const keep = () => {
+      desk.add({ registrationId: r.registrationId, name: r.name, type });
+      show();
+      toast.success(`${done}. Kept on this phone until the connection is back.`);
+    };
+    if (!navigator.onLine) return keep();
+    setBusy(true);
+    try {
+      await api(`/api/hackathons/${hackathonId}/desk/check-in`, { body: { registrationId: r.registrationId, type }, timeoutMs: DESK_TIMEOUT_MS });
+      show();
+      toast.success(done);
+      router.refresh();
+    } catch (e) {
+      if (isUnreachable(e)) keep();
+      else toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -56,7 +88,8 @@ export function AttendeeLookup({ hackathonId }: { hackathonId: string }) {
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or team" className="pl-8" aria-label="Find a participant" />
       </div>
       {loading && !results && <p className="text-sm text-muted">Searching…</p>}
-      {results && results.length === 0 && <p className="text-sm text-muted">Nobody registered matches &ldquo;{q}&rdquo;. Use walk-in registration if they&apos;re new.</p>}
+      {results && saved && <p className="text-xs text-warning">{desk.savedAt ? <>No connection. Searching the list saved at <DateTime value={desk.savedAt} format="time" />.</> : "No connection, and this phone has no saved list yet. Use the printed list."}</p>}
+      {results && results.length === 0 && !(saved && !desk.savedAt) && <p className="text-sm text-muted">Nobody registered matches &ldquo;{q}&rdquo;. {saved ? "They may have signed up after the list was saved." : "Use walk-in registration if they're new."}</p>}
       {results && results.length > 0 && (
         <ul className="divide-y divide-line rounded-md border border-line">
           {results.map((r) => (
