@@ -49,13 +49,17 @@ export function AssignJudges({ hackathonId, submissionId, judges, assigned, conf
   );
 }
 
-export function PublishResults({ hackathonId, published, rows }: { hackathonId: string; published: boolean; rows: { submissionId: string; title: string; rank: number }[] }) {
+export function PublishResults({ hackathonId, published, rows: board }: { hackathonId: string; published: boolean; rows: { submissionId: string; title: string; teamName: string; rank: number; tied: boolean; evaluations: number }[] }) {
   const { run, busy } = useAction();
-  const [finalists, setFinalists] = useState(Math.min(5, rows.length));
-  const [awards, setAwards] = useState<Record<string, string>>(() => {
-    const defaults = ["Winner", "1st Runner-up", "2nd Runner-up"];
-    return Object.fromEntries(rows.slice(0, 3).map((r, i) => [r.submissionId, defaults[i]!]));
-  });
+  const rows = board.filter((r) => r.evaluations > 0);
+  // Only what the organiser typed is kept. The rest follows the ranking, which changes while this page is open.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const finalists = chosen ?? Math.min(5, rows.length);
+  const awardOf = (r: (typeof rows)[number]) => typed[r.submissionId] ?? (r.tied ? "" : (["Winner", "1st Runner-up", "2nd Runner-up"][r.rank - 1] ?? ""));
+  const tiedTop = rows.filter((r) => r.tied && r.rank <= 3);
+  const most = Math.max(0, ...rows.map((r) => r.evaluations));
+  const uneven = board.filter((r) => r.evaluations < most).map((r) => `${r.teamName} (${r.evaluations} of ${most})`);
 
   if (published) {
     return (
@@ -68,9 +72,11 @@ export function PublishResults({ hackathonId, published, rows }: { hackathonId: 
   if (rows.length === 0) return <p className="text-sm text-muted">Results can be published once at least one evaluation is submitted.</p>;
   return (
     <div className="space-y-4">
+      {uneven.length > 0 && <p data-testid="uneven-scores" className="rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">Fewer scores than the others: {uneven.join(", ")}. Add the missing ones first, unless a judge skipped the team on purpose.</p>}
+      {tiedTop.length > 0 && <p data-testid="tied-awards" className="rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">Tied: {tiedTop.map((r) => r.teamName).join(", ")}. No award is filled in for them, so decide who gets which.</p>}
       <div className="flex items-center gap-2">
         <label htmlFor="finalists" className="text-[13px] text-muted">Top</label>
-        <Input id="finalists" type="number" min={0} max={rows.length} value={finalists} onChange={(e) => setFinalists(Number(e.target.value))} className="w-20" />
+        <Input id="finalists" type="number" min={0} max={rows.length} value={finalists} onChange={(e) => setChosen(Number(e.target.value))} className="w-20" />
         <span className="text-[13px] text-muted">projects are finalists</span>
       </div>
       <div className="space-y-2">
@@ -79,14 +85,14 @@ export function PublishResults({ hackathonId, published, rows }: { hackathonId: 
           <div key={r.submissionId} className="grid grid-cols-[32px_1fr_180px] items-center gap-2 text-sm">
             <span className="font-mono text-muted tabular">#{r.rank}</span>
             <span className="truncate">{r.title}</span>
-            <Input value={awards[r.submissionId] ?? ""} onChange={(e) => setAwards({ ...awards, [r.submissionId]: e.target.value })} placeholder="Award name" className="h-8" aria-label={`Award for ${r.title}`} />
+            <Input value={awardOf(r)} onChange={(e) => setTyped({ ...typed, [r.submissionId]: e.target.value })} placeholder="Award name" className="h-8" aria-label={`Award for ${r.title}`} />
           </div>
         ))}
       </div>
       <Button variant="brand" loading={busy} disabled={rows.length === 0} onClick={() => {
-        if (!confirm("Publish official results? Everyone will be notified and scores will lock.")) return;
+        if (!confirm(`${uneven.length ? `Some teams have fewer scores than the others: ${uneven.join(", ")}.\n\n` : ""}Publish official results? Everyone will be notified and scores will lock.`)) return;
         run(`/api/hackathons/${hackathonId}/results`, {
-          body: { publish: true, finalistCount: finalists, awards: Object.entries(awards).filter(([, a]) => a.trim()).map(([submissionId, award]) => ({ submissionId, award })) },
+          body: { publish: true, finalistCount: finalists, awards: rows.map((r) => ({ submissionId: r.submissionId, award: awardOf(r).trim() })).filter((x) => x.award) },
           success: "Results published 🏆",
         });
       }}>

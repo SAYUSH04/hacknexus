@@ -1,4 +1,4 @@
-import type { Prisma, StaffRole } from "@prisma/client";
+import type { Hackathon, Prisma, StaffRole } from "@prisma/client";
 import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
@@ -45,7 +45,25 @@ export async function updateHackathon(actor: CurrentUser, id: string, input: Hac
   if (!existing) throw notFound("Hackathon not found.");
   const hackathon = await prisma.hackathon.update({ where: { id }, data: input });
   await audit(actor.id, "hackathon.update", "Hackathon", id);
+  if (hackathon.submissionDeadline.getTime() !== existing.submissionDeadline.getTime()) await tellNewDeadline(hackathon, existing.submissionDeadline);
   return hackathon;
+}
+
+/** The deadline moved while teams are building: tell them, and let the reminders count down to the new one. */
+async function tellNewDeadline(h: Hackathon, before: Date) {
+  await prisma.submissionReminder.deleteMany({ where: { team: { hackathonId: h.id } } });
+  const now = new Date();
+  if (h.status !== "PUBLISHED" || h.resultsPublishedAt || now < h.startsAt || h.submissionDeadline <= now) return;
+  // Teams whose own extra time runs longer aren't affected.
+  const members = await prisma.teamMember.findMany({ where: { hackathonId: h.id, team: { OR: [{ extendedUntil: null }, { extendedUntil: { lte: h.submissionDeadline } }] } }, select: { userId: true } });
+  const at = (d: Date) => d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  await notify(members.map((m) => m.userId), {
+    type: "SUBMISSION",
+    title: `New submission deadline: ${at(h.submissionDeadline)}`,
+    body: `Submissions for ${h.title} close ${h.submissionDeadline > before ? "later" : "earlier"} than planned. The deadline was ${at(before)}.`,
+    link: `/hackathons/${h.slug}`,
+    push: true,
+  });
 }
 
 export async function setHackathonStatus(actor: CurrentUser, id: string, status: "DRAFT" | "PUBLISHED" | "ARCHIVED") {

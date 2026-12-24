@@ -42,7 +42,7 @@ const WHY: Record<RowIssue, string> = {
 const markOk = (m: string | undefined, max: number) => m !== undefined && m.trim() !== "" && Number(m) >= 0 && Number(m) <= max;
 const complete = (it: Item, s?: Known) => !!s && s.criteria.every((c, i) => markOk(it.marks[i], c.maxScore));
 /** Every row was read without doubt, and nothing was saved for this sheet before. */
-const clear = (it: Item, s?: Known) => complete(it, s) && !!it.rows?.every((r) => r.issue === null) && !s!.confirmed && !s!.covered && !s!.outdated;
+const clear = (it: Item, s?: Known) => complete(it, s) && !!it.rows?.every((r) => r.issue === null) && !s!.confirmed && !s!.covered && !s!.judgeLeft && !s!.outdated;
 
 let nextKey = 1;
 
@@ -66,7 +66,8 @@ export function PaperMarks({ hackathonId, batches, published }: { hackathonId: s
   async function read(files: File[]) {
     if (!files.length || reading !== null) return;
     setReading("Opening files…");
-    const seen = new Set(items.map((i) => i.sheetId).filter(Boolean));
+    const readable = (rows: RowReading[] | null) => rows?.filter((r) => r.issue === null).length ?? 0;
+    const listed = new Map(items.flatMap((i): [string, { key: number; good: number }][] => (i.sheetId ? [[i.sheetId, { key: i.key, good: readable(i.rows) }]] : [])));
     let pages = 0, repeats = 0;
     try {
       const { pagesOf, scanPage } = await import("@/lib/score-sheets/scan");
@@ -82,8 +83,12 @@ export function PaperMarks({ hackathonId, batches, published }: { hackathonId: s
         const scan = scanPage(page.name, page.canvas, (code) => byCode.get(code)?.criteria ?? null);
         page.canvas.width = 0; // frees the memory right away, which matters on phones
         const sheet = scan.code ? byCode.get(scan.code) : undefined;
-        if (sheet && seen.has(sheet.id)) { repeats++; continue; }
-        if (sheet) seen.add(sheet.id);
+        // The same sheet again: a retaken photo replaces one that was harder to read, anything else is skipped.
+        const old = sheet && listed.get(sheet.id);
+        const good = readable(scan.rows);
+        if (old && good <= old.good) { repeats++; continue; }
+        const key = old?.key ?? base.key;
+        if (sheet) listed.set(sheet.id, { key, good });
         const note = !scan.code
           ? "The code on this page couldn't be read. Pick the sheet below using the letters under its QR code, or retake the photo with the whole page in view."
           : !sheet
@@ -91,10 +96,15 @@ export function PaperMarks({ hackathonId, batches, published }: { hackathonId: s
             : !scan.rows
               ? "The boxes couldn't be read. All four corner squares need to be in the picture, in focus. Type the marks from the picture, or retake it."
               : null;
-        setItems((all) => [...all, {
-          ...base, note, sheetId: sheet?.id ?? null, image: scan.image, straight: scan.straight, rows: scan.rows,
-          marks: scan.rows?.map((r) => (r.value === null ? "" : String(r.value))) ?? [],
-        }]);
+        setItems((all) => {
+          const before = all.find((i) => i.key === key);
+          const item: Item = {
+            ...base, key, note, sheetId: sheet?.id ?? null, image: scan.image, straight: scan.straight, rows: scan.rows, comments: before?.comments ?? "",
+            // Anything typed for the old photo stays where the new one can't be read either.
+            marks: scan.rows?.map((r, n) => (r.value === null ? (before?.marks[n] ?? "") : String(r.value))) ?? [],
+          };
+          return before ? all.map((i) => (i === before ? item : i)) : [...all, item];
+        });
       }
       if (repeats) toast.info(`${repeats} page${repeats === 1 ? " was" : "s were"} already in the list, so I skipped ${repeats === 1 ? "it" : "them"}.`);
     } catch (e) {
@@ -239,6 +249,7 @@ function Editor({ item, sheet, all, saving, onChange, onSave, onDiscard }: { ite
             </div>
             {sheet.confirmed && <p className="rounded-md bg-butter px-3 py-2 text-[13px] text-ink">Marks from this sheet are already saved. Saving again replaces them.</p>}
             {sheet.covered && <p className="rounded-md bg-butter px-3 py-2 text-[13px] text-ink">{sheet.judge}&apos;s marks for {sheet.team} are already in, {sheet.covered === "online" ? "sent online" : "from another sheet"}.</p>}
+            {sheet.judgeLeft && <p className="rounded-md bg-butter px-3 py-2 text-[13px] text-ink">{sheet.judge} was taken off this event. Saving still counts these marks.</p>}
             {!sheet.submittedOnline && !sheet.confirmed && <p className="rounded-md bg-sunken px-3 py-2 text-[13px] text-ink-2">This team hasn&apos;t submitted a project online. Saving adds it to the ranking.</p>}
             <div className="space-y-2.5">
               {sheet.criteria.map((c, i) => {
@@ -285,7 +296,7 @@ function Editor({ item, sheet, all, saving, onChange, onSave, onDiscard }: { ite
 
 function Batch({ hackathonId, batch, published, onEdit }: { hackathonId: string; batch: SheetBatchView; published: boolean; onEdit: (s: SheetView) => void }) {
   const { run, busy } = useAction();
-  const needed = batch.sheets.filter((s) => !s.covered);
+  const needed = batch.sheets.filter((s) => !s.covered && !s.judgeLeft);
   const saved = needed.filter((s) => s.confirmed).length;
   const pdf = `/api/hackathons/${hackathonId}/score-sheets/${batch.id}`;
   const judges = [...new Map(batch.sheets.map((s) => [s.judgeId, s.judge]))];
@@ -319,7 +330,7 @@ function Batch({ hackathonId, batch, published, onEdit }: { hackathonId: string;
                   <TD className="font-medium">{s.team}</TD>
                   <TD className="text-[13px]">{s.judge}</TD>
                   <TD className="font-mono text-[13px]">{s.code}</TD>
-                  <TD className="text-[13px] tabular">{s.confirmed ? (s.marks?.join(" · ") ?? "Saved") : s.covered ? <span className="text-muted">{s.covered === "online" ? "Sent online" : "On another sheet"}</span> : <Badge tone="warning">Waiting</Badge>}</TD>
+                  <TD className="text-[13px] tabular">{s.confirmed ? (s.marks?.join(" · ") ?? "Saved") : s.covered ? <span className="text-muted">{s.covered === "online" ? "Sent online" : "On another sheet"}</span> : s.judgeLeft ? <span className="text-muted">Judge removed</span> : <Badge tone="warning">Waiting</Badge>}</TD>
                   <TD>
                     {!published && !batch.outdated && !s.covered && (
                       <div className="flex justify-end gap-1">

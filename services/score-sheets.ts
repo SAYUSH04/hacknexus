@@ -158,7 +158,7 @@ export async function getBatchForPrint(hackathonId: string, batchId: string, jud
 // ── Reading sheets back ───────────────────────────────────────────────
 
 export async function listSheets(hackathonId: string) {
-  const [batches, evaluations, criteria] = await Promise.all([
+  const [batches, evaluations, criteria, staff] = await Promise.all([
     prisma.scoreSheetBatch.findMany({
       where: { hackathonId },
       orderBy: { createdAt: "desc" },
@@ -169,7 +169,9 @@ export async function listSheets(hackathonId: string) {
       select: { judgeId: true, comments: true, submission: { select: { teamId: true } }, scores: { select: { criterionId: true, value: true } } },
     }),
     prisma.judgingCriterion.findMany({ where: { hackathonId } }),
+    prisma.eventStaff.findMany({ where: { hackathonId, role: "JUDGE" }, select: { userId: true } }),
   ]);
+  const judging = new Set(staff.map((s) => s.userId));
   const evalOf = new Map(evaluations.map((e) => [`${e.submission.teamId}:${e.judgeId}`, e]));
   const byName = new Intl.Collator("en", { numeric: true }).compare;
   const confirmed = new Set(batches.flatMap((b) => b.sheets.filter((s) => s.status === "CONFIRMED").map((s) => `${s.teamId}:${s.judgeId}`)));
@@ -196,6 +198,8 @@ export async function listSheets(hackathonId: string) {
             confirmed: s.status === "CONFIRMED",
             /** This judge's marks for the team came in another way, so this copy isn't needed. */
             covered: s.status === "CONFIRMED" ? null : confirmed.has(`${s.teamId}:${s.judgeId}`) ? ("sheet" as const) : evalOf.has(`${s.teamId}:${s.judgeId}`) ? ("online" as const) : null,
+            /** Taken off the event without judging this team, so nobody waits for this sheet. */
+            judgeLeft: s.status !== "CONFIRMED" && !judging.has(s.judgeId),
             submittedOnline: s.team.submission?.status === "SUBMITTED",
             imageUrl: s.imageFileId ? `/api/files/${s.imageFileId}` : null,
             marks: e && ids ? ids.map((id) => e.scores.find((x) => x.criterionId === id)?.value ?? 0) : null,
@@ -208,7 +212,7 @@ export async function listSheets(hackathonId: string) {
 }
 /** How many paper sheets still have to come back: [saved, expected]. */
 export async function sheetProgress(hackathonId: string) {
-  const sheets = (await listSheets(hackathonId)).filter((b) => !b.outdated).flatMap((b) => b.sheets).filter((s) => !s.covered);
+  const sheets = (await listSheets(hackathonId)).filter((b) => !b.outdated).flatMap((b) => b.sheets).filter((s) => !s.covered && !s.judgeLeft);
   return { saved: sheets.filter((s) => s.confirmed).length, expected: new Set(sheets.map((s) => `${s.judgeId}:${s.teamId}`)).size };
 }
 
