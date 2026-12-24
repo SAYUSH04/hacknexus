@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { AnnouncementComposer, DeleteAnnouncement } from "@/components/ops/AnnouncementComposer";
 import { TaskBoard } from "@/components/ops/TaskBoard";
 import { HelpQueue } from "@/components/ops/HelpQueue";
+import { DUTY_LABEL } from "@/lib/duties";
 import { humanize } from "@/lib/utils";
 
 export default async function OperationsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,7 +59,7 @@ export default async function OperationsPage({ params }: { params: Promise<{ id:
         </Card>
       </div>
 
-      <Section title="Volunteer tasks"><TaskBoard hackathonId={id} tasks={tasks} volunteers={volunteers.map((v) => v.user)} meId={user.id} isAdmin /></Section>
+      <Section title="Volunteer tasks"><TaskBoard hackathonId={id} tasks={tasks} volunteers={volunteers.map((v) => ({ ...v.user, name: v.duty ? `${v.user.name} (${DUTY_LABEL[v.duty]})` : v.user.name }))} meId={user.id} isAdmin /></Section>
       <Section title="Help requests"><HelpQueue requests={help} meId={user.id} /></Section>
       <Section title="Attendance report" description="Full check-in and check-out history.">
         <Button asChild variant="outline" size="sm"><a href={`/api/hackathons/${id}/export?type=attendance`}>Download attendance CSV</a></Button>

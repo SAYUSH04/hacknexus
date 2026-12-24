@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DUTIES } from "@/lib/duties";
 import { questionsSchema } from "@/lib/registration-questions";
 import { isoDate, optionalText, optionalUrl } from "./common";
 
@@ -76,6 +77,7 @@ export const staffSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email.")),
   role: z.enum(["JUDGE", "VOLUNTEER", "MENTOR"]),
   responsibilities: optionalText(300),
+  duty: z.enum(DUTIES).nullable().optional(),
 });
 
 export const statusSchema = z.object({ status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]) });

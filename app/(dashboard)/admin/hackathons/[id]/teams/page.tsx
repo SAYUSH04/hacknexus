@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { EmptyState } from "@/components/common/page";
 import { AdminTeams } from "@/components/admin/AdminTeams";
+import { TeamLogins } from "@/components/admin/TeamLogins";
 import { Button } from "@/components/ui/button";
 import { listTeamsForAdmin } from "@/services/team-import";
 
@@ -18,10 +19,16 @@ export default async function AdminTeamsPage({ params }: { params: Promise<{ id:
     }),
     listTeamsForAdmin(id),
   ]);
-  const importButton = <Button asChild variant={teams.length ? "outline" : "brand"}><Link href={`/admin/hackathons/${id}/teams/import`}><FileSpreadsheet /> Import from Google Form</Link></Button>;
-  if (teams.length === 0) {
-    return <EmptyState icon={UsersRound} title="No teams yet" description="Participants create teams after registering. If you took sign-ups with a Google Form, import its answers here." action={importButton} />;
-  }
+  // Keeps its place in the tree when the first teams appear, so the slips stay open.
+  const logins = <TeamLogins key="logins" hackathonId={id} have={teams.length} />;
+  const importButton = <Button asChild variant="outline"><Link href={`/admin/hackathons/${id}/teams/import`}><FileSpreadsheet /> Import from Google Form</Link></Button>;
   const open = h.status === "PUBLISHED" && new Date() <= h.submissionDeadline;
-  return <AdminTeams hackathonId={id} teams={teams} tracks={h.tracks} minSize={h.minTeamSize} maxSize={h.maxTeamSize} membersOpen={open} deadline={h.submissionDeadline} closed={h.status !== "PUBLISHED" || !!h.resultsPublishedAt} importButton={importButton} />;
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap justify-end gap-2">{logins}{importButton}</div>
+      {teams.length === 0
+        ? <EmptyState icon={UsersRound} title="No teams yet" description="Create one login per team to hand out, import sign-ups from a Google Form, or let participants register and make their own teams." />
+        : <AdminTeams hackathonId={id} teams={teams} tracks={h.tracks} minSize={h.minTeamSize} maxSize={h.maxTeamSize} membersOpen={open} deadline={h.submissionDeadline} closed={h.status !== "PUBLISHED" || !!h.resultsPublishedAt} />}
+    </>
+  );
 }

@@ -6,7 +6,8 @@ import { audit } from "@/lib/audit";
 import { randomCode } from "@/lib/codes";
 import { eventLock, locked } from "@/lib/tx";
 import { notify } from "./notifications";
-import { confirmRegistration, registerTx, type SignUpInput } from "./registrations";
+import { dropNamedRegistration } from "./team-logins";
+import { confirmRegistration, promoteFromWaitlist, registerTx, type SignUpInput } from "./registrations";
 
 /** A registration that lets you be on a team. Rejected/cancelled/waitlisted people can't. */
 const TEAM_ELIGIBLE = ["PENDING", "APPROVED"] as const;
@@ -207,6 +208,7 @@ export async function removeMember(user: CurrentUser, teamId: string, memberUser
     const member = team.members.find((m) => m.userId === memberUserId);
     if (!member) throw notFound("That person isn't on this team.");
     const others = team.members.filter((m) => m.userId !== memberUserId);
+    if (self && team.oneLogin && team.leaderId === user.id) throw badRequest("This login runs the whole team, so it can't leave. Ask an organiser if someone else should lead.");
     if (others.length === 0) {
       await tx.team.delete({ where: { id: teamId } });
       return;
@@ -214,6 +216,10 @@ export async function removeMember(user: CurrentUser, teamId: string, memberUser
     await tx.teamMember.delete({ where: { id: member.id } });
     // Someone who was removed may still have the join link, so it stops working.
     if (!self) await tx.team.update({ where: { id: teamId }, data: { joinCode: null } });
+    if (!self && team.oneLogin && user.role !== "ADMIN") {
+      await dropNamedRegistration(tx, hackathonId, memberUserId);
+      await promoteFromWaitlist(tx, hackathonId);
+    }
     if (team.leaderId === memberUserId) {
       const next = others.sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())[0]!;
       await tx.team.update({ where: { id: teamId }, data: { leaderId: next.userId } });
@@ -236,6 +242,9 @@ export async function transferLeadership(user: CurrentUser, teamId: string, newL
     assertLeader(team, user);
     const target = team.members.find((m) => m.userId === newLeaderId);
     if (!target) throw notFound("That person isn't on this team.");
+    if (team.oneLogin && user.role !== "ADMIN" && (await tx.user.count({ where: { id: newLeaderId, mustChangePassword: true } }))) {
+      throw badRequest("They don't have a login, so the team would be locked out. Ask an organiser to change the leader.");
+    }
     await tx.teamMember.updateMany({ where: { teamId }, data: { role: "MEMBER" } });
     await tx.teamMember.update({ where: { id: target.id }, data: { role: "LEADER" } });
     await tx.team.update({ where: { id: teamId }, data: { leaderId: newLeaderId } });

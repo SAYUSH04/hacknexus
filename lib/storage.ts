@@ -6,10 +6,11 @@ import { badRequest } from "@/lib/errors";
 export const UPLOAD_PURPOSES = ["banner", "screenshot", "document"] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
+// Vercel refuses any request over 4.5 MB before it reaches us, so nothing may be allowed to be bigger.
 const LIMITS: Record<UploadPurpose, { types: string[]; maxBytes: number }> = {
   banner: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 4 * 1024 * 1024 },
   screenshot: { types: ["image/png", "image/jpeg", "image/webp"], maxBytes: 4 * 1024 * 1024 },
-  document: { types: ["application/pdf", "image/png", "image/jpeg", "image/webp"], maxBytes: 8 * 1024 * 1024 },
+  document: { types: ["application/pdf", "image/png", "image/jpeg", "image/webp"], maxBytes: 4 * 1024 * 1024 },
 };
 
 /** Detect the real type from the file's first bytes. Never trust the browser's claimed type. */

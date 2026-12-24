@@ -23,7 +23,7 @@ import { GENERATED_LOGIN_DOMAIN, isGeneratedLogin } from "./staff-accounts";
 
 type Plan = z.infer<typeof importPlanSchema>;
 type Db = Prisma.TransactionClient;
-const HOLDS_SEAT: RegistrationStatus[] = ["PENDING", "APPROVED"];
+export const HOLDS_SEAT: RegistrationStatus[] = ["PENDING", "APPROVED"];
 const TEMP_BCRYPT_ROUNDS = 10;
 
 export type PreviewTeam = {
@@ -39,7 +39,7 @@ export type PreviewTeam = {
 };
 type PlannedTeam = PreviewTeam & { importKey: string; notes: { q: string; a: string }[] };
 
-async function importableEvent(db: Db, hackathonId: string) {
+export async function importableEvent(db: Db, hackathonId: string) {
   const h = await db.hackathon.findUnique({ where: { id: hackathonId } });
   if (!h) throw notFound("Hackathon not found.");
   if (h.status === "ARCHIVED") throw badRequest("This hackathon is archived.");
@@ -245,7 +245,7 @@ export async function importTeams(actor: CurrentUser, hackathonId: string, input
   return result;
 }
 
-const generatedLogin = () => `member-${randomCode(8).toLowerCase()}@${GENERATED_LOGIN_DOMAIN}`;
+export const generatedLogin = () => `member-${randomCode(8).toLowerCase()}@${GENERATED_LOGIN_DOMAIN}`;
 
 export async function forgetSheet(actor: CurrentUser, hackathonId: string) {
   await prisma.formImport.updateMany({ where: { hackathonId }, data: { sheetUrl: null } });
@@ -254,13 +254,14 @@ export async function forgetSheet(actor: CurrentUser, hackathonId: string) {
 
 /**
  * New temporary passwords for the members of these teams who have never chosen
- * their own. Anyone who already signs in keeps their password and is left out.
+ * their own, or only for the leader where a team has one login. Anyone who already signs in keeps their password and is left out.
  */
-export async function issueTeamLogins(actor: CurrentUser, hackathonId: string, teamIds: string[]) {
+export async function issueTeamLogins(actor: CurrentUser, hackathonId: string, teamIds: string[], who?: "lead" | "everyone") {
   const h = await prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { id: true, title: true, slug: true } });
   if (!h) throw notFound("Hackathon not found.");
+  if (who) await prisma.team.updateMany({ where: { hackathonId, id: { in: teamIds } }, data: { oneLogin: who === "lead" } });
   const members = await prisma.teamMember.findMany({
-    where: { hackathonId, teamId: { in: teamIds } },
+    where: { hackathonId, teamId: { in: teamIds }, OR: [{ team: { oneLogin: false } }, { role: "LEADER" }] },
     orderBy: [{ team: { name: "asc" } }, { joinedAt: "asc" }],
     select: { team: { select: { name: true } }, user: { select: { id: true, name: true, email: true, role: true, isActive: true, mustChangePassword: true } } },
   });
@@ -284,7 +285,7 @@ export async function listTeamsForAdmin(hackathonId: string) {
     where: { hackathonId },
     orderBy: [{ createdAt: "asc" }, { name: "asc" }],
     select: {
-      id: true, name: true, needsName: true, trackId: true, lookingForMembers: true, leaderId: true, extendedUntil: true,
+      id: true, name: true, needsName: true, trackId: true, lookingForMembers: true, leaderId: true, extendedUntil: true, oneLogin: true,
       track: { select: { name: true } },
       submission: { select: { status: true, title: true } },
       members: {

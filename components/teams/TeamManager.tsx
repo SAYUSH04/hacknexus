@@ -11,7 +11,7 @@ import { useAction } from "@/hooks/use-action";
 
 type Member = { id: string; role: "LEADER" | "MEMBER"; user: { id: string; name: string; email: string; skills: string[] } };
 
-export function MemberList({ teamId, members, isLeader, meId, locked }: { teamId: string; members: Member[]; isLeader: boolean; meId: string; locked: boolean }) {
+export function MemberList({ teamId, members, isLeader, meId, locked, oneLogin = false }: { teamId: string; members: Member[]; isLeader: boolean; meId: string; locked: boolean; oneLogin?: boolean }) {
   const router = useRouter();
   const { run, busy } = useAction();
   return (
@@ -26,7 +26,7 @@ export function MemberList({ teamId, members, isLeader, meId, locked }: { teamId
                 {m.role === "LEADER" && <Badge tone="brand"><Crown className="size-3" /> Leader</Badge>}
                 {m.user.id === meId && <span className="text-xs font-normal text-muted">(you)</span>}
               </p>
-              <p className="truncate text-xs text-muted">{m.user.email}</p>
+              {!(oneLogin && m.user.email.endsWith("@hnx.local")) && <p className="truncate text-xs text-muted">{m.user.email}</p>}
               {m.user.skills.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{m.user.skills.slice(0, 5).map((s) => <Badge key={s}>{s}</Badge>)}</div>}
             </div>
           </div>
@@ -34,15 +34,15 @@ export function MemberList({ teamId, members, isLeader, meId, locked }: { teamId
             <div className="flex gap-1.5">
               {isLeader && m.user.id !== meId && (
                 <>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => confirm(`Make ${m.user.name} the team leader?`) && run(`/api/teams/${teamId}/leader`, { body: { userId: m.user.id }, success: "Leadership transferred" })}>
+                  {!oneLogin && <Button size="sm" variant="ghost" disabled={busy} onClick={() => confirm(`Make ${m.user.name} the team leader?`) && run(`/api/teams/${teamId}/leader`, { body: { userId: m.user.id }, success: "Leadership transferred" })}>
                     <Crown /> Make leader
-                  </Button>
+                  </Button>}
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => confirm(`Remove ${m.user.name} from the team?`) && run(`/api/teams/${teamId}/members/${m.user.id}`, { method: "DELETE", success: "Member removed" })}>
                     <UserMinus /> Remove
                   </Button>
                 </>
               )}
-              {m.user.id === meId && (
+              {m.user.id === meId && !(oneLogin && isLeader) && (
                 <Button
                   size="sm"
                   variant="ghost"

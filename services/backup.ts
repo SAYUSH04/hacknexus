@@ -111,7 +111,7 @@ export async function buildEventBackup(hackathonId: string): Promise<{ slug: str
     },
     {
       name: "Staff",
-      rows: staff.map((s) => ({ role: s.role, name: s.user.name, login: s.user.email, responsibilities: s.responsibilities ?? "" })),
+      rows: staff.map((s) => ({ role: s.role, name: s.user.name, login: s.user.email, duty: s.duty ?? "", responsibilities: s.responsibilities ?? "" })),
     },
     {
       name: "Schedule",
@@ -119,7 +119,7 @@ export async function buildEventBackup(hackathonId: string): Promise<{ slug: str
     },
     {
       name: "Help requests",
-      rows: help.map((r) => ({ title: r.title, from: r.requester.name, location: r.location ?? "", status: r.status, "handled by": r.assignee?.name ?? "", opened: r.createdAt, resolved: r.resolvedAt })),
+      rows: help.map((r) => ({ title: r.title, kind: r.kind, from: r.requester.name, location: r.location ?? "", status: r.status, "handled by": r.assignee?.name ?? "", opened: r.createdAt, resolved: r.resolvedAt })),
     },
   ];
   return { slug: h.slug, sheets };

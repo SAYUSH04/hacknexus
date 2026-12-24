@@ -2,6 +2,7 @@ import type { Prisma, StaffRole } from "@prisma/client";
 import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { DUTY_LABEL, type Duty } from "@/lib/duties";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { slugify } from "@/lib/utils";
 import { randomCode } from "@/lib/codes";
@@ -174,7 +175,7 @@ async function assertCriteriaEditable(hackathonId: string) {
 export async function assignStaff(
   actor: CurrentUser,
   hackathonId: string,
-  input: { email: string; role: StaffRole; responsibilities?: string | null },
+  input: { email: string; role: StaffRole; responsibilities?: string | null; duty?: Duty | null },
 ) {
   const [user, hackathon] = await Promise.all([
     prisma.user.findUnique({ where: { email: input.email } }),
@@ -192,7 +193,7 @@ export async function assignStaff(
   if (existing) throw conflict(`${user.name} is already a ${input.role.toLowerCase()} for this event.`);
 
   const staff = await prisma.eventStaff.create({
-    data: { hackathonId, userId: user.id, role: input.role, responsibilities: input.responsibilities },
+    data: { hackathonId, userId: user.id, role: input.role, responsibilities: input.responsibilities, duty: input.role === "VOLUNTEER" ? input.duty : null },
   });
   await notify(user.id, {
     type: input.role === "JUDGE" ? "JUDGING" : input.role === "MENTOR" ? "MENTORING" : "VOLUNTEER",
@@ -202,6 +203,21 @@ export async function assignStaff(
   });
   await audit(actor.id, "staff.assign", "Hackathon", hackathonId, { userId: user.id, role: input.role });
   return staff;
+}
+
+/** Moves a volunteer to another duty, e.g. from registration to support once everyone has arrived. */
+export async function setVolunteerDuty(actor: CurrentUser, hackathonId: string, staffId: string, duty: Duty | null) {
+  const staff = await prisma.eventStaff.findFirst({ where: { id: staffId, hackathonId, role: "VOLUNTEER" }, select: { userId: true, duty: true, hackathon: { select: { title: true } } } });
+  if (!staff) throw notFound("Volunteer not found.");
+  if (staff.duty === duty) return;
+  await prisma.eventStaff.update({ where: { id: staffId }, data: { duty } });
+  await notify(staff.userId, {
+    type: "VOLUNTEER",
+    title: duty ? `Your duty is now ${DUTY_LABEL[duty].toLowerCase()}` : "You no longer have a set duty",
+    body: `For ${staff.hackathon.title}.`,
+    link: `/volunteer/${hackathonId}`,
+  });
+  await audit(actor.id, "staff.duty", "Hackathon", hackathonId, { userId: staff.userId, duty });
 }
 
 export async function removeStaff(actor: CurrentUser, hackathonId: string, staffId: string) {

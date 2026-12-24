@@ -1,5 +1,6 @@
 import { orNotFound } from "@/lib/page";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { FileCode2 } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getJoinCode, getTeam } from "@/services/teams";
@@ -17,6 +18,8 @@ import { extras } from "@/lib/features";
 import { teamDeadline } from "@/lib/phase";
 import { appUrl } from "@/lib/email";
 import { getTeamFeedback } from "@/services/judging";
+import { teamPasses } from "@/services/team-logins";
+import { AddTeammate } from "@/components/teams/Teammates";
 import { JoinLink } from "@/components/teams/JoinLink";
 
 export default async function TeamPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,12 +27,15 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
   const user = await requireUser();
   const { team, isLeader } = await orNotFound(getTeam(id, user));
   const h = team.hackathon;
-  const [tracks, eligibility, joinCode, feedback] = await Promise.all([
+  const [tracks, eligibility, joinCode, feedback, passes] = await Promise.all([
     prisma.track.findMany({ where: { hackathonId: h.id }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     submissionEligibility(team.id),
     getJoinCode(user, team.id),
     getTeamFeedback(team.id),
+    teamPasses(user, team.id).then((list) => Promise.all(list.map(async (p) => ({ ...p, svg: await QRCode.toString(`hnx:${p.code}`, { type: "svg", margin: 1, width: 200 }) })))),
   ]);
+  /** Signed in with the login that runs the whole team. */
+  const runsTeam = team.oneLogin && team.leaderId === user.id;
   const deadline = teamDeadline(h, team);
   const locked = new Date() > h.submissionDeadline || h.status !== "PUBLISHED";
   const seatsLeft = h.maxTeamSize - team.members.length - team.invitations.length;
@@ -47,10 +53,31 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardHeader><div><CardTitle>Members</CardTitle><CardDescription>Team size {h.minTeamSize}–{h.maxTeamSize}. {locked && "Teams are locked after the submission deadline."}</CardDescription></div></CardHeader>
             <CardContent className="pt-2">
-              <MemberList teamId={team.id} members={team.members} isLeader={isLeader} meId={user.id} locked={locked} />
+              <MemberList teamId={team.id} members={team.members} isLeader={isLeader} meId={user.id} locked={locked} oneLogin={team.oneLogin} />
             </CardContent>
           </Card>
-          {isLeader && !locked && (
+          {runsTeam && !locked && (
+            <Card>
+              <CardHeader><div><CardTitle>Add teammates</CardTitle><CardDescription>{seatsLeft > 0 ? `${seatsLeft} seat(s) left. ` : "Your team is full. "}They don&apos;t need accounts: this login runs the whole team. Check that your own name is right in your <Link href="/profile" className="underline">profile</Link>.</CardDescription></div></CardHeader>
+              <CardContent><AddTeammate teamId={team.id} disabled={seatsLeft <= 0} /></CardContent>
+            </Card>
+          )}
+          {passes.length > 0 && (
+            <Card>
+              <CardHeader><div><CardTitle>Team passes</CardTitle><CardDescription>Show these at the entrance and at meals. Each person has their own.</CardDescription></div></CardHeader>
+              <CardContent>
+                <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  {passes.map((p) => (
+                    <li key={p.id} className="text-center">
+                      <div className="mx-auto w-[200px] rounded-lg border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: p.svg }} />
+                      <p className="mt-2 text-sm font-semibold">{p.name}</p>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+          {isLeader && !locked && !team.oneLogin && (
             <Card>
               <CardHeader><div><CardTitle>Invite teammates</CardTitle><CardDescription>{seatsLeft > 0 ? `${seatsLeft} seat(s) left.` : "Your team is full."}</CardDescription></div></CardHeader>
               <CardContent className="space-y-4">
@@ -85,7 +112,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           )}
           {isLeader && !locked && (
             <Card>
-              <CardHeader><div><CardTitle>Team settings</CardTitle>{team.needsName && <CardDescription>You were registered without a team name, so you&apos;re {team.name} for now. Choose your own below.</CardDescription>}</div></CardHeader>
+              <CardHeader><div><CardTitle>Team settings</CardTitle>{team.needsName && <CardDescription>You don&apos;t have a team name yet, so you&apos;re {team.name} for now. Choose your own below.</CardDescription>}</div></CardHeader>
               <CardContent>
                 <TeamSettingsForm teamId={team.id} tracks={tracks} initial={{ name: team.name, description: team.description, trackId: team.trackId, lookingForMembers: team.lookingForMembers }} />
               </CardContent>

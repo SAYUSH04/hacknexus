@@ -30,7 +30,27 @@ export const importTeamsSchema = z.object({
   sheetUrl: z.string().trim().max(500).nullable().optional(),
 });
 
-export const teamLoginsSchema = z.object({ teamIds: z.array(z.string().min(1).max(40)).min(1).max(10) });
+export const teamLoginsSchema = z.object({
+  teamIds: z.array(z.string().min(1).max(40)).min(1).max(10),
+  /** lead: one login per team. everyone: one per person. Left out, each team keeps what it has. */
+  who: z.enum(["lead", "everyone"]).optional(),
+});
+
+/** Teams made without sign-ups: one login each, for the team lead. */
+export const createTeamLoginsSchema = z.object({
+  teams: z
+    .array(
+      z.object({
+        name: z.union([z.literal(""), teamNameSchema]).default(""),
+        lead: z.union([z.literal(""), z.string().trim().min(2, "Each lead's name needs at least 2 characters.").max(80)]).default(""),
+        email: z.union([z.literal(""), emailSchema]).default(""),
+      }),
+    )
+    .min(1, "Create at least one team.")
+    .max(50, "Create at most 50 teams at a time."),
+});
+
+export const teammateSchema = z.object({ name: z.string().trim().min(2, "Name must be at least 2 characters.").max(80) });
 
 export const adminTeamSchema = z.object({ name: teamNameSchema.optional(), trackId: z.string().max(40).nullable().optional() });
 

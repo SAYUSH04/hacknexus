@@ -204,7 +204,9 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
               {qrSvg ? (
                 <div className="text-center">
                   <div className="mx-auto w-[220px] rounded-lg border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: qrSvg }} />
-                  <p className="mt-3 text-[13px] text-muted">Show this at the entrance. It&apos;s personal, so don&apos;t share it.</p>
+                  {team?.oneLogin && team.leaderId === user.id
+                    ? <p className="mt-3 text-[13px] text-muted">This one is yours. Your teammates&apos; passes are on the <Link href={`/teams/${team.id}`} className="underline">team page</Link>.</p>
+                    : <p className="mt-3 text-[13px] text-muted">Show this at the entrance. It&apos;s personal, so don&apos;t share it.</p>}
                   {lastAttendance && (
                     <p className="mt-2 text-xs">
                       <Badge tone={lastAttendance.type === "CHECK_IN" ? "success" : "neutral"} dot>{lastAttendance.type === "CHECK_IN" ? "Checked in" : "Checked out"}</Badge>{" "}
@@ -235,7 +237,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
             </Card>
           )}
 
-          {active && new Date() < h.endsAt && (
+          {active && new Date() < h.endsAt && !(team?.oneLogin && team.leaderId === user.id) && (
             <Card className="p-5">
               <p className="text-sm font-medium">Can&apos;t make it?</p>
               <p className="mb-3 mt-1 text-[13px] text-muted">Cancelling frees your seat for someone on the waitlist.</p>

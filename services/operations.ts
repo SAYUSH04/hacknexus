@@ -1,6 +1,7 @@
-import type { AnnouncementAudience, HelpRequestStatus, TaskStatus } from "@prisma/client";
+import type { AnnouncementAudience, HelpKind, HelpRequestStatus, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { HELP_GOES_TO } from "@/lib/duties";
 import { badRequest, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { notify } from "./notifications";
@@ -144,19 +145,21 @@ export async function listTasks(hackathonId: string) {
 
 // ── Help requests ─────────────────────────────────────────────────────
 
-export async function createHelpRequest(user: CurrentUser, hackathonId: string, input: { title: string; description: string; location?: string | null }) {
+export async function createHelpRequest(user: CurrentUser, hackathonId: string, input: { title: string; description: string; location?: string | null; kind: HelpKind }) {
   const reg = await prisma.registration.findUnique({ where: { hackathonId_userId: { hackathonId, userId: user.id } } });
   if (!reg || reg.status !== "APPROVED") throw forbidden("Only approved participants can request help.");
   const team = await prisma.teamMember.findFirst({ where: { userId: user.id, hackathonId }, select: { teamId: true } });
   const req = await prisma.helpRequest.create({
     data: { ...input, hackathonId, requesterId: user.id, teamId: team?.teamId ?? null },
   });
-  const volunteers = await prisma.eventStaff.findMany({ where: { hackathonId, role: "VOLUNTEER" }, select: { userId: true } });
-  await notify(volunteers.map((v) => v.userId), {
+  const volunteers = await prisma.eventStaff.findMany({ where: { hackathonId, role: "VOLUNTEER" }, select: { userId: true, duty: true } });
+  const onDuty = volunteers.filter((v) => !v.duty || HELP_GOES_TO[input.kind].includes(v.duty));
+  // Nobody with the right duty: everyone hears about it, so no request goes unseen.
+  await notify((onDuty.length ? onDuty : volunteers).map((v) => v.userId), {
     type: "VOLUNTEER",
-    title: `Help needed: ${input.title}`,
+    title: `${input.kind === "TECHNICAL" ? "Technical help" : "Help"} needed: ${input.title}`,
     body: input.location ? `At ${input.location}` : undefined,
-    link: "/volunteer",
+    link: `/volunteer/${hackathonId}`,
   });
   return req;
 }
