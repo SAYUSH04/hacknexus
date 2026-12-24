@@ -220,6 +220,7 @@ model User {
   perksHandedOut       PerkRedemption[]     @relation("PerkRecorder")
   pushSubscriptions    PushSubscription[]
   rubricPresets        RubricPreset[]
+  scoreSheets          ScoreSheet[]
 }
 
 model PasswordResetToken {
@@ -303,6 +304,7 @@ model Hackathon {
   perks              Perk[]
   perkRedemptions    PerkRedemption[]
   formImport         FormImport?
+  scoreSheetBatches  ScoreSheetBatch[]
 
   @@index([status, startsAt])
 }
@@ -422,6 +424,7 @@ model Team {
   mentorSessions MentorSession[]
   mentorRequests MentorRequest[]
   reminders      SubmissionReminder[]
+  scoreSheets    ScoreSheet[]
 
   @@unique([hackathonId, name])
   @@unique([hackathonId, importKey])
@@ -1024,4 +1027,51 @@ model AppSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// ───────────────────────── Paper judging sheets ──────────────────────
+
+enum ScoreSheetStatus {
+  PRINTED
+  CONFIRMED
+}
+
+/// One print run of paper score sheets. The categories are kept as printed,
+/// so a sheet can still be read (or refused) after the event's rubric changes.
+model ScoreSheetBatch {
+  id          String   @id @default(cuid())
+  hackathonId String
+  /// Date printed on the sheets, as typed (e.g. "26 December 2026").
+  dateText    String
+  /// [{ name, description, weight, maxScore }] in printed order.
+  criteria    Json
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  hackathon Hackathon    @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  sheets    ScoreSheet[]
+
+  @@index([hackathonId, createdAt])
+}
+
+/// One page: one judge's marks for one team. `code` is in its QR code.
+model ScoreSheet {
+  id            String           @id @default(cuid())
+  code          String           @unique
+  batchId       String
+  teamId        String
+  judgeId       String
+  status        ScoreSheetStatus @default(PRINTED)
+  /// Photo of the filled sheet (a StoredFile only admins can open).
+  imageFileId   String?
+  confirmedById String?
+  confirmedAt   DateTime?
+
+  batch ScoreSheetBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  team  Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  judge User            @relation(fields: [judgeId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, teamId, judgeId])
+  @@index([teamId, judgeId])
+  @@index([judgeId])
 }

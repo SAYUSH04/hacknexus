@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Award, BadgeCheck, Bell, Building2, Compass, Gavel, GraduationCap, LayoutGrid, Megaphone, ScanLine, ScrollText, Ticket, Trophy, User, Users, X,
+  Award, BadgeCheck, Printer, Bell, Building2, Compass, Gavel, GraduationCap, LayoutGrid, Megaphone, ScanLine, ScrollText, Ticket, Trophy, User, Users, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/common/logo";
@@ -12,7 +12,7 @@ import type { NavGroup } from "./nav";
 
 const ICONS = {
   layout: LayoutGrid, trophy: Trophy, users: Users, megaphone: Megaphone, scroll: ScrollText, gavel: Gavel,
-  scan: ScanLine, compass: Compass, bell: Bell, user: User, ticket: Ticket, award: Award, building: Building2, graduation: GraduationCap, badge: BadgeCheck,
+  scan: ScanLine, compass: Compass, bell: Bell, user: User, ticket: Ticket, award: Award, building: Building2, graduation: GraduationCap, badge: BadgeCheck, printer: Printer,
 } as const;
 
 export function Sidebar({ groups, open, onClose, roleLabel }: { groups: NavGroup[]; open: boolean; onClose: () => void; roleLabel: string }) {

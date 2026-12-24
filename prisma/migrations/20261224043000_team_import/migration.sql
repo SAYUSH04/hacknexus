@@ -1,7 +1,7 @@
 -- Registering teams from a Google Form. Only adds columns and one table; existing teams are unchanged.
 -- AlterTable
-ALTER TABLE "public"."Registration" ADD COLUMN     "formAnswers" JSONB,
-ADD COLUMN     "phone" TEXT;
+ALTER TABLE "public"."Registration" ADD COLUMN IF NOT EXISTS "formAnswers" JSONB,
+ADD COLUMN IF NOT EXISTS "phone" TEXT;
 
 -- AlterTable
 ALTER TABLE "public"."Team" ADD COLUMN     "importKey" TEXT,
