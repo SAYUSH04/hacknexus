@@ -92,6 +92,9 @@ const RULES: Rule[] = [
     { mood: "work", text: "Drop in photos or a scanned PDF. I read the ticks, you check them before they count." },
     { mood: "think", text: "Best photos: the whole page flat, all four corner squares showing." },
   ] },
+  { match: /^\/admin\/backups$/, tips: [
+    { mood: "work", text: "Start this on a laptop that stays plugged in, and I'll save a fresh copy every 10 minutes." },
+  ] },
   { match: /^\/admin\/score-sheets$/, tips: [
     { mood: "wave", text: "Tell me the hackathon ID and what to score. I'll make the paper sheets." },
   ] },

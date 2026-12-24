@@ -98,6 +98,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 - [ ] As a team leader: create a join link, open it in another browser and join with a new account
 - [ ] Read `/privacy`, `/terms` and `/code-of-conduct` and change anything that isn't true for your event
 - [ ] On the volunteer desk, turn on airplane mode, scan a pass, then go back online and check it syncs
+- [ ] Set up the backup sites and load a backup into the spare one (`docs/BACKUPS.md`)
 - [ ] Try it on a phone (layout is responsive)
 
 ---
@@ -127,6 +128,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Urgent announcements + Web Push | `services/operations.ts`, `lib/push.ts`, `app/api/push`, `components/pwa/UrgentAlert.tsx` |
 | Rubric presets + automatic tie-breaks | `lib/rubrics.ts`, `services/rubrics.ts`, `computeLeaderboard` in `services/judging.ts` |
 | One-click Excel backup | `services/backup.ts`, `lib/xlsx.ts`, `app/api/hackathons/[id]/backup` |
+| Full backups, restore and backup sites | `docs/BACKUPS.md`, `services/full-backup.ts`, `lib/backup-file.ts`, `components/backup/*`, `app/restore`, `render.yaml` |
 | Install on phone (PWA, offline pages) | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `app/offline` |
 | Sign-up questions, join links, extra time | `lib/registration-questions.ts`, `services/teams.ts`, `app/(public)/join/[code]`, `components/admin/ExtraTime.tsx` |
 | Privacy, terms, code of conduct | `app/(public)/privacy`, `/terms`, `/code-of-conduct` |

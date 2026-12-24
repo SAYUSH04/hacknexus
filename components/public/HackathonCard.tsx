@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, MapPin, Users } from "lucide-react";
 import { PhaseBadge } from "@/components/common/status";
 import { DateTime } from "@/components/common/date-time";
-import { humanize, safeUrl } from "@/lib/utils";
+import { humanize, fileHref } from "@/lib/utils";
 import type { HackathonWithCounts } from "@/services/hackathons";
 
 const PASTELS = ["var(--color-brand-soft)", "var(--color-pink)", "var(--color-mint)", "var(--color-butter)", "var(--color-peach)", "var(--color-lilac)"];
@@ -13,7 +13,7 @@ function hashOf(s: string) {
 }
 
 export function HackathonCard({ h }: { h: HackathonWithCounts }) {
-  const banner = safeUrl(h.bannerUrl);
+  const banner = fileHref(h.bannerUrl);
   return (
     <Link href={`/hackathons/${h.slug}`} className="group flex flex-col overflow-hidden rounded-lg border-[1.5px] border-frame/85 bg-surface shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop">
       <div className="relative h-32 overflow-hidden border-b-[1.5px] border-frame/85 bg-sunken">
