@@ -21,6 +21,15 @@ import { generatedLogin, HOLDS_SEAT, importableEvent } from "./team-import";
 
 const TEMP_BCRYPT_ROUNDS = 10;
 
+/**
+ * True while a team lead is still called "Team 07 lead", because the organisers
+ * had no name when they made the login. It would end up on the certificate, so
+ * the first sign-in asks for the real one.
+ */
+export async function hasStandInName(user: { id: string; name: string }) {
+  return / lead$/.test(user.name) && (await prisma.team.count({ where: { leaderId: user.id, oneLogin: true } })) > 0;
+}
+
 async function assertSeats(tx: Prisma.TransactionClient, h: { id: string; maxParticipants: number | null }, needed: number, full: string) {
   if (h.maxParticipants == null) return;
   const taken = await tx.registration.count({ where: { hackathonId: h.id, status: { in: HOLDS_SEAT } } });

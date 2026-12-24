@@ -9,6 +9,7 @@ import { hashToken, newToken } from "@/lib/codes";
 import type { RegisterInput } from "@/lib/validations/auth";
 import type { z } from "zod";
 import type { profileSchema, adminUserUpdateSchema } from "@/lib/validations/user";
+import { hasStandInName } from "./team-logins";
 import { notify } from "./notifications";
 
 const BCRYPT_ROUNDS = 12;
@@ -60,14 +61,16 @@ export async function updateProfile(userId: string, input: z.infer<typeof profil
   return prisma.user.update({ where: { id: userId }, data: { ...input, skills, interests }, select: publicUserSelect });
 }
 
-export async function changePassword(userId: string, current: string, next: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
+export async function changePassword(userId: string, current: string, next: string, name?: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, password: true, mustChangePassword: true } });
   if (!user) throw notFound();
   if (!(await bcrypt.compare(current, user.password))) throw badRequest("Current password is incorrect.");
+  const nameNeeded = user.mustChangePassword && (await hasStandInName(user));
+  if (nameNeeded && !name) throw badRequest("Enter your full name.");
   await assertNotLeaked(next);
   await prisma.user.update({
     where: { id: userId },
-    data: { password: await bcrypt.hash(next, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false },
+    data: { password: await bcrypt.hash(next, BCRYPT_ROUNDS), passwordChangedAt: new Date(), mustChangePassword: false, ...(nameNeeded ? { name } : {}) },
   });
   await tellPasswordChanged(userId);
 }

@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { api } from "@/lib/client";
 
 /** First sign-in with a temporary password: choose your own, then carry on signed in. */
-export function SetPasswordForm({ email }: { email: string }) {
+export function SetPasswordForm({ email, askName }: { email: string; askName: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export function SetPasswordForm({ email }: { email: string }) {
         setError(null);
         setBusy(true);
         try {
-          await api("/api/me/password", { body: { currentPassword: f.get("currentPassword"), newPassword: next } });
+          await api("/api/me/password", { body: { currentPassword: f.get("currentPassword"), newPassword: next, ...(askName ? { name: f.get("name") } : {}) } });
         } catch (err) {
           setBusy(false);
           return setError((err as Error).message);
@@ -36,6 +36,11 @@ export function SetPasswordForm({ email }: { email: string }) {
         router.refresh();
       }}
     >
+      {askName && (
+        <Field label="Your full name" htmlFor="name" hint="As it should be on your certificate.">
+          <Input id="name" name="name" autoComplete="name" required minLength={2} maxLength={80} />
+        </Field>
+      )}
       <Field label="Temporary password" htmlFor="currentPassword" hint="The one you were given with your login.">
         <Input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required />
       </Field>

@@ -32,6 +32,7 @@ const NEW_PASSWORD = "Crew-pass-2026";
   const firstLogin = async (slip, viewport) => {
     const s = await login(slip.email, slip.password, viewport);
     await s.page.waitForURL("**/set-password", { timeout: 15000 });
+    if (/^Team \d+ lead$/.test(slip.name)) await s.page.fill("#name", `Lead of ${slip.note}`);
     await s.page.fill("#currentPassword", slip.password); await s.page.fill("#newPassword", NEW_PASSWORD); await s.page.fill("#confirm", NEW_PASSWORD);
     await s.page.getByRole("button", { name: "Save and continue" }).click();
     await s.page.waitForURL("**/dashboard", { timeout: 15000 });

@@ -75,7 +75,7 @@ export function PublishResults({ hackathonId, published, rows }: { hackathonId: 
       </div>
       <div className="space-y-2">
         <p className="text-[13px] font-medium text-ink-2">Awards (leave blank for none)</p>
-        {rows.slice(0, 8).map((r) => (
+        {rows.slice(0, 30).map((r) => (
           <div key={r.submissionId} className="grid grid-cols-[32px_1fr_180px] items-center gap-2 text-sm">
             <span className="font-mono text-muted tabular">#{r.rank}</span>
             <span className="truncate">{r.title}</span>

@@ -40,6 +40,8 @@ export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Current password is required."),
     newPassword: passwordSchema,
+    /** Asked at the first sign-in of a team lead whose login was made without a name. */
+    name: registerSchema.shape.name.optional(),
   })
   .refine((d) => d.currentPassword !== d.newPassword, {
     message: "New password must be different from the current one.",

@@ -25,6 +25,7 @@ export function nexiSay(mood: NexiMood, text: string) {
  * Nexi in the corner of every page: floats, does a little trick now and then,
  * gives a tip for the page you're on (once per visit, then on tap), and reacts
  * when something succeeds or fails. Can be tucked away; remembered per device.
+ * On phones it stays off pages with a save bar at the bottom, so it never covers the buttons.
  */
 export function NexiGuide({ role }: { role?: string }) {
   const pathname = usePathname() ?? "/";
@@ -154,7 +155,7 @@ export function NexiGuide({ role }: { role?: string }) {
   const total = tips.length;
   return (
     <div
-      className="pointer-events-none fixed bottom-3 right-3 z-40 flex flex-col items-end sm:bottom-5 sm:right-5 print:hidden"
+      className="pointer-events-none fixed bottom-3 right-3 z-40 flex flex-col items-end sm:bottom-5 sm:right-5 max-lg:[body:has([data-bottom-bar])_&]:hidden lg:[body:has([data-bottom-bar])_&]:bottom-32 print:hidden"
       onPointerEnter={() => { hovering.current = true; }}
       onPointerLeave={() => { hovering.current = false; }}
     >

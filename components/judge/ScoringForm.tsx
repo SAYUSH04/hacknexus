@@ -52,7 +52,7 @@ export function ScoringForm({ assignmentId, criteria, initialScores, initialComm
       <Field label={shareFeedback ? "Feedback for the team" : "Comments"} htmlFor="comments" hint={shareFeedback ? "The team can read this after results are out, without your name. Be specific and kind." : "Only organisers can see this."}>
         <Textarea id="comments" value={comments} onChange={(e) => setComments(e.target.value)} rows={4} disabled={locked} maxLength={4000} />
       </Field>
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface/95 px-4 py-3 shadow-pop backdrop-blur">
+      <div data-bottom-bar className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface/95 px-4 py-3 shadow-pop backdrop-blur">
         <p className="text-sm">Weighted score <span className="ml-1 font-mono text-lg font-semibold tabular">{total.toFixed(1)}</span><span className="text-faint">/100</span></p>
         {!locked && (
           <div className="flex gap-2">

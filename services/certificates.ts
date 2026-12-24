@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
-import type { CertificateType } from "@prisma/client";
+import type { CertificateType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { badRequest, notFound } from "@/lib/errors";
@@ -85,12 +85,31 @@ export async function verifyCertificate(code: string) {
   return c;
 }
 
-export async function listMyCertificates(userId: string) {
-  return prisma.certificate.findMany({
-    where: { userId, revokedAt: null },
-    orderBy: { issuedAt: "desc" },
-    include: { hackathon: { select: { title: true, slug: true } } },
+/**
+ * Whose certificates someone may download: their own, and on a one-login team
+ * they lead, those of teammates without a login. Someone who signs in for
+ * themselves keeps theirs to themselves, like their pass.
+ */
+async function certificatesOpenTo(userId: string): Promise<Prisma.CertificateWhereInput> {
+  const teams = await prisma.team.findMany({
+    where: { leaderId: userId, oneLogin: true },
+    select: { hackathonId: true, members: { where: { user: { mustChangePassword: true } }, select: { userId: true } } },
   });
+  return { OR: [{ userId }, ...teams.map((t) => ({ hackathonId: t.hackathonId, userId: { in: t.members.map((m) => m.userId) } }))] };
+}
+
+export async function canDownloadCertificate(userId: string, code: string) {
+  return (await prisma.certificate.count({ where: { AND: [{ code }, await certificatesOpenTo(userId)] } })) > 0;
+}
+
+/** Their own first, then the teammates' they look after. */
+export async function listMyCertificates(userId: string) {
+  const all = await prisma.certificate.findMany({
+    where: { AND: [{ revokedAt: null }, await certificatesOpenTo(userId)] },
+    orderBy: [{ user: { name: "asc" } }, { issuedAt: "desc" }],
+    include: { hackathon: { select: { title: true, slug: true } }, user: { select: { name: true } } },
+  });
+  return { mine: all.filter((c) => c.userId === userId), team: all.filter((c) => c.userId !== userId) };
 }
 
 function hexToRgb(hex: string) {

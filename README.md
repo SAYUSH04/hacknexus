@@ -158,6 +158,7 @@ Five extras are built but hidden to keep the site simple. To show some again, se
 | `npm run make-admin -- email` | Promote an account to admin |
 | `npm run reset-two-step -- email` | Turn off two-step sign-in for a locked-out admin |
 | `npm run test:e2e` | End-to-end tests (needs a seeded DB and `npm start` running; see below) |
+| `npm run test:event` | One whole hackathon, from sign-ups to certificates and a restore, on phone screens (server started with `RESTORE_KEY`) |
 
 ### Tests
 
