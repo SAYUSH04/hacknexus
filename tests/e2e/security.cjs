@@ -258,7 +258,10 @@ const PUBLIC = new Set([
   {
     const v = await as(demo("volunteer2"));
     const desk = () => v.get(`/api/hackathons/${LIVE}/desk/search?q=participant`);
-    ok((await desk()).status === 200, "volunteer can search the desk");
+    const found = await desk();
+    ok(found.status === 200 && found.json.results.length > 0, "volunteer can search the desk");
+    ok(found.json.results.every((r) => r.email.includes("…")), "volunteers see shortened emails, not everyone's address");
+    ok((await admin.get(`/api/hackathons/${LIVE}/desk/search?q=participant`)).json.results.every((r) => /^[^…]+@/.test(r.email)), "admins see them in full");
     sql(`update "User" set role='PARTICIPANT' where email='${demo("volunteer2")}'`);
     ok((await desk()).status === 403, "desk closes the moment the volunteer role is removed");
     sql(`update "User" set "isActive"=false where email='${demo("volunteer2")}'`);
@@ -267,6 +270,20 @@ const PUBLIC = new Set([
     ok((await v.get(`/api/hackathons/${sql(`select id from "Hackathon" where slug='greenstack-2027'`)}/desk/search?q=participant`)).status === 403, "volunteers can't search an event they aren't on");
     const s = await as(demo("sponsor1"));
     ok((await s.get(`/api/hackathons/${DONE}/talent`)).status === 403, "sponsors can't export people from an event they don't sponsor");
+  }
+
+  // ── 7b. A project judged on paper that its team never submitted ───────
+  {
+    const id = sql(`select r."submissionId" from "ResultEntry" r where r."hackathonId"='${DONE}' order by r.rank limit 1`);
+    const [title, team] = sql(`select s.title || '|' || t.name from "Submission" s join "Team" t on t.id=s."teamId" where s.id='${id}'`).split("|");
+    const slug = sql(`select slug from "Hackathon" where id='${DONE}'`);
+    const results = async () => (await anon.get(`/hackathons/${slug}/results`)).text;
+    sql(`update "Submission" set "githubUrl"='https://github.com/example/secret-draft' where id='${id}'`);
+    ok((await results()).includes("secret-draft"), "public results link to a submitted project");
+    sql(`update "Submission" set "submittedAt"=null where id='${id}'`);
+    const text = await results();
+    ok(!text.includes("secret-draft") && !text.includes(title) && text.includes(team), "a draft only judged on paper is listed by team name, without its links");
+    sql(`update "Submission" set "submittedAt"=now() - interval '28 days' where id='${id}'`);
   }
 
   // ── 8. Accounts and requests ─────────────────────────────────────────
@@ -288,7 +305,7 @@ const PUBLIC = new Set([
   {
     const { launch } = require("./_helpers.cjs");
     const browser = await launch();
-    for (const [target, expected] of [["/\\evil.example/x", "/dashboard"], ["//evil.example", "/dashboard"], ["/\t/evil.example", "/dashboard"], ["/profile", "/profile"]]) {
+    for (const [target, expected] of [["/\\evil.example/x", "/dashboard"], ["//evil.example", "/dashboard"], ["/\t/evil.example", "/dashboard"], ["/.//evil.example/dashboard", "/evil.example/dashboard"], ["/profile", "/profile"]]) {
       const page = await (await browser.newContext()).newPage();
       let left = false;
       page.on("request", (q) => { if (q.url().includes("evil.example")) left = left || new URL(q.url()).hostname === "evil.example"; });

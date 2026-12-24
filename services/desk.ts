@@ -8,11 +8,21 @@ import type { CurrentUser } from "@/lib/auth/session";
 import { eventLock, locked } from "@/lib/tx";
 import { notify } from "./notifications";
 import { recordAttendance } from "./attendance";
+import { isGeneratedLogin } from "./staff-accounts";
 
 const HOLDS_SEAT: RegistrationStatus[] = ["PENDING", "APPROVED"];
 
-/** Help-desk search by name, email or team, for people who can't show their QR pass. */
-export async function searchAttendees(hackathonId: string, rawQ: string) {
+/** "priya.nair@gmail.com" → "pri…@gmail.com": enough to tell two people with the same name apart. */
+function maskEmail(email: string) {
+  const [name = "", domain = ""] = email.split("@");
+  return `${name.slice(0, Math.min(3, Math.floor(name.length / 2)))}…@${domain}`;
+}
+
+/**
+ * Help-desk search by name, email or team, for people who can't show their QR
+ * pass. Volunteers can search by email but only admins see addresses in full.
+ */
+export async function searchAttendees(viewer: CurrentUser, hackathonId: string, rawQ: string) {
   const q = rawQ.trim().slice(0, 80);
   if (q.length < 2) return [];
   const regs = await prisma.registration.findMany({
@@ -40,7 +50,7 @@ export async function searchAttendees(hackathonId: string, rawQ: string) {
     registrationId: r.id,
     status: r.status,
     name: r.user.name,
-    email: r.user.email,
+    email: viewer.role === "ADMIN" || isGeneratedLogin(r.user.email) ? r.user.email : maskEmail(r.user.email),
     organization: r.user.organization,
     team: r.user.teamMemberships[0]?.team.name ?? null,
     isInside: r.attendance[0]?.type === "CHECK_IN",
