@@ -17,7 +17,7 @@
     "reset-two-step": "tsx scripts/reset-two-step.ts",
     "vercel-build": "node scripts/vercel-build.mjs",
     "test:rehearsal": "node tests/e2e/rehearsal.cjs",
-    "test:e2e": "node tests/e2e/core.cjs && node tests/e2e/api.cjs && npm run db:seed && node tests/e2e/features.cjs && npm run db:seed && node tests/e2e/staff.cjs && npm run db:seed && node tests/e2e/eventday.cjs && npm run db:seed && node tests/e2e/security.cjs"
+    "test:e2e": "node tests/e2e/core.cjs && node tests/e2e/api.cjs && npm run db:seed && node tests/e2e/features.cjs && npm run db:seed && node tests/e2e/staff.cjs && npm run db:seed && node tests/e2e/eventday.cjs && npm run db:seed && node tests/e2e/security.cjs && npm run db:seed && node tests/e2e/team-import.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

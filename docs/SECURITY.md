@@ -18,7 +18,8 @@
 | Reset tokens | 32 random bytes, only a SHA-256 hash stored, single use, 30-minute expiry |
 | Uploads | Size limits; file type detected from the file's bytes (not the browser's claim); only PNG/JPEG/WebP/PDF; served with `nosniff` and a sandboxing CSP. Screenshots and documents open only for the uploader, their team, the event's judges once submitted, and admins (`services/files.ts`), so they are kept in PostgreSQL even when Cloudinary is set up; only public banners go to Cloudinary. 60 MB per person. |
 | Team privacy | Other teams' pages, submissions, files, mentor bookings and requests are refused on the server and never sent to the browser. Judges see a project once it's submitted. Invites give one answer whether or not the person exists, is registered or is on a team. |
-| Secrets in queries | Password hashes and projector keys are left out of every query unless selected by name (`omit` in `lib/prisma.ts`) |
+| Google Form imports | Admins only. The uploaded sheet isn't stored. Phone numbers and extra answers are kept on the registration and shown only to admins. A linked sheet is fetched only from Google's own addresses, with size and time limits. Login slips never reset anyone who has chosen a password, and an account's email can't be changed after its owner signs in. |
+| Secrets in queries | Password hashes, projector keys, and imported phone numbers and form answers are left out of every query unless selected by name (`omit` in `lib/prisma.ts`) |
 | Tests | `tests/e2e/security.cjs` calls every API method signed out and every admin one as each other role, opens every admin page with the layout skipped, and tries another team's data with real ids. A new public route fails CI until it is added to the list there. |
 | Exports | CSV cells beginning with `= + - @` are escaped to prevent formula injection |
 | Certificates | Verification page shows no email or private data; PDFs downloadable only by the recipient or an admin |
@@ -32,6 +33,7 @@
 ## Known limits
 
 - Sign-up says when an email already has an account, so people aren't left stuck. It is rate limited.
+- Linking a Google Sheet for team import needs it shared as "Anyone with the link", so whoever has the link can read those details. Uploading the file avoids that; otherwise stop sharing the sheet after the event.
 - Links people paste (GitHub, Drive, YouTube) are only as private as they set them.
 - Two-step sign-in is up to each admin; nobody is forced to use it. The dashboard reminds admins who haven't.
 - `npm audit` lists 4 advisories in packages used by the Prisma command-line tool. It runs at build time on our own files and doesn't handle visitors' requests. The fix is a major Prisma upgrade, best done after the event.

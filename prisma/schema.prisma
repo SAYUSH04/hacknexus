@@ -302,6 +302,7 @@ model Hackathon {
   judgeConflicts     JudgeConflict[]
   perks              Perk[]
   perkRedemptions    PerkRedemption[]
+  formImport         FormImport?
 
   @@index([status, startsAt])
 }
@@ -377,6 +378,10 @@ model Registration {
   decidedById  String?
   decidedAt    DateTime?
   decisionNote String?
+  /// Phone number from the sign-up form. Organisers only.
+  phone        String?
+  /// Other answers from an imported Google Form: [{ q, a }]. Organisers only.
+  formAnswers  Json?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
@@ -400,6 +405,10 @@ model Team {
   leaderId          String
   trackId           String?
   lookingForMembers Boolean  @default(false)
+  /// Imported without a team name, so it still carries a stand-in like "Team 07".
+  needsName         Boolean  @default(false)
+  /// Fingerprint of the form response this team came from, so importing again skips it.
+  importKey         String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -415,6 +424,20 @@ model Team {
   reminders      SubmissionReminder[]
 
   @@unique([hackathonId, name])
+  @@unique([hackathonId, importKey])
+}
+
+/// The Google Sheet an event's form answers land in, and how its columns were matched.
+model FormImport {
+  hackathonId  String    @id
+  /// Anyone with this link may be able to read the answers, so it is only shown to admins.
+  sheetUrl     String?
+  /// Column heading → what it holds, remembered for the next import.
+  columns      Json?
+  lastImportAt DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  hackathon Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
 }
 
 model TeamMember {

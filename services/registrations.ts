@@ -210,6 +210,8 @@ export async function listRegistrations(
         : {}),
     },
     orderBy: { createdAt: "asc" },
+    // Admin pages and exports only.
+    omit: { phone: false },
     include: {
       user: {
         select: {

@@ -73,7 +73,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           )}
           {isLeader && !locked && (
             <Card>
-              <CardHeader><CardTitle>Team settings</CardTitle></CardHeader>
+              <CardHeader><div><CardTitle>Team settings</CardTitle>{team.needsName && <CardDescription>You were registered without a team name, so you&apos;re {team.name} for now. Choose your own below.</CardDescription>}</div></CardHeader>
               <CardContent>
                 <TeamSettingsForm teamId={team.id} tracks={tracks} initial={{ name: team.name, description: team.description, trackId: team.trackId, lookingForMembers: team.lookingForMembers }} />
               </CardContent>
