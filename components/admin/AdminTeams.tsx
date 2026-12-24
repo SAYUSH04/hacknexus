@@ -18,29 +18,33 @@ import type { AdminTeam } from "@/services/team-import";
 
 type Track = { id: string; name: string };
 type Logins = { credentials: Credential[]; hackathon: { id: string; title: string; slug: string }; alreadyIn: number };
+type Who = "lead" | "everyone";
 type Member = AdminTeam["members"][number];
 
-export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membersOpen, deadline, closed, importButton }: { hackathonId: string; teams: AdminTeam[]; tracks: Track[]; minSize: number; maxSize: number; membersOpen: boolean; deadline: Date; closed: boolean; importButton: React.ReactNode }) {
+export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membersOpen, deadline, closed }: { hackathonId: string; teams: AdminTeam[]; tracks: Track[]; minSize: number; maxSize: number; membersOpen: boolean; deadline: Date; closed: boolean }) {
   const [q, setQ] = useState("");
   const [unnamedOnly, setUnnamedOnly] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [logins, setLogins] = useState<Logins | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const unnamed = teams.filter((t) => t.needsName).length;
   const words = q.trim().toLowerCase();
   const shown = teams.filter((t) => (!unnamedOnly || t.needsName) && (!words || [t.name, ...t.members.flatMap((m) => [m.name, m.email, m.phone ?? ""])].some((s) => s.toLowerCase().includes(words))));
+  // Who a new slip would go to: only the lead on a one-login team.
+  const slipFor = (t: AdminTeam, who?: Who) => t.members.filter((m) => m.editable && (m.isLeader || !(who ? who === "lead" : t.oneLogin)));
   const waiting = shown.filter((t) => t.members.some((m) => m.editable));
   const team = teams.find((t) => t.id === editing);
 
-  async function issueLogins(list: AdminTeam[]) {
-    const people = list.reduce((n, t) => n + t.members.filter((m) => m.editable).length, 0);
-    if (!confirm(`Make new passwords for ${pluralize(people, "person", "people")} who haven't signed in yet? Any slips you gave them before stop working.`)) return;
+  async function issueLogins(list: AdminTeam[], who?: Who) {
+    const people = list.reduce((n, t) => n + slipFor(t, who).length, 0);
+    if (!who && !confirm(`Make new passwords for ${pluralize(people, "person", "people")} who haven't signed in yet? Any slips you gave them before stop working.`)) return;
     const all: Logins = { credentials: [], hackathon: { id: hackathonId, title: "", slug: "" }, alreadyIn: 0 };
     try {
       // In small batches, because hashing passwords is slow on purpose.
       for (let i = 0; i < list.length; i += 10) {
         setProgress(`${i} of ${list.length}`);
-        const part = await api<Logins>(`/api/hackathons/${hackathonId}/team-import/logins`, { body: { teamIds: list.slice(i, i + 10).map((t) => t.id) } });
+        const part = await api<Logins>(`/api/hackathons/${hackathonId}/team-import/logins`, { body: { teamIds: list.slice(i, i + 10).map((t) => t.id), who } });
         all.credentials.push(...part.credentials);
         all.hackathon = part.hackathon;
       }
@@ -66,8 +70,7 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {waiting.length > 0 && <Button variant="outline" loading={progress !== null} onClick={() => issueLogins(waiting)}><KeyRound /> {progress ? `Making logins, ${progress}` : "Login slips"}</Button>}
-          {importButton}
+          {waiting.length > 0 && <Button variant="outline" loading={progress !== null} onClick={() => setChoosing(true)}><KeyRound /> {progress ? `Making logins, ${progress}` : "Login slips"}</Button>}
         </div>
       </div>
 
@@ -79,6 +82,7 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
               <TR key={t.id}>
                 <TD className="min-w-52">
                   {t.needsName ? <NameNow key={t.name} team={t} /> : <p className="font-medium">{t.name}</p>}
+                  {t.oneLogin && <Badge>One login</Badge>}
                   {t.lookingForMembers && <Badge tone="info">Looking for members</Badge>}
                 </TD>
                 <TD>
@@ -109,6 +113,21 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
             <TeamEditor team={team} tracks={tracks} maxSize={maxSize} membersOpen={membersOpen} onLogins={() => issueLogins([team])} />
           </DialogContent>
         )}
+      </Dialog>
+      <Dialog open={choosing} onOpenChange={setChoosing}>
+        <DialogContent title="Who gets a login?" description={`For ${pluralize(waiting.length, "team")}. New passwords go only to people who haven't signed in yet, and any slips you gave them before stop working.`}>
+          <div className="grid gap-3">
+            {([["lead", "One login per team", "Only the team lead signs in. They add teammates by name and show their passes at the desk."], ["everyone", "A login for every person", "Each member signs in with their own slip."]] as const).map(([who, label, hint]) => {
+              const n = waiting.reduce((sum, t) => sum + slipFor(t, who).length, 0);
+              return (
+                <button key={who} type="button" onClick={() => { setChoosing(false); void issueLogins(waiting, who); }} className="rounded-md border-[1.5px] border-line-strong bg-surface px-4 py-3 text-left transition-colors hover:border-frame hover:bg-brand-pastel">
+                  <span className="block text-sm font-bold">{label} <span className="font-normal text-muted">· {pluralize(n, "slip")}</span></span>
+                  <span className="block text-xs text-muted">{hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
       </Dialog>
       <Dialog open={!!logins} onOpenChange={(o) => !o && setLogins(null)}>
         {logins && (
@@ -200,7 +219,7 @@ function TeamEditor({ team, tracks, maxSize, membersOpen, onLogins }: { team: Ad
       )}
       <div className="flex flex-wrap gap-2">
         {!adding && team.members.length < maxSize && <Button variant="outline" onClick={() => setAdding(true)}><UserPlus /> Add a member</Button>}
-        {team.members.some((m) => m.editable) && <Button variant="outline" onClick={onLogins}><KeyRound /> Login slips for this team</Button>}
+        {team.members.some((m) => m.editable && (m.isLeader || !team.oneLogin)) && <Button variant="outline" onClick={onLogins}><KeyRound /> Login slips for this team</Button>}
       </div>
     </div>
   );

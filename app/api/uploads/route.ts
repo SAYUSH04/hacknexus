@@ -15,7 +15,7 @@ export const POST = route(async (req) => {
   if (purpose === "banner" && user.role !== "ADMIN") throw forbidden();
   const file = form.get("file");
   if (!(file instanceof File)) throw badRequest("No file attached.");
-  if (file.size > 8 * 1024 * 1024) throw badRequest("Files must be under 8 MB.");
+  if (file.size > 4 * 1024 * 1024) throw badRequest("Files must be under 4 MB. Link to bigger ones on Drive or GitHub instead.");
   const data = Buffer.from(await file.arrayBuffer());
   const mimeType = validateUpload(purpose, data);
   const { url } = await storeFile({ baseUrl: appUrl(req), ownerId: user.id, purpose, filename: file.name, mimeType, data });

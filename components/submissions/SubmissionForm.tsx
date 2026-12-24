@@ -100,7 +100,7 @@ export function SubmissionForm({
             <Field label={<span className="flex items-center justify-between">Screenshots <UploadButton purpose="screenshot" label="Upload image" onUploaded={(url) => append(shotsRef.current, url)} /></span>} htmlFor="screenshots" hint="One image link per line, up to 10. Images up to 4 MB.">
               <Textarea ref={shotsRef} id="screenshots" name="screenshots" rows={3} defaultValue={initial?.screenshots.join("\n")} />
             </Field>
-            <Field label={<span className="flex items-center justify-between">Supporting documents <UploadButton purpose="document" label="Upload file" onUploaded={(url) => append(docsRef.current, url)} /></span>} htmlFor="documents" hint="One link per line, up to 10. PDF or images up to 8 MB.">
+            <Field label={<span className="flex items-center justify-between">Supporting documents <UploadButton purpose="document" label="Upload file" onUploaded={(url) => append(docsRef.current, url)} /></span>} htmlFor="documents" hint="One link per line, up to 10. PDF or images up to 4 MB; link to bigger files on Drive.">
               <Textarea ref={docsRef} id="documents" name="documents" rows={3} defaultValue={initial?.documents.join("\n")} />
             </Field>
           </CardContent>

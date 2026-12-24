@@ -8,10 +8,11 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAction } from "@/hooks/use-action";
+import { DUTIES, DUTY_LABEL } from "@/lib/duties";
 import { cn } from "@/lib/utils";
 
 type StaffRole = "JUDGE" | "VOLUNTEER" | "MENTOR";
-export type Credential = { id: string; name: string; email: string; password: string; role: StaffRole | "PARTICIPANT"; team?: string };
+export type Credential = { id: string; name: string; email: string; password: string; role: StaffRole | "PARTICIPANT"; team?: string; duty?: string };
 type EventOption = { id: string; title: string; slug: string };
 
 const ROLES: { value: StaffRole; label: string; hint: string }[] = [
@@ -56,6 +57,7 @@ export function StaffAccountCreator({ events }: { events: EventOption[] }) {
         role,
         hackathonId: eventId || null,
         responsibilities: f.get("responsibilities") || null,
+        duty: f.get("duty") || null,
         ...(mode === "count" ? { count } : { people }),
       },
       success: `${total} account${total === 1 ? "" : "s"} created`,
@@ -113,8 +115,13 @@ export function StaffAccountCreator({ events }: { events: EventOption[] }) {
               {events.map((h) => <option key={h.id} value={h.id}>{h.title} (ID: {h.slug})</option>)}
             </Select>
           </Field>
-          <Field label="Duty or focus (optional)" htmlFor="sa-resp">
-            <Input id="sa-resp" name="responsibilities" maxLength={120} placeholder={role === "VOLUNTEER" ? "e.g. Registration desk" : role === "JUDGE" ? "e.g. AI track" : "e.g. Backend, pitching"} />
+          {role === "VOLUNTEER" && (
+            <Field label="Duty" htmlFor="sa-duty" hint="Decides what's first on their desk and which help requests alert them.">
+              <Select id="sa-duty" name="duty" defaultValue=""><option value="">No set duty</option>{DUTIES.map((d) => <option key={d} value={d}>{DUTY_LABEL[d]}</option>)}</Select>
+            </Field>
+          )}
+          <Field label={role === "VOLUNTEER" ? "Note (optional)" : "Focus (optional)"} htmlFor="sa-resp">
+            <Input id="sa-resp" name="responsibilities" maxLength={120} placeholder={role === "VOLUNTEER" ? "e.g. Evening shift" : role === "JUDGE" ? "e.g. AI track" : "e.g. Backend, pitching"} />
           </Field>
         </div>
 
@@ -135,12 +142,13 @@ export function StaffAccountCreator({ events }: { events: EventOption[] }) {
 export function CredentialSheet({ credentials, hackathon }: { credentials: Credential[]; hackathon: EventOption | null }) {
   const loginUrl = typeof window !== "undefined" ? `${window.location.origin}/login` : "/login";
   const text = credentials
-    .map((c) => `${c.name}${c.team ? ` (${c.team})` : ""}\nLogin: ${c.email}\nPassword: ${c.password}${hackathon && c.role === "JUDGE" ? `\nHackathon ID: ${hackathon.slug}` : ""}`)
+    .map((c) => `${c.name}${c.team ? ` (${c.team})` : ""}${c.duty ? ` (${c.duty})` : ""}\nLogin: ${c.email}\nPassword: ${c.password}${hackathon && c.role === "JUDGE" ? `\nHackathon ID: ${hackathon.slug}` : ""}`)
     .join("\n\n");
 
   function download() {
     const teams = credentials.some((c) => c.team);
-    const rows = [[...(teams ? ["Team"] : []), "Name", "Role", "Login email", "Temporary password", "Hackathon ID", "Sign in at"], ...credentials.map((c) => [...(teams ? [c.team ?? ""] : []), c.name, c.role, c.email, c.password, hackathon?.slug ?? "", loginUrl])];
+    const duties = credentials.some((c) => c.duty);
+    const rows = [[...(teams ? ["Team"] : []), "Name", "Role", ...(duties ? ["Duty"] : []), "Login email", "Temporary password", "Hackathon ID", "Sign in at"], ...credentials.map((c) => [...(teams ? [c.team ?? ""] : []), c.name, c.role, ...(duties ? [c.duty ?? ""] : []), c.email, c.password, hackathon?.slug ?? "", loginUrl])];
     const blob = new Blob(["\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -151,7 +159,7 @@ export function CredentialSheet({ credentials, hackathon }: { credentials: Crede
 
   function print() {
     const slips = credentials
-      .map((c) => `<div class="slip"><p class="role">HackNexus · ${esc(c.role.toLowerCase())}</p><h2>${esc(c.name)}</h2>${c.team ? `<p><span>Team</span><b>${esc(c.team)}</b></p>` : ""}
+      .map((c) => `<div class="slip"><p class="role">HackNexus · ${esc(c.role.toLowerCase())}</p><h2>${esc(c.name)}</h2>${c.team ? `<p><span>Team</span><b>${esc(c.team)}</b></p>` : ""}${c.duty ? `<p><span>Duty</span><b>${esc(c.duty)}</b></p>` : ""}
         <p><span>Sign in at</span><b>${esc(loginUrl)}</b></p><p><span>Login</span><b>${esc(c.email)}</b></p><p><span>Password</span><b class="pw">${esc(c.password)}</b></p>
         ${hackathon ? `<p><span>Hackathon ID</span><b>${esc(hackathon.slug)}</b></p>` : ""}<p class="note">You will be asked to choose your own password the first time you sign in.</p></div>`)
       .join("");
@@ -167,13 +175,13 @@ export function CredentialSheet({ credentials, hackathon }: { credentials: Crede
 
   return (
     <div className="space-y-4">
-      {hackathon && <p className="text-sm">{credentials[0]?.role === "PARTICIPANT" ? "For" : "Added to"} <b>{hackathon.title}</b>. {credentials[0]?.role === "PARTICIPANT" ? "The hackathon ID is" : "Judges type the hackathon ID"} <code className="rounded bg-butter px-1.5 py-0.5 font-mono font-semibold">{hackathon.slug}</code>{credentials[0]?.role === "PARTICIPANT" ? "." : " on their judging page."}</p>}
+      {hackathon && <p className="text-sm">{credentials[0]?.role === "PARTICIPANT" ? "For" : "Added to"} <b>{hackathon.title}</b>. {credentials[0]?.role === "JUDGE" ? "Judges type the hackathon ID" : "The hackathon ID is"} <code className="rounded bg-butter px-1.5 py-0.5 font-mono font-semibold">{hackathon.slug}</code>{credentials[0]?.role === "JUDGE" ? " on their judging page." : "."}</p>}
       <div className="max-h-[45vh] overflow-y-auto rounded-md border border-line">
         <table className="w-full text-[13px]">
           <thead className="sticky top-0 bg-sunken text-left text-xs text-muted"><tr><th className="px-3 py-2">Name</th><th className="px-3 py-2">Login</th><th className="px-3 py-2">Password</th></tr></thead>
           <tbody className="divide-y divide-line">
             {credentials.map((c) => (
-              <tr key={c.id}><td className="px-3 py-2 font-medium">{c.name}{c.team && <span className="block text-xs font-normal text-muted">{c.team}</span>}</td><td className="px-3 py-2 font-mono">{c.email}</td><td className="px-3 py-2 font-mono font-semibold">{c.password}</td></tr>
+              <tr key={c.id}><td className="px-3 py-2 font-medium">{c.name}{c.team && <span className="block text-xs font-normal text-muted">{c.team}</span>}{c.duty && <span className="block text-xs font-normal text-muted">{c.duty}</span>}</td><td className="px-3 py-2 font-mono">{c.email}</td><td className="px-3 py-2 font-mono font-semibold">{c.password}</td></tr>
             ))}
           </tbody>
         </table>

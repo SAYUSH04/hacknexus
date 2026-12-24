@@ -96,6 +96,10 @@ export async function cancelRegistration(user: CurrentUser, hackathonId: string)
   if (new Date() > reg.hackathon.endsAt) throw badRequest("This hackathon has already ended.");
 
   await locked(eventLock(hackathonId), async (tx) => {
+    // Cancelling would take the only login off the team, or delete the team with its project.
+    if (await tx.team.count({ where: { hackathonId, leaderId: user.id, oneLogin: true } })) {
+      throw badRequest("This login runs your whole team, so it can't cancel. Ask an organiser if your team can't come.");
+    }
     const done = await tx.registration.updateMany({ where: { id: reg.id, status: { not: "CANCELLED" } }, data: { status: "CANCELLED" } });
     if (!done.count) return;
     await leaveAllTeamsTx(tx, user.id, hackathonId);

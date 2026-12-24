@@ -2,12 +2,13 @@
 
 import { HandHelping } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/common/status";
 import { RelativeTime } from "@/components/common/date-time";
 import { EmptyState } from "@/components/common/page";
 import { useAction } from "@/hooks/use-action";
 
-type Req = { id: string; title: string; description: string; location: string | null; status: "OPEN" | "IN_PROGRESS" | "RESOLVED"; createdAt: string | Date; requester: { name: string }; team: { name: string } | null; assignee: { id: string; name: string } | null };
+type Req = { id: string; title: string; description: string; location: string | null; kind: "TECHNICAL" | "GENERAL"; status: "OPEN" | "IN_PROGRESS" | "RESOLVED"; createdAt: string | Date; requester: { name: string }; team: { name: string } | null; assignee: { id: string; name: string } | null };
 
 export function HelpQueue({ requests, meId }: { requests: Req[]; meId: string }) {
   const { run, busy } = useAction();
@@ -17,7 +18,7 @@ export function HelpQueue({ requests, meId }: { requests: Req[]; meId: string })
       {requests.map((r) => (
         <li key={r.id} className={`flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between ${r.status === "RESOLVED" ? "opacity-60" : ""}`}>
           <div className="min-w-0">
-            <div className="flex items-center gap-2"><p className="text-sm font-medium">{r.title}</p><StatusBadge status={r.status} /></div>
+            <div className="flex items-center gap-2"><p className="text-sm font-medium">{r.title}</p>{r.kind === "TECHNICAL" && <Badge tone="info">Technical</Badge>}<StatusBadge status={r.status} /></div>
             <p className="mt-0.5 text-[13px] text-ink-2">{r.description}</p>
             <p className="mt-1 text-xs text-muted">{r.requester.name}{r.team ? ` · ${r.team.name}` : ""}{r.location ? ` · 📍 ${r.location}` : ""} · <RelativeTime value={r.createdAt} />{r.assignee ? ` · ${r.assignee.name} on it` : ""}</p>
           </div>

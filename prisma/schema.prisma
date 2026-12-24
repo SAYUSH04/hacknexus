@@ -48,6 +48,18 @@ enum StaffRole {
   MENTOR
 }
 
+/// What a volunteer mainly looks after. None means a bit of everything.
+enum VolunteerDuty {
+  REGISTRATION
+  TECHNICAL
+  SUPPORT
+}
+
+enum HelpKind {
+  TECHNICAL
+  GENERAL
+}
+
 enum TeamRole {
   LEADER
   MEMBER
@@ -361,12 +373,14 @@ model JudgingCriterion {
 }
 
 model EventStaff {
-  id               String    @id @default(cuid())
+  id               String         @id @default(cuid())
   hackathonId      String
   userId           String
   role             StaffRole
   responsibilities String?
-  createdAt        DateTime  @default(now())
+  /// Volunteers only: decides which desk tools come first and which help requests reach them.
+  duty             VolunteerDuty?
+  createdAt        DateTime       @default(now())
 
   hackathon Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -408,23 +422,25 @@ model Registration {
 // ─────────────────────────────── Teams ───────────────────────────────
 
 model Team {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   hackathonId       String
   name              String
   description       String?
   leaderId          String
   trackId           String?
-  lookingForMembers Boolean  @default(false)
+  lookingForMembers Boolean   @default(false)
   /// Secret in the team's join link. Null when the leader hasn't made one or turned it off.
-  joinCode          String?  @unique
+  joinCode          String?   @unique
   /// This team may submit until then, even after the event's deadline.
   extendedUntil     DateTime?
   /// Imported without a team name, so it still carries a stand-in like "Team 07".
-  needsName         Boolean  @default(false)
+  needsName         Boolean   @default(false)
   /// Fingerprint of the form response this team came from, so importing again skips it.
   importKey         String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  /// The organisers gave this team one login, held by the leader, who lists teammates by name.
+  oneLogin          Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   hackathon      Hackathon            @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
   leader         User                 @relation("TeamLeader", fields: [leaderId], references: [id])
@@ -690,6 +706,7 @@ model HelpRequest {
   title       String
   description String
   location    String?
+  kind        HelpKind          @default(GENERAL)
   status      HelpRequestStatus @default(OPEN)
   assigneeId  String?
   resolvedAt  DateTime?

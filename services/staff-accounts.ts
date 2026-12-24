@@ -3,6 +3,7 @@ import type { Role, StaffRole } from "@prisma/client";
 import type { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
+import { DUTY_LABEL, type Duty } from "@/lib/duties";
 import { badRequest, conflict, forbidden, notFound } from "@/lib/errors";
 import { randomCode, tempPassword } from "@/lib/codes";
 import type { CurrentUser } from "@/lib/auth/session";
@@ -23,7 +24,7 @@ const TEMP_BCRYPT_ROUNDS = 10;
 const STAFF_ROLES: StaffRole[] = ["JUDGE", "VOLUNTEER", "MENTOR"];
 const LABEL: Record<StaffRole, string> = { JUDGE: "Judge", VOLUNTEER: "Volunteer", MENTOR: "Mentor" };
 
-export type IssuedCredential = { id: string; name: string; email: string; password: string; role: StaffRole };
+export type IssuedCredential = { id: string; name: string; email: string; password: string; role: StaffRole; duty?: string };
 
 /**
  * Creates judge / volunteer / mentor accounts in one go and, optionally, adds
@@ -37,11 +38,12 @@ export async function createStaffAccounts(actor: CurrentUser, input: z.infer<typ
   if (input.hackathonId && !hackathon) throw notFound("Hackathon not found.");
 
   const prefix = input.role.toLowerCase();
-  const planned: { name: string; email: string | null }[] = input.people?.length
-    ? input.people.map((p) => ({ name: p.name, email: p.email || null }))
+  const dutyOf = (own?: Duty | null) => (input.role === "VOLUNTEER" ? (own ?? input.duty ?? null) : null);
+  const planned: { name: string; email: string | null; duty: Duty | null }[] = input.people?.length
+    ? input.people.map((p) => ({ name: p.name, email: p.email || null, duty: dutyOf(p.duty) }))
     : await (async () => {
         const existing = await prisma.user.count({ where: { role: input.role, email: { endsWith: `@${GENERATED_LOGIN_DOMAIN}` } } });
-        return Array.from({ length: input.count ?? 0 }, (_, i) => ({ name: `${LABEL[input.role]} ${String(existing + i + 1).padStart(2, "0")}`, email: null }));
+        return Array.from({ length: input.count ?? 0 }, (_, i) => ({ name: `${LABEL[input.role]} ${String(existing + i + 1).padStart(2, "0")}`, email: null, duty: dutyOf() }));
       })();
 
   // Typed emails must be new and not repeated in the list.
@@ -70,7 +72,7 @@ export async function createStaffAccounts(actor: CurrentUser, input: z.infer<typ
   const issued = await Promise.all(
     planned.map(async (p) => {
       const password = tempPassword();
-      return { name: p.name, email: p.email!, password, hash: await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS) };
+      return { name: p.name, email: p.email!, duty: p.duty, password, hash: await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS) };
     }),
   );
 
@@ -80,8 +82,9 @@ export async function createStaffAccounts(actor: CurrentUser, input: z.infer<typ
       select: { id: true, email: true },
     });
     if (hackathon) {
+      const dutyByEmail = new Map(issued.map((i) => [i.email, i.duty]));
       await tx.eventStaff.createMany({
-        data: users.map((u) => ({ hackathonId: hackathon.id, userId: u.id, role: input.role, responsibilities: input.responsibilities ?? null })),
+        data: users.map((u) => ({ hackathonId: hackathon.id, userId: u.id, role: input.role, responsibilities: input.responsibilities ?? null, duty: dutyByEmail.get(u.email) ?? null })),
         skipDuplicates: true,
       });
     }
@@ -104,7 +107,7 @@ export async function createStaffAccounts(actor: CurrentUser, input: z.infer<typ
     emails: created.map((u) => u.email),
   });
 
-  const credentials: IssuedCredential[] = issued.map((i) => ({ id: idByEmail.get(i.email)!, name: i.name, email: i.email, password: i.password, role: input.role }));
+  const credentials: IssuedCredential[] = issued.map((i) => ({ id: idByEmail.get(i.email)!, name: i.name, email: i.email, password: i.password, role: input.role, ...(i.duty ? { duty: DUTY_LABEL[i.duty] } : {}) }));
   return { credentials, hackathon };
 }
 

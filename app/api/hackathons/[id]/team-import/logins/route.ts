@@ -9,6 +9,6 @@ export const POST = route<{ params: Promise<{ id: string }> }>(async (req, { par
   const admin = await apiRole("ADMIN");
   await rateLimit(`team-logins:${admin.id}`, 200, 60 * 60_000);
   const { id } = await params;
-  const { teamIds } = await parseBody(req, teamLoginsSchema);
-  return ok(await issueTeamLogins(admin, id, teamIds), 201);
+  const { teamIds, who } = await parseBody(req, teamLoginsSchema);
+  return ok(await issueTeamLogins(admin, id, teamIds, who), 201);
 });

@@ -4,11 +4,12 @@ import { Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/misc";
+import { DUTIES, DUTY_LABEL, type Duty } from "@/lib/duties";
 import { extras } from "@/lib/features";
 import { useAction } from "@/hooks/use-action";
 
 type StaffRole = "JUDGE" | "VOLUNTEER" | "MENTOR";
-type Staff = { id: string; role: StaffRole; responsibilities: string | null; user: { name: string; email: string } };
+type Staff = { id: string; role: StaffRole; responsibilities: string | null; duty: Duty | null; user: { name: string; email: string } };
 const NOUN: Record<StaffRole, [string, string]> = { JUDGE: ["judge", "judges"], VOLUNTEER: ["volunteer", "volunteers"], MENTOR: ["mentor", "mentors"] };
 const HINT: Record<StaffRole, string> = { JUDGE: "Focus area (optional)", VOLUNTEER: "e.g. Registration desk", MENTOR: "Expertise, e.g. ML, pitching" };
 
@@ -25,6 +26,12 @@ export function StaffManager({ hackathonId, staff, role }: { hackathonId: string
               <Avatar name={s.user.name} size="sm" />
               <div className="min-w-0"><p className="text-sm font-medium">{s.user.name}</p><p className="truncate text-xs text-muted">{s.user.email}{s.responsibilities ? ` · ${s.responsibilities}` : ""}</p></div>
             </div>
+            {role === "VOLUNTEER" && (
+              <Select key={s.duty ?? ""} defaultValue={s.duty ?? ""} disabled={busy} className="ml-auto h-8 w-40 shrink-0 text-[13px]" aria-label={`Duty of ${s.user.name}`} onChange={(e) => run(`/api/hackathons/${hackathonId}/staff/${s.id}`, { method: "PATCH", body: { duty: e.target.value || null }, success: "Duty changed" })}>
+                <option value="">No set duty</option>
+                {DUTIES.map((d) => <option key={d} value={d}>{DUTY_LABEL[d]}</option>)}
+              </Select>
+            )}
             <Button size="icon-sm" variant="ghost" aria-label={`Remove ${s.user.name}`} disabled={busy} onClick={() => confirm(`Remove ${s.user.name}?`) && run(`/api/hackathons/${hackathonId}/staff/${s.id}`, { method: "DELETE", success: "Removed" })}><Trash2 /></Button>
           </li>
         ))}
