@@ -1,0 +1,71 @@
+# Backup sites on Render's free plan. See docs/BACKUPS.md.
+#
+# hacknexus-backup  uses the main database. For when Vercel is down or paused.
+# hacknexus-spare   has its own database. For when Neon is down or over its limit:
+#                   load the newest backup at /restore.
+#
+# Both sleep when nobody uses them and take about a minute to wake.
+services:
+  - type: web
+    name: hacknexus-backup
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # No migrations here: the main site's deploy runs them on this same database.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    # Doesn't touch the database, so these checks don't keep Neon awake.
+    healthCheckPath: /offline
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_TRUST_HOST
+        value: "true"
+      - key: BACKUP_SITE
+        value: shared
+      - key: NODE_VERSION
+        value: "22"
+
+  - type: web
+    name: hacknexus-spare
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /offline
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hacknexus-spare-db
+          property: connectionString
+      - key: DIRECT_URL
+        fromDatabase:
+          name: hacknexus-spare-db
+          property: connectionString
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_TRUST_HOST
+        value: "true"
+      - key: RESTORE_KEY
+        generateValue: true
+      - key: BACKUP_SITE
+        value: separate
+      - key: NODE_VERSION
+        value: "22"
+
+databases:
+  # Render deletes free databases some time after 30 days, so create this close to the event.
+  - name: hacknexus-spare-db
+    plan: free
+    region: singapore
+    # Only reachable from the services above.
+    ipAllowList: []

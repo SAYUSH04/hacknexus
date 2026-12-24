@@ -31,6 +31,8 @@ jobs:
       AUTH_TRUST_HOST: "true"
       APP_URL: http://localhost:3000
       CRON_SECRET: ci-only-cron-secret
+      # Turns on /restore, so the tests can check who is refused.
+      RESTORE_KEY: ci-only-restore-key
       # Nothing listens here except the test's own stand-in, so sign-ups also prove the app copes with an outage.
       LEAKED_PASSWORDS_URL: http://127.0.0.1:3999/range
       # The team import test runs its own stand-in for Google Sheets here.

@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist, Geist_Mono, Pixelify_Sans } from "next/font
 import { Toaster } from "sonner";
 import "./globals.css";
 import { ServiceWorker } from "@/components/pwa/ServiceWorker";
+import { BackupSiteBadge } from "@/components/backup/BackupSiteBadge";
 import { THEME_SCRIPT } from "@/components/common/theme";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
     "Run every part of a hackathon in one place: registration, teams, submissions, judging, check-in, results and certificates.",
   applicationName: "HackNexus",
   appleWebApp: { capable: true, title: "HackNexus", statusBarStyle: "default" },
-  metadataBase: new URL(process.env.APP_URL ?? process.env.AUTH_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(process.env.APP_URL ?? process.env.AUTH_URL ?? process.env.RENDER_EXTERNAL_URL ?? "http://localhost:3000"),
 };
 
 export const viewport: Viewport = {
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             once the service worker was serving pages. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}
+        <BackupSiteBadge />
         <ServiceWorker />
         <Toaster position="bottom-right" offset={{ bottom: 24, right: 112 }} toastOptions={{ className: "!rounded-md !border-2 !border-frame !bg-surface !text-ink !text-sm !shadow-[3px_3px_0_var(--color-frame)]" }} />
       </body>

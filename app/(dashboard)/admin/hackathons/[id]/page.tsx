@@ -73,7 +73,7 @@ export default async function EventOverviewPage({ params }: { params: Promise<{ 
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border-[1.5px] border-frame bg-mint/60 px-4 py-3 shadow-[3px_3px_0_var(--color-shade)]">
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-semibold text-ink">Full event backup</p>
-            <p className="text-[13px] text-muted">One Excel file: registrations with check-in codes, teams, submissions, every judge&apos;s scores, the ranking, check-ins, meals, staff and the schedule.</p>
+            <p className="text-[13px] text-muted">One Excel file: registrations with check-in codes, teams, submissions, every judge&apos;s scores, the ranking, check-ins, meals, staff and the schedule. To save copies automatically, use <Link href="/admin/backups" className="underline">Backups</Link>.</p>
           </div>
           <Button asChild variant="brand"><a href={`/api/hackathons/${id}/backup`} download><Download /> Download backup (.xlsx)</a></Button>
         </div>

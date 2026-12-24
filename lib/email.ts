@@ -29,7 +29,8 @@ export async function sendEmail({ to, subject, text }: { to: string; subject: st
 }
 
 export function appUrl(req?: Request) {
-  const env = process.env.APP_URL ?? process.env.AUTH_URL;
+  // RENDER_EXTERNAL_URL is set by Render, where the backup sites run (render.yaml).
+  const env = process.env.APP_URL ?? process.env.AUTH_URL ?? process.env.RENDER_EXTERNAL_URL;
   if (env) return env.replace(/\/$/, "");
   if (req) return new URL(req.url).origin;
   return "http://localhost:3000";

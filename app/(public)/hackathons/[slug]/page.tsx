@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/misc";
 import { RegisterDialog, SignInToRegister } from "@/components/public/RegisterPanel";
 import { getPhase, isRegistrationOpen } from "@/lib/phase";
-import { humanize, percent, safeUrl } from "@/lib/utils";
+import { humanize, percent, fileHref } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { aiEnabled } from "@/lib/ai";
 import { extras } from "@/lib/features";
@@ -49,7 +49,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
   const open = isRegistrationOpen(h);
   const full = h.maxParticipants != null && seatsTaken >= h.maxParticipants;
   const phone = open && user?.role === "PARTICIPANT" ? await lastPhone(user.id) : null;
-  const banner = safeUrl(h.bannerUrl);
+  const banner = fileHref(h.bannerUrl);
   const registered = registration && registration.status !== "CANCELLED";
 
   const timeline = [
