@@ -45,4 +45,4 @@ Do this a few days before the event, not months: Render's free database stops wo
 - `/restore` decrypts in the browser and sends the data in. The database is replaced in one transaction, so a failed restore changes nothing. Uploaded files follow one by one.
 - A backup made by a newer version of the site is refused by an older one. An older backup loads into a newer site.
 - Neon's free plan can also rewind the database to any moment in the last 6 hours. Scheduled snapshots need a paid plan.
-- `tests/e2e/backup.cjs` saves a backup, loads it into an empty second site and compares every table.
+- `npm run test:backup` (server running with `RESTORE_KEY` set) saves a backup, loads it into an empty second site and compares every table.

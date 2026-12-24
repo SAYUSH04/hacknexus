@@ -63,6 +63,8 @@ jobs:
           npx --yes wait-on@8 -t 60000 http://localhost:3000
       - name: End-to-end tests
         run: npm run test:e2e
+      - name: Backup and restore test
+        run: npm run test:backup
       - name: Upload screenshots and server log
         if: failure()
         uses: actions/upload-artifact@v4
