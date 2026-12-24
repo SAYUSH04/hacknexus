@@ -22,6 +22,13 @@ const PASSWORD = "Password123";
 const tables = sql(`select tablename from pg_tables where schemaname='public' and tablename not in ('_prisma_migrations','RateLimit','PasswordResetToken') order by 1`).split("\n");
 const fingerprint = (db, t, skip = "") => psql(db, `select count(*) || ' ' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from "${t}" x ${skip}`);
 
+/** Next's polite shutdown waits for open connections, sometimes for minutes, so don't ask politely. */
+const stop = (child) => new Promise((done) => {
+  if (child.exitCode !== null || child.signalCode !== null) return done();
+  child.once("exit", done);
+  child.kill("SIGKILL");
+});
+
 /** Stands in for the folder picker, which a test can't click: files land in window.__saved. */
 const fakeFolder = () => {
   window.__saved = {};
@@ -191,8 +198,8 @@ const fakeFolder = () => {
     compare("single-file restore");
 
     // A site without the key has no restore door at all.
-    spare.kill();
-    await new Promise((r) => spare.once("exit", r));
+    await sctx.close();
+    await stop(spare);
     spare = spawn("node", [path.join(ROOT, "node_modules/next/dist/bin/next"), "start"], { cwd: ROOT, env: { ...env, RESTORE_KEY: "" }, stdio: "ignore" });
     for (let i = 0; i < 60; i++) {
       if (await fetch(`${SPARE}/offline`).then((r) => r.ok, () => false)) break;
@@ -201,7 +208,7 @@ const fakeFolder = () => {
     ok((await fetch(`${SPARE}/api/restore`)).status === 404 && (await fetch(`${SPARE}/restore`)).status === 404, "without RESTORE_KEY, restoring doesn't exist");
   } finally {
     await browser.close();
-    if (spare && spare.exitCode === null) { spare.kill(); await new Promise((r) => spare.once("exit", r)); }
+    if (spare) await stop(spare);
     psql(MAIN_DB, `drop database if exists hnx_backup_test with (force)`);
     fs.rmSync(work, { recursive: true, force: true });
   }
