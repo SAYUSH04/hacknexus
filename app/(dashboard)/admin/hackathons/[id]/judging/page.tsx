@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Gavel } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { computeLeaderboard, judgingProgress, scoreSpread } from "@/services/judging";
-import { Printer } from "lucide-react";
+import { Printer, ScanLine } from "lucide-react";
+import { sheetProgress } from "@/services/score-sheets";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
@@ -18,27 +19,34 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
-  const [h, judgesStaff, submissions, board, progress, spread] = await Promise.all([
+  const [h, judgesStaff, submissions, board, progress, spread, paper] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({ where: { id }, include: { criteria: { orderBy: { order: "asc" } } } }),
     prisma.eventStaff.findMany({ where: { hackathonId: id, role: "JUDGE" }, include: { user: { select: { id: true, name: true } } } }),
     prisma.submission.findMany({ where: { hackathonId: id, status: "SUBMITTED" }, include: { team: { select: { name: true } }, assignments: { include: { evaluation: { select: { status: true } } } }, judgeConflicts: { select: { judgeId: true, reason: true } } }, orderBy: { submittedAt: "asc" } }),
     computeLeaderboard(id),
     judgingProgress(id),
     scoreSpread(id),
+    sheetProgress(id),
   ]);
   const conflictCount = submissions.reduce((n, s) => n + s.judgeConflicts.length, 0);
   const judges = judgesStaff.map((j) => ({ id: j.user.id, name: j.user.name }));
 
   if (submissions.length === 0) {
-    return <EmptyState icon={Gavel} title="No submitted projects yet" description="Assign judges and publish results once teams submit." />;
+    return (
+      <div className="space-y-6">
+        <PaperJudging id={id} slug={h.slug} paper={paper} />
+        <EmptyState icon={Gavel} title="No submitted projects yet" description="Assign judges once teams submit online, or judge on paper: teams join the ranking when you upload their sheets." />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
       <div className="-mt-3 flex items-center justify-end gap-2">
-        <Button asChild variant="outline" size="sm"><Link href={`/admin/hackathons/${id}/judging/sheet`}><Printer /> Print score sheet</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link href={`/admin/hackathons/${id}/judging/sheet`}><Printer /> Print results sheet</Link></Button>
         <LiveRefresh seconds={20} />
       </div>
+      <PaperJudging id={id} slug={h.slug} paper={paper} />
       <Card>
         <CardHeader>
           <div><CardTitle>Assignments</CardTitle><CardDescription>{judges.length} judges · {progress.submitted}/{progress.assigned} evaluations submitted{conflictCount ? ` · ${conflictCount} conflict${conflictCount === 1 ? "" : "s"} of interest (struck through)` : ""}</CardDescription></div>
@@ -125,5 +133,29 @@ export default async function JudgingAdminPage({ params }: { params: Promise<{ i
         </Card>
       </div>
     </div>
+  );
+}
+
+function PaperJudging({ id, slug, paper }: { id: string; slug: string; paper: { saved: number; expected: number } }) {
+  const left = paper.expected - paper.saved;
+  return (
+    <Card>
+      <CardHeader className="flex-wrap pb-5">
+        <div>
+          <CardTitle>Judging on paper</CardTitle>
+          <CardDescription>
+            {paper.expected === 0
+              ? "Judges without a laptop or phone? Print score sheets, then upload the filled ones and the marks are read for you."
+              : left > 0
+                ? `${paper.saved} of ${paper.expected} sheets saved. ${left} still to upload before the ranking is complete.`
+                : `All ${paper.expected} sheets are saved and in the ranking.`}
+          </CardDescription>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link href={`/admin/score-sheets?event=${slug}`}><Printer /> Make score sheets</Link></Button>
+          <Button asChild variant={left > 0 ? "brand" : "outline"}><Link href={`/admin/hackathons/${id}/judging/paper`}><ScanLine /> Upload filled sheets</Link></Button>
+        </div>
+      </CardHeader>
+    </Card>
   );
 }
