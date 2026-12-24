@@ -21,7 +21,8 @@
 | Sign-up answers | Phone numbers and answers to an event's questions are for admins only: the registrations page, its CSV and the backup. Every other query leaves them out. |
 | Join links | 16 random characters (about 79 bits), made only by the team leader, limited to 20 tries an hour per person. A new link, turning it off or removing a member stops the old one. |
 | Judges' comments | Shown to the team only after results are out and only if the event allows it, without names. The scoring page tells judges who will read them. |
-| Secrets in queries | Password hashes, projector keys, join codes and phone numbers are left out of every query unless selected by name (`omit` in `lib/prisma.ts`) |
+| Google Form imports | Admins only. The uploaded sheet isn't stored. Phone numbers and extra answers are kept on the registration and shown only to admins. A linked sheet is fetched only from Google's own addresses, with size and time limits. Login slips never reset anyone who has chosen a password, and an account's email can't be changed after its owner signs in. |
+| Secrets in queries | Password hashes, projector keys, join codes, phone numbers and form answers are left out of every query unless selected by name (`omit` in `lib/prisma.ts`) |
 | Tests | `tests/e2e/security.cjs` calls every API method signed out and every admin one as each other role, opens every admin page with the layout skipped, and tries another team's data with real ids. A new public route fails CI until it is added to the list there. |
 | Exports | CSV cells beginning with `= + - @` are escaped to prevent formula injection |
 | Certificates | Verification page shows no email or private data; PDFs downloadable only by the recipient or an admin |
@@ -35,6 +36,7 @@
 ## Known limits
 
 - Sign-up says when an email already has an account, so people aren't left stuck. It is rate limited.
+- Linking a Google Sheet for team import needs it shared as "Anyone with the link", so whoever has the link can read those details. Uploading the file avoids that; otherwise stop sharing the sheet after the event.
 - Links people paste (GitHub, Drive, YouTube) are only as private as they set them.
 - Two-step sign-in is up to each admin; nobody is forced to use it. The dashboard reminds admins who haven't.
 - `npm audit` lists 4 advisories in packages used by the Prisma command-line tool. It runs at build time on our own files and doesn't handle visitors' requests. The fix is a major Prisma upgrade, best done after the event.

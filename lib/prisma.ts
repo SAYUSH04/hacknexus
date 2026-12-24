@@ -11,6 +11,8 @@ const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof cr
  *  - Registration.phone / formAnswers: personal details from the sign-up form, for organisers
  *  - Team.joinCode: anyone holding it can join the team
  *  - Hackathon.displayKey / screenState: the projector link's secret and its controls
+ *  - Registration.phone / formAnswers: personal details from the sign-up form, for organisers
+ *  - Team.importKey: derived from the leader's contact details
  */
 function createClient() {
   return new PrismaClient({
@@ -18,7 +20,7 @@ function createClient() {
     omit: {
       user: { password: true, totpSecret: true, totpLastStep: true, recoveryCodes: true },
       registration: { phone: true, formAnswers: true },
-      team: { joinCode: true },
+      team: { joinCode: true, importKey: true },
       hackathon: { displayKey: true, screenState: true },
     },
   });
