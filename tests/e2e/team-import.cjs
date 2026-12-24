@@ -148,9 +148,8 @@ const google = http.createServer((req, res) => {
   await page.goto(`${BASE}/admin/hackathons/${H}/teams/import`);
   const ui = [["Timestamp", "Leader", "Phone", "Member 2", "Member 3"], ["1", "Kabir Shah", "9111111111", "Tara Iyer", "Neil Roy"], ["2", "Asha Rao", "", "", ""]];
   await page.setInputFiles("input[type=file]", { name: "form.csv", mimeType: "text/csv", buffer: Buffer.from(csv(ui)) });
-  await page.getByRole("button", { name: "Register 2 teams" }).waitFor();
-  ok(await page.getByText("Someone called Asha Rao already leads").isVisible(), "a likely repeat without an email is pointed out");
-  await page.getByLabel("Pick row 3").uncheck();
+  await page.getByRole("button", { name: "Register 1 team" }).waitFor();
+  ok((await page.getByText("Someone called Asha Rao already leads").isVisible()) && !(await page.getByLabel("Pick row 3").isChecked()), "a likely repeat without an email is pointed out and left unticked");
   await page.screenshot({ path: path.join(ART, "shots", "team-import-preview.png"), fullPage: true });
   await page.getByRole("button", { name: "Register 1 team" }).click();
   await page.getByText("1 team registered, 3 people in all.").waitFor();

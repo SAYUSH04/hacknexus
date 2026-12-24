@@ -166,6 +166,57 @@ const NEW_PASSWORD = "Crew-pass-2026";
   const judge = sql(`select id from "EventStaff" where role='JUDGE' and "hackathonId"='${H}' limit 1`);
   ok((await call(admin, "PATCH", `/api/hackathons/${H}/staff/${judge}`, { duty: "SUPPORT" })).status === 404, "judges have no duty to set");
 
+  // ── 6. The same event, with sign-ups from a Google Form ──────────────
+  // Headings repeat for each person, every member is required, and one question only sounds like a list of members.
+  sql(`update "Hackathon" set "minTeamSize"=5, "maxTeamSize"=5 where id='${H}'`);
+  const each = ["Email", "Phone No", "Semester", "Section", "Diet choice"];
+  const head = ["Timestamp", "Team Name", "Team Leader Name", ...each, ...[2, 3, 4, 5].flatMap((n) => [`Member ${n}`, ...each]), "Prior experience if any", "Payment UPI reference id", "Join the what's app group and add your team members"];
+  const person = (name, diet = "veg") => (name === "-" ? ["-", "-", "-", "S4", "A", diet] : [name, `${name.toLowerCase().replace(/\W+/g, ".")}@form.test`, "9000000000", "S4", "A", diet]);
+  const answer = (team, names) => ["12/25/2026 10:00:00", team, ...names.flatMap((n, i) => person(n, i === 1 ? "non - veg" : "veg")), "No", "UPI123", "Joined"];
+  const rows = [
+    answer("Segfault Squad", ["Nila Das", "Omar Ali", "Pia Roy", "Quin Paul", "Rhea Sen"]),
+    answer("Four Loops", ["Sam Iyer", "Tia Bose", "Uma Nair", "Vik Rao", "-"]),
+    answer("quiet storm", ["Wren Lal", "Xena Pai", "Yash Jain", "Zara Khan", "Abel Roy"]),
+    answer("New Name", ["Priya Raman", "Bina Shah", "Cyra Jose", "Dan Mani", "Esha Babu"]),
+  ];
+  const csv = [head, ...rows].map((r) => r.map((v) => `"${v}"`).join(",")).join("\r\n");
+  const teamsNow = () => Number(sql(`select count(*) from "Team" where "hackathonId"='${H}'`));
+  const had = teamsNow();
+  const upload = async () => {
+    await admin.page.goto(`${BASE}/admin/hackathons/${H}/teams/import`);
+    await admin.page.setInputFiles("input[type=file]", { name: "form.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await admin.page.getByText("Teams to register").waitFor();
+  };
+  const row = (n) => admin.page.getByLabel(`Pick row ${n}`);
+  await upload();
+  ok(await admin.page.getByText("made with Create team logins have no name yet").isVisible(), "the import page warns about logins that were made without a team name");
+  ok(await row(2).isChecked() && !(await admin.page.getByText("Joined", { exact: true }).count() > 1), "a team of five is ready, without a sixth person called Joined");
+  ok(await row(3).isChecked() && await admin.page.getByText("Only 4 of at least 5 people").isVisible(), "a team of four is let in, with a warning");
+  ok(await row(4).isDisabled() && await admin.page.getByText("A team called Quiet Storm is already here").isVisible(), "a team that already got a login can't be imported again");
+  ok(!(await row(5).isChecked()) && await admin.page.getByText("Someone called Priya Raman already leads").isVisible(), "a lead who already has a login under another team name starts unticked");
+  await shot(admin.page, "08-form-import");
+  await admin.page.getByRole("button", { name: "Register 2 teams" }).click();
+  await admin.page.getByText("2 teams registered, 9 people in all.").waitFor();
+  ok(sql(`select string_agg(x->>'q' || '=' || (x->>'a'), ',') from "Registration" r join "User" u on u.id=r."userId", jsonb_array_elements(r."formAnswers") x where u.email='nila.das@form.test' and x->>'q' like 'Diet%'`) === "Diet choice (Nila Das)=veg,Diet choice (Omar Ali)=non - veg,Diet choice (Pia Roy)=veg,Diet choice (Quin Paul)=veg,Diet choice (Rhea Sen)=veg", "each diet choice says whose it is");
+  await upload();
+  ok(await admin.page.getByText("Already registered as Segfault Squad.").isVisible() && await admin.page.getByRole("button", { name: "Register 0 teams" }).isDisabled(), "importing the same sheet again adds nobody");
+
+  await admin.page.goto(`${BASE}/admin/hackathons/${H}/teams`);
+  await admin.page.getByRole("button", { name: "Create team logins" }).click();
+  ok(await admin.page.getByText("2 of them came from your Google Form").isVisible(), "Create team logins points form teams to Login slips instead");
+  await admin.page.keyboard.press("Escape");
+  await admin.page.getByLabel("Search teams").fill("form.test");
+  await admin.page.getByRole("button", { name: "Login slips", exact: true }).click();
+  await admin.page.getByRole("button", { name: /One login per team/ }).click();
+  await admin.page.getByText("Print login slips").waitFor();
+  const formSlips = await slipsIn(admin.page);
+  ok(formSlips.map((s) => s.email).sort().join() === "nila.das@form.test,sam.iyer@form.test" && teamsNow() === had + 2, `one slip per form team, for its lead, and no team twice (${formSlips.map((s) => s.email)})`);
+  const formLead = await firstLogin(formSlips.find((s) => s.email.startsWith("nila")), phone);
+  const formTeam = sql(`select id from "Team" where name='Segfault Squad'`);
+  await formLead.page.goto(`${BASE}/teams/${formTeam}`);
+  ok((await formLead.page.locator("li svg[shape-rendering]").count()) === 5, "the lead has all five passes on their phone");
+  await shot(formLead.page, "09-form-lead");
+
   ok(errors.length === 0, `no page errors ${errors.join(" | ")}`);
   await browser.close();
   console.log(fails ? `\n${fails} failed` : "\nAll passed");

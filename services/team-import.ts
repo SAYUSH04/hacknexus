@@ -36,6 +36,8 @@ export type PreviewTeam = {
   /** People who don't hold a seat in the event yet. */
   newSeats: number;
   messages: string[];
+  /** Looks like a team that is already here, so it isn't ticked until an admin says it's a different one. */
+  repeat: boolean;
 };
 type PlannedTeam = PreviewTeam & { importKey: string; notes: { q: string; a: string }[] };
 
@@ -68,12 +70,14 @@ async function planTeams(db: Db, hackathonId: string, plan: Plan) {
         teamMemberships: { where: { hackathonId }, select: { role: true, team: { select: { name: true } } } },
       },
     }),
-    db.team.findMany({ where: { hackathonId }, select: { name: true, importKey: true, leader: { select: { name: true } } } }),
+    db.team.findMany({ where: { hackathonId }, select: { name: true, importKey: true, leader: { select: { name: true, email: true } } } }),
     db.registration.count({ where: { hackathonId, status: { in: HOLDS_SEAT } } }),
   ]);
   const userByEmail = new Map(users.map((u) => [u.email, u]));
   const doneKeys = new Map(teams.filter((t) => t.importKey).map((t) => [t.importKey!, t.name]));
   const names = new Set(teams.map((t) => t.name.toLowerCase()));
+  // Teams that didn't come from a form: made with "Create team logins", or by participants on the site.
+  const madeHere = new Map(teams.filter((t) => !t.importKey && nameKey(t.name)).map((t) => [nameKey(t.name), t.name]));
 
   const keys = answers.map((a) => (a.people[0]?.name ? keyOf(hackathonId, a.people) : ""));
   const claimed = new Map<string, number>(); // email → answer that already uses it
@@ -81,7 +85,7 @@ async function planTeams(db: Db, hackathonId: string, plan: Plan) {
   answers.forEach((a, row) => {
     const messages = [...a.warnings];
     const people = a.people.map((p) => ({ ...p, hasAccount: userByEmail.has(p.email) }));
-    const team: PlannedTeam = { row, state: "ready", teamName: null, people, newSeats: 0, messages, importKey: keys[row]!, notes: a.notes };
+    const team: PlannedTeam = { row, state: "ready", teamName: null, people, newSeats: 0, messages, repeat: false, importKey: keys[row]!, notes: a.notes };
     out.push(team);
     const stop = (state: "done" | "blocked", why: string) => {
       team.state = state;
@@ -97,6 +101,9 @@ async function planTeams(db: Db, hackathonId: string, plan: Plan) {
     // Someone who answered twice was usually fixing a mistake: use their last answer.
     const later = keys.lastIndexOf(team.importKey);
     if (later > row) return stop("done", `${lead.name} answered again further down. That later answer (row ${later + 2}) is used.`);
+
+    const sameName = madeHere.get(nameKey(a.teamName));
+    if (sameName) return stop("blocked", `A team called ${sameName} is already here, and it didn't come from the form. If it's the same team, there's nothing to do. If it isn't, change one of the names first.`);
 
     if (people.length > h.maxTeamSize) return stop("blocked", `${people.length} people, but teams here can have at most ${h.maxTeamSize}. Raise the team size in Details if that's fine.`);
     for (const p of people) {
@@ -117,8 +124,12 @@ async function planTeams(db: Db, hackathonId: string, plan: Plan) {
       if (!HOLDS_SEAT.includes(userByEmail.get(p.email)?.registrations[0]?.status as RegistrationStatus)) team.newSeats++;
     }
 
-    const namesake = lead.email ? undefined : teams.find((t) => nameKey(t.leader.name) === nameKey(lead.name));
-    if (namesake) messages.push(`Someone called ${lead.name} already leads ${namesake.name}. Untick this row if it's the same person.`);
+    // Two real emails tell namesakes apart. A made-up login on either side can't.
+    const namesake = teams.find((t) => (!lead.email || isGeneratedLogin(t.leader.email)) && nameKey(t.leader.name) === nameKey(lead.name));
+    if (namesake) {
+      team.repeat = true;
+      messages.push(`Someone called ${lead.name} already leads ${namesake.name}, so this row isn't ticked. Tick it only if this is a different person.`);
+    }
     if (people.length < h.minTeamSize) messages.push(`Only ${people.length} of at least ${h.minTeamSize} people. They can register, but can't submit until they have enough.`);
     const wanted = a.teamName.replace(/[^\p{L}\p{N} _.'&-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 50).trim();
     if (wanted.length < 2) {
@@ -147,7 +158,7 @@ export async function describeSheet(hackathonId: string, table: Table) {
 
 export async function previewImport(hackathonId: string, plan: Plan) {
   const { teams, seatsLeft } = await planTeams(prisma, hackathonId, plan);
-  return { seatsLeft, teams: teams.map(({ row, state, teamName, people, newSeats, messages }): PreviewTeam => ({ row, state, teamName, people, newSeats, messages })) };
+  return { seatsLeft, teams: teams.map(({ row, state, teamName, people, newSeats, messages, repeat }): PreviewTeam => ({ row, state, teamName, people, newSeats, messages, repeat })) };
 }
 
 export async function importTeams(actor: CurrentUser, hackathonId: string, input: z.infer<typeof importTeamsSchema>) {
