@@ -7,7 +7,8 @@ export function sameSitePath(raw: string | null | undefined) {
   try {
     const base = "https://same-site.invalid";
     const url = new URL(raw ?? "", base);
-    if (raw?.startsWith("/") && url.origin === base) return url.pathname + url.search + url.hash;
+    // "/.//evil.com" stays on this site, but tidies up to the path "//evil.com", which leads away again.
+    if (raw?.startsWith("/") && url.origin === base) return url.pathname.replace(/^\/+/, "/") + url.search + url.hash;
   } catch {
     /* fall through */
   }
