@@ -21,6 +21,7 @@ export function navFor(role: Role): NavGroup[] {
             { href: "/admin/hackathons", label: "Hackathons", icon: "trophy", match: "/admin/hackathons" },
             { href: "/admin/users", label: "Users & roles", icon: "users" },
             { href: "/admin/staff", label: "Judges & volunteers", icon: "badge", match: "/admin/staff" },
+            { href: "/admin/score-sheets", label: "Score sheet assistant", icon: "printer" },
             { href: "/admin/sponsors", label: "Sponsors", icon: "building" },
             { href: "/admin/announcements", label: "Announcements", icon: "megaphone" },
             { href: "/admin/audit", label: "Audit log", icon: "scroll" },
