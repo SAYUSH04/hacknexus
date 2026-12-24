@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CalendarClock, MapPin, Users, UsersRound, Trophy, Mail, ArrowRight } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getHackathonBySlug } from "@/services/hackathons";
-import { getMyRegistration } from "@/services/registrations";
+import { getMyRegistration, lastPhone } from "@/services/registrations";
 import { publicAnnouncements } from "@/services/operations";
 import { PhaseBadge, StatusBadge } from "@/components/common/status";
 import { DateTime, RelativeTime } from "@/components/common/date-time";
@@ -16,6 +16,8 @@ import { getPhase, isRegistrationOpen } from "@/lib/phase";
 import { humanize, percent, safeUrl } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { aiEnabled } from "@/lib/ai";
+import { extras } from "@/lib/features";
+import { readQuestions } from "@/lib/registration-questions";
 import { listFaq, listSchedule } from "@/services/schedule";
 import { eventSponsors } from "@/services/sponsors";
 import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
@@ -46,6 +48,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
   const phase = getPhase(h);
   const open = isRegistrationOpen(h);
   const full = h.maxParticipants != null && seatsTaken >= h.maxParticipants;
+  const phone = open && user?.role === "PARTICIPANT" ? await lastPhone(user.id) : null;
   const banner = safeUrl(h.bannerUrl);
   const registered = registration && registration.status !== "CANCELLED";
 
@@ -163,7 +166,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
             </section>
           )}
 
-          <section>
+          {(faqs.length > 0 || extras.assistant) && <section>
             <h2 className="mb-3 text-lg font-bold">Questions</h2>
             {faqs.length > 0 && (
               <div className="mb-4 divide-y divide-line rounded-lg border border-line bg-surface">
@@ -177,8 +180,8 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
                 ))}
               </div>
             )}
-            <AskAssistant hackathonId={h.id} signedIn={!!user} loginHref={`/login?callbackUrl=/hackathons/${h.slug}`} aiEnabled={aiEnabled()} />
-          </section>
+            {extras.assistant && <AskAssistant hackathonId={h.id} signedIn={!!user} loginHref={`/login?callbackUrl=/hackathons/${h.slug}`} aiEnabled={aiEnabled()} />}
+          </section>}
 
           {announcements.length > 0 && (
             <section>
@@ -221,7 +224,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
                 {!user ? (
                   <SignInToRegister slug={h.slug} />
                 ) : user.role === "PARTICIPANT" ? (
-                  <RegisterDialog hackathonId={h.id} title={h.title} requireApproval={h.requireApproval} full={full} />
+                  <RegisterDialog hackathonId={h.id} title={h.title} requireApproval={h.requireApproval} full={full} requirePhone={h.requirePhone} questions={readQuestions(h.registrationQuestions)} phone={phone} />
                 ) : (
                   <p className="rounded-md bg-sunken px-3 py-2 text-[13px] text-muted">You&apos;re signed in as {humanize(user.role).toLowerCase()}. Only participant accounts register.</p>
                 )}

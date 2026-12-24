@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { ArrowUpRight, FileCode2, GraduationCap, LifeBuoy, Users } from "lucide-react";
 import { aiEnabled } from "@/lib/ai";
+import { extras } from "@/lib/features";
+import { teamDeadline } from "@/lib/phase";
 import { listSchedule } from "@/services/schedule";
 import { listMentors, listRequestsForTeam, listSlotsForTeam } from "@/services/mentors";
 import { ScheduleTimeline } from "@/components/schedule/ScheduleTimeline";
@@ -63,7 +65,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
         back={{ href: "/my/events", label: "My events" }}
         title={h.title}
         eyebrow={<div className="flex gap-2"><PhaseBadge hackathon={h} /><StatusBadge status={reg.status} /></div>}
-        description={<><DateTime value={h.startsAt} /> → <DateTime value={h.endsAt} /> · submissions due <DateTime value={h.submissionDeadline} /></>}
+        description={<><DateTime value={h.startsAt} /> → <DateTime value={h.endsAt} /> · submissions due <DateTime value={team ? teamDeadline(h, team) : h.submissionDeadline} /></>}
         actions={
           <>
             <Button asChild variant="ghost"><Link href={`/hackathons/${h.slug}`}>Event page <ArrowUpRight /></Link></Button>
@@ -94,7 +96,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
                 </div>
               ) : active ? (
                 <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm text-muted">You&apos;re not on a team yet. Create one, or accept an invite from a teammate.</p>
+                  <p className="text-sm text-muted">You&apos;re not on a team yet. Create one, accept an invite, or open a join link from a teammate.</p>
                   <CreateTeamDialog hackathonId={h.id} tracks={h.tracks} />
                 </div>
               ) : (
@@ -108,7 +110,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
               <CardHeader>
                 <div>
                   <CardTitle className="flex items-center gap-2"><FileCode2 className="size-4 text-muted" /> Project submission</CardTitle>
-                  <CardDescription>Due <DateTime value={h.submissionDeadline} />. You can edit until the deadline.</CardDescription>
+                  <CardDescription>Due <DateTime value={teamDeadline(h, team)} />{teamDeadline(h, team) > h.submissionDeadline && " (extra time for your team)"}. You can edit until the deadline.</CardDescription>
                 </div>
                 <Button asChild size="sm" variant={team.submission ? "outline" : "brand"}>
                   <Link href={`/teams/${team.id}/submission`}>{team.submission ? "Edit submission" : "Start submission"}</Link>
@@ -130,7 +132,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
             </Card>
           )}
 
-          {!team && active && (
+          {extras.matching && !team && active && (
             <Card>
               <CardHeader>
                 <div>
@@ -195,7 +197,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
         </div>
 
         <div className="space-y-6">
-          <AskAssistant hackathonId={h.id} signedIn loginHref="/login" aiEnabled={ai} />
+          {extras.assistant && <AskAssistant hackathonId={h.id} signedIn loginHref="/login" aiEnabled={ai} />}
           <Card>
             <CardHeader><CardTitle>Check-in pass</CardTitle></CardHeader>
             <CardContent>

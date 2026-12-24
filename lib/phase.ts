@@ -42,3 +42,10 @@ export function isRegistrationOpen(h: Dates, now = new Date()) {
     now <= new Date(h.registrationClosesAt)
   );
 }
+
+/** When a team's submissions close: the event's deadline, or later if an organiser gave that team extra time. */
+export function teamDeadline(event: { submissionDeadline: Date; resultsPublishedAt?: Date | null }, team: { extendedUntil: Date | null }) {
+  // Published results are final, so extra time ends there.
+  if (!team.extendedUntil || event.resultsPublishedAt || team.extendedUntil <= event.submissionDeadline) return event.submissionDeadline;
+  return team.extendedUntil;
+}

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
+import { sameSitePath } from "@/lib/same-site";
 import { Field, Input } from "@/components/ui/input";
 
 const ERRORS: Record<string, string> = {
@@ -14,21 +15,6 @@ const ERRORS: Record<string, string> = {
   wrong_code: "That code is wrong or was already used. Wait for the next one, or use a recovery code.",
   account_disabled: "This account has been deactivated. Contact an organiser.",
 };
-
-/**
- * Parsed the way the browser will, because "/\\evil.com" and "/<tab>/evil.com"
- * look like paths but lead to another site.
- */
-function sameSitePath(raw: string) {
-  try {
-    const base = "https://same-site.invalid";
-    const url = new URL(raw, base);
-    if (raw.startsWith("/") && url.origin === base) return url.pathname + url.search + url.hash;
-  } catch {
-    /* fall through */
-  }
-  return "/dashboard";
-}
 
 export function LoginForm() {
   // A new sign-in on a shared device must never see the last person's saved pages.
@@ -41,8 +27,7 @@ export function LoginForm() {
   const [login, setLogin] = useState<{ email: string; password: string } | null>(null);
 
   // Only allow same-site redirects after login.
-  const raw = params.get("callbackUrl") ?? "/dashboard";
-  const callbackUrl = sameSitePath(raw);
+  const callbackUrl = sameSitePath(params.get("callbackUrl"));
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

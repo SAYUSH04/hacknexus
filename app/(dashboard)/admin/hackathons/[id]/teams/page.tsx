@@ -5,13 +5,14 @@ import { EmptyState } from "@/components/common/page";
 import { StatusBadge } from "@/components/common/status";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { ExtraTime } from "@/components/admin/ExtraTime";
 
 export default async function AdminTeamsPage({ params }: { params: Promise<{ id: string }> }) {
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
   const [h, teams] = await Promise.all([
-    prisma.hackathon.findUniqueOrThrow({ where: { id }, select: { minTeamSize: true, maxTeamSize: true } }),
+    prisma.hackathon.findUniqueOrThrow({ where: { id }, select: { minTeamSize: true, maxTeamSize: true, submissionDeadline: true, resultsPublishedAt: true, status: true } }),
     prisma.team.findMany({
       where: { hackathonId: id },
       orderBy: { createdAt: "asc" },
@@ -26,7 +27,7 @@ export default async function AdminTeamsPage({ params }: { params: Promise<{ id:
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-surface">
       <Table>
-        <THead><tr><TH>Team</TH><TH>Members</TH><TH>Track</TH><TH>Size</TH><TH>Submission</TH></tr></THead>
+        <THead><tr><TH>Team</TH><TH>Members</TH><TH>Track</TH><TH>Size</TH><TH>Submission</TH><TH>Extra time</TH></tr></THead>
         <TBody>
           {teams.map((t) => {
             const sizeOk = t.members.length >= h.minTeamSize && t.members.length <= h.maxTeamSize;
@@ -46,6 +47,7 @@ export default async function AdminTeamsPage({ params }: { params: Promise<{ id:
                 <TD className="text-[13px] text-muted">{t.track?.name ?? "—"}</TD>
                 <TD><Badge tone={sizeOk ? "neutral" : "warning"}>{t.members.length}/{h.maxTeamSize}</Badge></TD>
                 <TD>{t.submission ? <><StatusBadge status={t.submission.status} /><p className="mt-0.5 text-xs text-muted">{t.submission.title}</p></> : <span className="text-[13px] text-faint">None</span>}</TD>
+                <TD><ExtraTime teamId={t.id} teamName={t.name} deadline={h.submissionDeadline} until={t.extendedUntil} closed={h.status !== "PUBLISHED" || !!h.resultsPublishedAt} /></TD>
               </TR>
             );
           })}

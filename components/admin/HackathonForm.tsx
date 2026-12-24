@@ -8,12 +8,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { api, isoToLocal, localToIso } from "@/lib/client";
 import { toast } from "sonner";
 import { UploadButton } from "@/components/common/UploadButton";
+import { QuestionEditor } from "@/components/admin/QuestionEditor";
+import { readQuestions, type Question } from "@/lib/registration-questions";
 
 export type HackathonFormValues = {
   title: string; tagline: string | null; description: string; bannerUrl: string | null; logoUrl: string | null;
   mode: "ONLINE" | "IN_PERSON" | "HYBRID"; location: string | null;
   registrationOpensAt: string | Date; registrationClosesAt: string | Date; startsAt: string | Date; endsAt: string | Date; submissionDeadline: string | Date;
   maxParticipants: number | null; minTeamSize: number; maxTeamSize: number; allowMultipleTeams: boolean; requireApproval: boolean;
+  requirePhone: boolean; registrationQuestions: unknown; resultsWinnersOnly: boolean; shareFeedback: boolean;
   rules: string | null; prizes: string | null; contactEmail: string | null;
   certificateSignatory: string | null; certificateSignatoryTitle: string | null; certificateAccent: string | null;
 };
@@ -23,6 +26,7 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
   const err = (k: string) => errors[k]?.[0];
+  const [questions, setQuestions] = useState<Question[]>(() => readQuestions(initial?.registrationQuestions));
   const [banner, setBanner] = useState(initial?.bannerUrl ?? "");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -37,6 +41,8 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
       maxParticipants: s("maxParticipants") ? Number(s("maxParticipants")) : null,
       minTeamSize: Number(s("minTeamSize")), maxTeamSize: Number(s("maxTeamSize")),
       allowMultipleTeams: f.get("allowMultipleTeams") === "on", requireApproval: f.get("requireApproval") === "on",
+      requirePhone: f.get("requirePhone") === "on", registrationQuestions: questions,
+      resultsWinnersOnly: f.get("resultsWinnersOnly") === "on", shareFeedback: f.get("shareFeedback") === "on",
       rules: s("rules"), prizes: s("prizes"), contactEmail: s("contactEmail"),
       certificateSignatory: s("certificateSignatory"), certificateSignatoryTitle: s("certificateSignatoryTitle"), certificateAccent: s("certificateAccent") || undefined,
     };
@@ -104,6 +110,22 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
           </div>
           <Checkbox name="requireApproval" defaultChecked={v?.requireApproval ?? true} label="Review every registration before approving it" />
           <Checkbox name="allowMultipleTeams" defaultChecked={v?.allowMultipleTeams ?? false} label="Allow a participant to be on more than one team" />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><div><CardTitle>Sign-up form</CardTitle><CardDescription>Everyone is asked for their experience, why they want to join and a phone number. Add anything else you need to know. Only organisers see the answers.</CardDescription></div></CardHeader>
+        <CardContent className="grid gap-4">
+          <Checkbox name="requirePhone" defaultChecked={v?.requirePhone ?? true} label="A phone number is required" />
+          <QuestionEditor questions={questions} onChange={setQuestions} error={err("registrationQuestions")} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><div><CardTitle>Results and feedback</CardTitle></div></CardHeader>
+        <CardContent className="grid gap-4">
+          <Checkbox name="resultsWinnersOnly" defaultChecked={v?.resultsWinnersOnly ?? true} label={<>Show only winners and finalists on the public results page <span className="text-muted">(off: every team&apos;s rank and score is public)</span></>} />
+          <Checkbox name="shareFeedback" defaultChecked={v?.shareFeedback ?? true} label={<>Let teams read the judges&apos; comments after results are out <span className="text-muted">(without judges&apos; names. Decide before judging starts, because judges are told who will read what they write)</span></>} />
         </CardContent>
       </Card>
 

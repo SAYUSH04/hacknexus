@@ -4,6 +4,7 @@ import { Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Avatar } from "@/components/ui/misc";
+import { extras } from "@/lib/features";
 import { useAction } from "@/hooks/use-action";
 
 type StaffRole = "JUDGE" | "VOLUNTEER" | "MENTOR";
@@ -59,7 +60,7 @@ export function RoleSelect({ userId, role, disabled }: { userId: string; role: s
       <option value="VOLUNTEER">Volunteer</option>
       <option value="JUDGE">Judge</option>
       <option value="MENTOR">Mentor</option>
-      <option value="SPONSOR">Sponsor</option>
+      {(extras.sponsorLogins || role === "SPONSOR") && <option value="SPONSOR">Sponsor</option>}
       <option value="ADMIN">Admin</option>
     </Select>
   );

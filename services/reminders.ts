@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { teamDeadline } from "@/lib/phase";
 import { notify } from "@/services/notifications";
 
 const HOUR = 60 * 60 * 1000;
@@ -20,48 +21,54 @@ const KINDS = [
  * Returns how many teams were reminded.
  */
 export async function sendDueReminders(now = new Date()) {
-  const events = await prisma.hackathon.findMany({
-    where: { status: "PUBLISHED", submissionDeadline: { gt: now, lte: new Date(now.getTime() + 24 * HOUR) } },
-    select: { id: true, title: true, slug: true, submissionDeadline: true },
+  const window = { gt: now, lte: new Date(now.getTime() + 24 * HOUR) };
+  const candidates = await prisma.team.findMany({
+    where: {
+      hackathon: { status: "PUBLISHED" },
+      // Teams with extra time have their own deadline.
+      AND: [
+        { OR: [{ hackathon: { submissionDeadline: window } }, { extendedUntil: window }] },
+        { OR: [{ submission: null }, { submission: { status: "DRAFT" } }] },
+      ],
+    },
+    select: {
+      id: true,
+      extendedUntil: true,
+      reminders: { select: { kind: true } },
+      submission: { select: { id: true } },
+      members: { select: { userId: true } },
+      hackathon: { select: { title: true, slug: true, submissionDeadline: true, resultsPublishedAt: true } },
+    },
   });
 
   let reminded = 0;
-  for (const h of events) {
-    const left = h.submissionDeadline.getTime() - now.getTime();
+  for (const team of candidates) {
+    const h = team.hackathon;
+    const left = teamDeadline(h, team).getTime() - now.getTime();
     // Only the most urgent kind that applies: a team first seen 30 minutes
     // before the deadline gets the 1-hour reminder, not both.
-    const due = KINDS.find((k) => left <= k.within)!;
+    const due = left > 0 ? KINDS.find((k) => left <= k.within) : undefined;
+    if (!due || team.reminders.some((r) => r.kind === due.kind)) continue;
 
-    const teams = await prisma.team.findMany({
-      where: {
-        hackathonId: h.id,
-        reminders: { none: { kind: due.kind } },
-        OR: [{ submission: null }, { submission: { status: "DRAFT" } }],
-      },
-      select: { id: true, submission: { select: { id: true } }, members: { select: { userId: true } } },
-    });
-
-    for (const team of teams) {
-      try {
-        await prisma.submissionReminder.create({ data: { teamId: team.id, kind: due.kind } });
-      } catch (e) {
-        // Another server already sent this one.
-        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
-        throw e;
-      }
-      const memberIds = team.members.map((m) => m.userId);
-      if (memberIds.length === 0) continue;
-      await notify(memberIds, {
-        type: "SUBMISSION",
-        title: due.title(h.title),
-        body: team.submission
-          ? "Your project is still a draft. Submit it as final before the deadline so judges can see it."
-          : "Your team hasn't started a submission yet. Add your project before the deadline.",
-        link: `/my/events/${h.slug}`,
-        email: true,
-      });
-      reminded++;
+    try {
+      await prisma.submissionReminder.create({ data: { teamId: team.id, kind: due.kind } });
+    } catch (e) {
+      // Another server already sent this one.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+      throw e;
     }
+    const memberIds = team.members.map((m) => m.userId);
+    if (memberIds.length === 0) continue;
+    await notify(memberIds, {
+      type: "SUBMISSION",
+      title: due.title(h.title),
+      body: team.submission
+        ? "Your project is still a draft. Submit it as final before the deadline so judges can see it."
+        : "Your team hasn't started a submission yet. Add your project before the deadline.",
+      link: `/my/events/${h.slug}`,
+      email: true,
+    });
+    reminded++;
   }
   return reminded;
 }

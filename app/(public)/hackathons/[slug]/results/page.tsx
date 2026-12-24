@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ExternalLink, GitBranch, Medal, PlayCircle, Trophy } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getHackathonBySlug } from "@/services/hackathons";
-import { getPublishedResults } from "@/services/judging";
+import { getPublicResults } from "@/services/judging";
 import { Badge } from "@/components/ui/badge";
 import { Mascot } from "@/components/common/mascot";
 import { EmptyState } from "@/components/common/page";
@@ -15,7 +15,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const h = await getHackathonBySlug(slug, await getCurrentUser());
   if (!h) notFound();
-  const results = h.resultsPublishedAt ? await getPublishedResults(h.id) : [];
+  const results = h.resultsPublishedAt ? await getPublicResults(h) : [];
   const winners = results.filter((r) => r.award);
 
   return (
@@ -40,7 +40,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
 
-          <div className="mt-10 overflow-hidden rounded-xl border border-line bg-surface">
+          {results.length > 0 && <div className="mt-10 overflow-hidden rounded-xl border border-line bg-surface">
             {results.map((r) => {
               const links = [
                 { url: safeUrl(r.submission.githubUrl), icon: GitBranch, label: "Code" },
@@ -49,7 +49,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
               ].filter((l) => l.url);
               return (
                 <div key={r.id} className="flex flex-col gap-3 border-b border-line px-5 py-4 last:border-0 sm:flex-row sm:items-center">
-                  <div className="w-12 shrink-0 font-mono text-2xl font-semibold tabular text-ink">{r.rank}</div>
+                  {r.rank != null && <div className="w-12 shrink-0 font-mono text-2xl font-semibold tabular text-ink">{r.rank}</div>}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium">{r.submission.title}</p>
@@ -65,13 +65,13 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
                         <l.icon className="size-3.5" />{l.label}
                       </a>
                     ))}
-                    <span className="w-16 text-right font-mono text-sm tabular text-ink-2">{r.score.toFixed(1)}</span>
+                    {r.score != null && <span className="w-16 text-right font-mono text-sm tabular text-ink-2">{r.score.toFixed(1)}</span>}
                   </div>
                 </div>
               );
             })}
-          </div>
-          <p className="mt-3 text-xs text-muted">Scores are weighted averages across judges, out of 100. Tied projects share a rank.</p>
+          </div>}
+          <p className="mt-3 text-xs text-muted">{h.resultsWinnersOnly ? "This event announces its winners and finalists. Thank you to every team that took part." : "Scores are weighted averages across judges, out of 100. Tied projects share a rank."}</p>
         </>
       )}
     </div>

@@ -53,6 +53,7 @@ export default async function JudgeTeamPage({ params }: { params: Promise<{ code
         initialScores={Object.fromEntries((mine.evaluation?.scores ?? []).map((x) => [x.criterionId, x.value]))}
         initialComments={mine.evaluation?.comments ?? ""}
         locked={status === "SUBMITTED" || !!h.resultsPublishedAt}
+        shareFeedback={h.shareFeedback}
         doneHref={back}
       />
     );

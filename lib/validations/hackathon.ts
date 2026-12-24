@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { questionsSchema } from "@/lib/registration-questions";
 import { isoDate, optionalText, optionalUrl } from "./common";
 
 export const hackathonSchema = z
@@ -20,6 +21,10 @@ export const hackathonSchema = z
     maxTeamSize: z.coerce.number().int().min(1).max(20),
     allowMultipleTeams: z.boolean().default(false),
     requireApproval: z.boolean().default(true),
+    requirePhone: z.boolean().default(false),
+    registrationQuestions: questionsSchema.default([]),
+    resultsWinnersOnly: z.boolean().default(false),
+    shareFeedback: z.boolean().default(false),
     rules: optionalText(20_000),
     prizes: optionalText(5_000),
     contactEmail: z

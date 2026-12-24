@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/input";
+import { extras } from "@/lib/features";
 import { useAction } from "@/hooks/use-action";
 
 type Profile = {
@@ -28,7 +29,9 @@ export function ProfileForm({ initial }: { initial: Profile }) {
             name: f.get("name"), bio: f.get("bio"), organization: f.get("organization"),
             skills: list(f.get("skills")), interests: list(f.get("interests")),
             experienceLevel: f.get("experienceLevel") || null, preferredRole: f.get("preferredRole"),
-            lookingForTeam: f.get("lookingForTeam") === "on", shareWithSponsors: f.get("shareWithSponsors") === "on",
+            lookingForTeam: f.get("lookingForTeam") === "on",
+            // A hidden choice keeps the value it had.
+            shareWithSponsors: extras.sponsorLogins ? f.get("shareWithSponsors") === "on" : initial.shareWithSponsors,
             githubUrl: f.get("githubUrl"), linkedinUrl: f.get("linkedinUrl"),
           },
           success: "Profile saved",
@@ -41,7 +44,7 @@ export function ProfileForm({ initial }: { initial: Profile }) {
       </div>
       <Field label="Bio" htmlFor="bio"><Textarea id="bio" name="bio" defaultValue={initial.bio ?? ""} rows={3} maxLength={500} /></Field>
       <Field label="Skills" htmlFor="skills" hint="Comma-separated. Shown to teams looking for members."><Input id="skills" name="skills" defaultValue={initial.skills.join(", ")} placeholder="React, UI design, ML" /></Field>
-      <Field label="Interests" htmlFor="interests" hint="Topics you'd like to build in. Used for teammate suggestions."><Input id="interests" name="interests" defaultValue={initial.interests.join(", ")} placeholder="Climate, health, fintech" /></Field>
+      <Field label="Interests" htmlFor="interests" hint="Topics you'd like to build in."><Input id="interests" name="interests" defaultValue={initial.interests.join(", ")} placeholder="Climate, health, fintech" /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Experience" htmlFor="experienceLevel">
           <Select id="experienceLevel" name="experienceLevel" defaultValue={initial.experienceLevel ?? ""}>
@@ -54,8 +57,8 @@ export function ProfileForm({ initial }: { initial: Profile }) {
         <Field label="Role you like on a team" htmlFor="preferredRole"><Input id="preferredRole" name="preferredRole" defaultValue={initial.preferredRole ?? ""} maxLength={40} placeholder="Frontend, design, pitch…" /></Field>
       </div>
       <div className="grid gap-2.5 rounded-md border border-line bg-sunken/50 p-3.5">
-        <Checkbox name="lookingForTeam" defaultChecked={initial.lookingForTeam} label={<>Show me in teammate suggestions <span className="text-muted">(skills, interests and bio only, never your email)</span></>} />
-        <Checkbox name="shareWithSponsors" defaultChecked={initial.shareWithSponsors} label={<>Share my profile and email with sponsors of events I&apos;m approved for <span className="text-muted">(for jobs and prizes)</span></>} />
+        <Checkbox name="lookingForTeam" defaultChecked={initial.lookingForTeam} label={<>Let team leaders find me when I don&apos;t have a team <span className="text-muted">(skills, interests and bio only, never your email)</span></>} />
+        {extras.sponsorLogins && <Checkbox name="shareWithSponsors" defaultChecked={initial.shareWithSponsors} label={<>Share my profile and email with sponsors of events I&apos;m approved for <span className="text-muted">(for jobs and prizes)</span></>} />}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="GitHub" htmlFor="githubUrl"><Input id="githubUrl" name="githubUrl" type="url" defaultValue={initial.githubUrl ?? ""} placeholder="https://github.com/…" /></Field>

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/misc";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
+import { extras } from "@/lib/features";
 import { percent } from "@/lib/utils";
 
 export const metadata = { title: "Judging" };
@@ -20,7 +21,7 @@ export default async function JudgeQueuePage({ searchParams }: { searchParams: P
   const user = await requireRole("JUDGE", "ADMIN");
   const sp = await searchParams;
   const [queue, events] = await Promise.all([
-    listJudgeQueue(user.id),
+    extras.judgeQueue ? listJudgeQueue(user.id) : [],
     user.role === "ADMIN"
       ? prisma.hackathon.findMany({ where: { status: "PUBLISHED" }, orderBy: { startsAt: "desc" }, take: 8 })
       : listStaffHackathons(user.id, "JUDGE"),
@@ -29,7 +30,7 @@ export default async function JudgeQueuePage({ searchParams }: { searchParams: P
   const byEvent = Map.groupBy(queue, (a) => a.hackathon.id);
   return (
     <>
-      <PageHeader title="Judging" description="Enter the hackathon ID to see every team, or work through the projects an organiser assigned to you." />
+      <PageHeader title="Judging" description={`Enter the hackathon ID to see every team${extras.judgeQueue ? ", or work through the projects an organiser assigned to you" : ". Projects assigned to you are marked there"}.`} />
       <Window title="open_hackathon.exe" tone="butter" className="mb-8" bodyClassName="grid gap-6 p-5 md:grid-cols-[1fr_auto] md:items-start">
         <HackathonCodeForm defaultValue={sp.code} error={sp.missing ? "No hackathon with that ID is assigned to you. Check the ID with the organiser." : undefined} />
         {events.length > 0 && (
@@ -45,6 +46,7 @@ export default async function JudgeQueuePage({ searchParams }: { searchParams: P
           </div>
         )}
       </Window>
+      {extras.judgeQueue && <>
       <h2 className="mb-2 text-lg font-bold">Assigned to you</h2>
       <p className="mb-4 text-sm text-muted">{queue.length ? `${done} of ${queue.length} evaluations submitted` : "Projects an organiser assigns to you appear here."}</p>
       {queue.length > 0 && <Progress value={percent(done, queue.length)} className="mb-8" />}
@@ -77,6 +79,7 @@ export default async function JudgeQueuePage({ searchParams }: { searchParams: P
           </section>
         ))
       )}
+      </>}
     </>
   );
 }

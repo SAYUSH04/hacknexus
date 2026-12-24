@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { extras } from "@/lib/features";
 
 export function EventNav({ id, pending }: { id: string; pending: number }) {
   const pathname = usePathname();
@@ -16,7 +17,7 @@ export function EventNav({ id, pending }: { id: string; pending: number }) {
     { href: `${base}/registrations`, label: "Registrations", count: pending || undefined },
     { href: `${base}/teams`, label: "Teams" },
     { href: `${base}/submissions`, label: "Submissions" },
-    { href: `${base}/similarity`, label: "Similarity" },
+    ...(extras.similarity ? [{ href: `${base}/similarity`, label: "Similarity" }] : []),
     { href: `${base}/judging`, label: "Judging & results" },
     { href: `${base}/operations`, label: "Operations" },
     { href: `${base}/screen`, label: "Projector" },

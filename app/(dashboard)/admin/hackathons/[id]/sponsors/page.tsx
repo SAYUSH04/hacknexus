@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { extras } from "@/lib/features";
 import { eventSponsors } from "@/services/sponsors";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -24,13 +25,13 @@ export default async function EventSponsorsPage({ params }: { params: Promise<{ 
         <CardHeader>
           <div>
             <CardTitle>Event sponsors</CardTitle>
-            <CardDescription>Title and platinum sponsors get a full card on the event page; other tiers get a compact tile. Manage organisations and their representatives under <Link href="/admin/sponsors" className="underline">Sponsors</Link>.</CardDescription>
+            <CardDescription>Title and platinum sponsors get a full card on the event page; other tiers get a compact tile. Manage organisations under <Link href="/admin/sponsors" className="underline">Sponsors</Link>.</CardDescription>
           </div>
         </CardHeader>
         <CardContent><EventSponsorsEditor hackathonId={id} sponsorships={sponsorships} allSponsors={all} /></CardContent>
       </Card>
       <Card className="h-fit">
-        <CardHeader><div><CardTitle>Engagement</CardTitle><CardDescription>Anonymous counts. {optedIn} approved participant{optedIn === 1 ? " has" : "s have"} chosen to share their profile with sponsors.</CardDescription></div></CardHeader>
+        <CardHeader><div><CardTitle>Engagement</CardTitle><CardDescription>Anonymous counts from the event page.{extras.sponsorLogins && <> {optedIn} approved participant{optedIn === 1 ? " has" : "s have"} chosen to share their profile with sponsors.</>}</CardDescription></div></CardHeader>
         <CardContent>
           {sponsorships.length === 0 ? <p className="text-sm text-muted">Add a sponsor to start counting.</p> : (
             <Table>
@@ -42,7 +43,7 @@ export default async function EventSponsorsPage({ params }: { params: Promise<{ 
               </TBody>
             </Table>
           )}
-          <a href={`/api/hackathons/${id}/talent`} className="mt-4 inline-block text-[13px] font-medium text-brand hover:underline">Download opted-in profiles (CSV)</a>
+          {extras.sponsorLogins && <a href={`/api/hackathons/${id}/talent`} className="mt-4 inline-block text-[13px] font-medium text-brand hover:underline">Download opted-in profiles (CSV)</a>}
         </CardContent>
       </Card>
     </div>

@@ -4,6 +4,7 @@ import { badRequest, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import type { SubmissionInput } from "@/lib/validations/submission";
 import { locked } from "@/lib/tx";
+import { teamDeadline } from "@/lib/phase";
 import { notify } from "./notifications";
 
 export async function getTeamForSubmission(teamId: string, user: CurrentUser) {
@@ -37,7 +38,7 @@ export async function submissionEligibility(teamId: string) {
   const now = new Date();
   if (h.status !== "PUBLISHED") reasons.push("The hackathon isn't active.");
   if (now < h.startsAt) reasons.push("Submissions open when the hackathon starts.");
-  if (now > h.submissionDeadline) reasons.push("The submission deadline has passed.");
+  if (now > teamDeadline(h, team)) reasons.push("The submission deadline has passed.");
   if (team.members.length < h.minTeamSize) reasons.push(`Teams need at least ${h.minTeamSize} members to submit.`);
   const approved = await prisma.registration.count({
     where: { hackathonId: h.id, status: "APPROVED", userId: { in: team.members.map((m) => m.userId) } },
@@ -123,13 +124,4 @@ export async function saveSubmission(user: CurrentUser, teamId: string, input: S
     );
   }
   return saved;
-}
-
-/** Projects visible on the public gallery once results are out. */
-export async function listGallery(hackathonId: string) {
-  return prisma.submission.findMany({
-    where: { hackathonId, status: "SUBMITTED" },
-    include: { team: { select: { name: true } }, track: { select: { name: true } }, result: true },
-    orderBy: { submittedAt: "asc" },
-  });
 }

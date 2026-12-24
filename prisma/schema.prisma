@@ -272,6 +272,14 @@ model Hackathon {
   screenState               Json?
   /// Break equal scores automatically (heaviest criterion first, then earliest submission).
   autoTieBreak              Boolean         @default(true)
+  /// People must give a phone number to register.
+  requirePhone              Boolean         @default(false)
+  /// Extra questions on the sign-up form: [{ id, label, type, options, required }].
+  registrationQuestions     Json            @default("[]")
+  /// Public results list winners and finalists only, without scores.
+  resultsWinnersOnly        Boolean         @default(false)
+  /// Teams can read judges' comments (without names) once results are out.
+  shareFeedback             Boolean         @default(false)
   createdById               String
   createdAt                 DateTime        @default(now())
   updatedAt                 DateTime        @updatedAt
@@ -379,6 +387,10 @@ model Registration {
   decidedById  String?
   decidedAt    DateTime?
   decisionNote String?
+  /// Phone number from the sign-up form. Organisers only.
+  phone        String?
+  /// Answers to the event's own questions: [{ q, a }]. Organisers only.
+  formAnswers  Json?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
@@ -402,6 +414,10 @@ model Team {
   leaderId          String
   trackId           String?
   lookingForMembers Boolean  @default(false)
+  /// Secret in the team's join link. Null when the leader hasn't made one or turned it off.
+  joinCode          String?  @unique
+  /// This team may submit until then, even after the event's deadline.
+  extendedUntil     DateTime?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -606,6 +622,7 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt, createdAt])
+  @@index([createdAt])
 }
 
 model Attendance {

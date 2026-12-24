@@ -173,7 +173,7 @@ export async function listJudgeQueue(judgeId: string) {
     where: { judgeId, hackathon: { status: { not: "DRAFT" } } },
     include: {
       hackathon: { select: { id: true, title: true, slug: true, resultsPublishedAt: true } },
-      submission: { select: { id: true, title: true, tagline: true, technologies: true, team: { select: { name: true } }, track: { select: { name: true } } } },
+      submission: { select: { id: true, teamId: true, title: true, tagline: true, technologies: true, team: { select: { name: true } }, track: { select: { name: true } } } },
       evaluation: { select: { status: true, submittedAt: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -388,6 +388,27 @@ export async function getPublishedResults(hackathonId: string) {
       },
     },
   });
+}
+
+/** Results as the public may see them. With winners only, other teams and all scores are left out. */
+export async function getPublicResults(h: { id: string; resultsWinnersOnly: boolean }) {
+  const results = await getPublishedResults(h.id);
+  if (!h.resultsWinnersOnly) return results;
+  return results.filter((r) => r.award || r.isFinalist).map((r) => ({ ...r, rank: null, score: null }));
+}
+
+/** Judges' comments for one team, without names. Null until results are out, or when the event keeps them private. */
+export async function getTeamFeedback(teamId: string) {
+  const s = await prisma.submission.findUnique({
+    where: { teamId },
+    select: {
+      hackathon: { select: { shareFeedback: true, resultsPublishedAt: true } },
+      // Ordered by a random id, so the order says nothing about who wrote what.
+      evaluations: { where: { status: "SUBMITTED", comments: { not: null } }, orderBy: { id: "desc" }, select: { comments: true } },
+    },
+  });
+  if (!s?.hackathon.shareFeedback || !s.hackathon.resultsPublishedAt) return null;
+  return s.evaluations.map((e) => e.comments!.trim()).filter(Boolean);
 }
 
 // ── Score spread (judge calibration) ──────────────────────────────────

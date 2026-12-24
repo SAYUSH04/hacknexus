@@ -146,18 +146,19 @@ for (const j of ["judge1@hacknexus.dev", "judge2@hacknexus.dev", "judge3@hacknex
   const { page, ctx } = await newUser();
   await login(page, j);
   if (j === "judge1@hacknexus.dev") await shot(page, "judge-dashboard");
-  await page.goto(`${BASE}/judge`);
+  await page.goto(`${BASE}/dashboard`);
   const btn = page.getByRole("link", { name: "Score" }).first();
   if (await btn.count()) {
-    await btn.click(); await page.waitForURL(/judge\/.+/);
+    await btn.click(); await page.waitForURL(/judge\/h\/[^/]+\/.+/);
     const groups = page.getByRole("radiogroup");
+    await groups.first().waitFor(); // the page streams in after the address changes
     const n = await groups.count();
     for (let i = 0; i < n; i++) await groups.nth(i).getByRole("radio", { name: String(6 + ((i + j.length) % 4)) }).click();
     await page.fill("#comments", "Nice offline-first approach.");
     if (j === "judge1@hacknexus.dev") await shot(page, "judge-scoring");
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: /Submit evaluation/ }).click();
-    await page.waitForURL("**/judge", { timeout: 10000 }).catch(() => {});
+    await page.waitForURL("**/judge/h/*", { timeout: 10000 }).catch(() => {});
     console.log("ok   scored as", j);
   } else console.log("info no assignment for", j);
   await ctx.close();

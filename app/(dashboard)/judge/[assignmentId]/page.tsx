@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { extras } from "@/lib/features";
 import { orNotFound } from "@/lib/page";
 import { requireRole } from "@/lib/auth/session";
 import { getAssignmentForJudge } from "@/services/judging";
@@ -13,6 +15,8 @@ export default async function ScorePage({ params }: { params: Promise<{ assignme
   const user = await requireRole("JUDGE", "ADMIN");
   const a = await orNotFound(getAssignmentForJudge(assignmentId, user));
   const s = a.submission;
+  // One way to score on screen: the team's page under the hackathon ID.
+  if (!extras.judgeQueue) redirect(`/judge/h/${encodeURIComponent(a.hackathon.slug)}/${s.teamId}`);
   const locked = a.evaluation?.status === "SUBMITTED" || !!a.hackathon.resultsPublishedAt;
   const initialScores = Object.fromEntries((a.evaluation?.scores ?? []).map((x) => [x.criterionId, x.value]));
 
@@ -24,7 +28,7 @@ export default async function ScorePage({ params }: { params: Promise<{ assignme
           <ProjectDossier s={s} />
           <TeamMembersCard teamName={s.team.name} members={s.team.members} />
         </div>
-        <div><ScoringForm assignmentId={a.id} criteria={a.hackathon.criteria} initialScores={initialScores} initialComments={a.evaluation?.comments ?? ""} locked={locked} /></div>
+        <div><ScoringForm assignmentId={a.id} criteria={a.hackathon.criteria} initialScores={initialScores} initialComments={a.evaluation?.comments ?? ""} locked={locked} shareFeedback={a.hackathon.shareFeedback} /></div>
       </div>
     </>
   );

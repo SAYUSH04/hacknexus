@@ -27,3 +27,6 @@ export const inviteSchema = z
   .refine((d) => d.email || d.userId, { path: ["email"], message: "Enter a valid email." });
 
 export const respondInviteSchema = z.object({ accept: z.boolean() });
+
+// The null check comes first: coercing null to a date would give 1970.
+export const extraTimeSchema = z.object({ until: z.union([z.null(), z.iso.datetime({ offset: true, error: "Enter a valid date." }).transform((v) => new Date(v))]) });
