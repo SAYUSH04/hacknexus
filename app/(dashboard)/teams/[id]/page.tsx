@@ -54,7 +54,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
           <Card>
-            <CardHeader><div><CardTitle>Members</CardTitle><CardDescription>Team size {h.minTeamSize}–{h.maxTeamSize}. {locked && "Teams are locked after the submission deadline."}</CardDescription></div></CardHeader>
+            <CardHeader><div><CardTitle>Members</CardTitle><CardDescription>Team size {h.minTeamSize === h.maxTeamSize ? h.maxTeamSize : `${h.minTeamSize}–${h.maxTeamSize}`}. {locked && "Teams are locked after the submission deadline."}</CardDescription></div></CardHeader>
             <CardContent className="pt-2">
               <MemberList teamId={team.id} members={team.members} isLeader={isLeader} meId={user.id} locked={locked} oneLogin={team.oneLogin} />
             </CardContent>

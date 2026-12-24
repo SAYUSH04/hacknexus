@@ -71,6 +71,8 @@ export function guessColumns(headers: string[]): ColumnTarget[] {
   headers.forEach((raw, i) => {
     const h = raw.toLowerCase().replace(/[’']s\b/g, "").replace(/[^\p{L}\p{N}@.#:()-]+/gu, " ").trim();
     if (/^(timestamp|submitted at|score)$/.test(h)) { out[i] = "skip"; return; }
+    // "Join the WhatsApp group and add your team members" is a yes or no, not a phone number or a list of people.
+    if (/\bjoin(ed)?\b|\bwhat ?s? ?app (group|community|link)\b/.test(h)) return;
     const leads = /\b(leader|lead|captain|head)\b/.test(h);
     const field = fieldOf(h);
     const number = memberNumber(h);
@@ -122,7 +124,8 @@ export function guessColumns(headers: string[]): ColumnTarget[] {
   });
 }
 
-const BLANK = /^(n\/?a|nil|none|no|null|not applicable|[-–—._x]+)$/i;
+// Forms that make every member required get all sorts of fillers from smaller teams.
+const BLANK = /^(n[./]?a\.?|nill?|none|no|null|not applicable|no (?:more )?(?:one|members?)|[-–—._x]+)$/i;
 const value = (s: string | undefined) => (s && !BLANK.test(s.trim()) ? s.trim() : "");
 const EMAIL = /[^\s<>(),;:|"']+@[^\s<>(),;:|"']+\.[a-z]{2,}/i;
 const PHONE = /\+?\d[\d ()-]{7,16}\d/;
@@ -151,17 +154,33 @@ export function parseMemberList(cell: string): FormPerson[] {
 
 const VALID_EMAIL = /^[a-z0-9.!#$%&*+/=?^_{}~-]+@(?:[a-z0-9-]+\.)+[a-z]{2,}$/;
 
+/**
+ * Whose answer each kept column is, when the same question is asked once per
+ * person ("Diet choice" after each member's name). Null where it's asked once.
+ */
+function noteOwners(headers: string[], columns: ColumnTarget[]): (number | null)[] {
+  const keys = headers.map((h) => nameKey(h));
+  const times = new Map<string, number>();
+  columns.forEach((t, i) => t === "note" && times.set(keys[i]!, (times.get(keys[i]!) ?? 0) + 1));
+  let person: number | null = null;
+  return columns.map((t, i) => {
+    person = splitTarget(t)?.person ?? person;
+    return t === "note" && times.get(keys[i]!)! > 1 ? person : null;
+  });
+}
+
 /** Reads one answer using the chosen columns. */
 export function readAnswer(headers: string[], row: string[], columns: ColumnTarget[]): FormTeam {
   const slots: FormPerson[] = [];
   const list: FormPerson[] = [];
-  const notes: { q: string; a: string }[] = [];
+  const kept: { q: string; a: string; person: number | null }[] = [];
+  const owners = noteOwners(headers, columns);
   const warnings: string[] = [];
   let teamName = "";
   columns.forEach((t, i) => {
     const v = value(row[i]);
     if (!v || t === "skip") return;
-    if (t === "note") notes.push({ q: headers[i]!, a: v });
+    if (t === "note") kept.push({ q: headers[i]!, a: v, person: owners[i]! });
     else if (t === "team") teamName = v;
     else if (t === "members") list.push(...parseMemberList(v));
     else {
@@ -170,6 +189,8 @@ export function readAnswer(headers: string[], row: string[], columns: ColumnTarg
       slots[s.person]![s.field] = v;
     }
   });
+
+  const notes = kept.map(({ q, a, person }) => ({ q: person === null ? q : `${q} (${tidyName(slots[person]?.name ?? "") || personLabel(person)})`, a }));
 
   const people: FormPerson[] = [];
   const lead = slots[0];

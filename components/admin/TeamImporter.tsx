@@ -45,7 +45,7 @@ export function TeamImporter({ hackathonId, savedUrl, lastImportAt }: { hackatho
       const p = await api<Preview>(`${base}/preview`, { body: next });
       setPreview(p);
       setProblem(null);
-      setPick(new Set(p.teams.filter((t) => t.state === "ready").map((t) => t.row)));
+      setPick(new Set(p.teams.filter((t) => t.state === "ready" && !t.repeat).map((t) => t.row)));
     } catch (e) {
       setPreview(null);
       setProblem((e as Error).message);
@@ -97,7 +97,7 @@ export function TeamImporter({ hackathonId, savedUrl, lastImportAt }: { hackatho
               <p className="font-bold">{pluralize(result.teams.length, "team")} registered, {pluralize(result.people, "person", "people")} in all.</p>
               <p className="mt-0.5 text-sm">
                 {result.needNames > 0 && `${pluralize(result.needNames, "team")} still ${result.needNames === 1 ? "needs" : "need"} a name. `}
-                Next, print the login slips from the Teams page.
+                Next, open Teams and press Login slips. Choose One login per team to give each lead a single slip.
               </p>
             </div>
             <Button asChild><Link href={`/admin/hackathons/${hackathonId}/teams`}><UsersRound /> Go to teams</Link></Button>
@@ -233,7 +233,7 @@ export function TeamImporter({ hackathonId, savedUrl, lastImportAt }: { hackatho
             {tooMany && <p role="alert" className="text-sm text-danger">These teams need {seats} seats, but only {preview.seatsLeft} are left. Raise the limit in Details or untick some teams.</p>}
             <div className="flex flex-wrap items-center gap-3">
               <Button onClick={register} loading={saving} disabled={!pick.size || !!loading || tooMany}><Check /> Register {pluralize(pick.size, "team")}</Button>
-              <p className="text-xs text-muted">No emails are sent. Everyone gets a login you can print from the Teams page.</p>
+              <p className="text-xs text-muted">No emails are sent, and nobody can sign in yet. You make their logins afterwards, with Login slips on the Teams page.</p>
             </div>
           </CardContent>
         </Card>

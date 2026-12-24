@@ -12,15 +12,16 @@ export default async function AdminTeamsPage({ params }: { params: Promise<{ id:
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
-  const [h, teams] = await Promise.all([
+  const [h, teams, fromForm] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({
       where: { id },
       select: { minTeamSize: true, maxTeamSize: true, status: true, submissionDeadline: true, resultsPublishedAt: true, tracks: { orderBy: { order: "asc" }, select: { id: true, name: true } } },
     }),
     listTeamsForAdmin(id),
+    prisma.team.count({ where: { hackathonId: id, importKey: { not: null } } }),
   ]);
   // Keeps its place in the tree when the first teams appear, so the slips stay open.
-  const logins = <TeamLogins key="logins" hackathonId={id} have={teams.length} />;
+  const logins = <TeamLogins key="logins" hackathonId={id} have={teams.length} fromForm={fromForm} />;
   const importButton = <Button asChild variant="outline"><Link href={`/admin/hackathons/${id}/teams/import`}><FileSpreadsheet /> Import from Google Form</Link></Button>;
   const open = h.status === "PUBLISHED" && new Date() <= h.submissionDeadline;
   return (

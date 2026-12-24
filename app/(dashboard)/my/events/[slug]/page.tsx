@@ -80,7 +80,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2"><Users className="size-4 text-muted" /> Team</CardTitle>
-                <CardDescription>Teams of {h.minTeamSize}–{h.maxTeamSize}. Every member needs an approved registration before you can submit.</CardDescription>
+                <CardDescription>Teams of {h.minTeamSize === h.maxTeamSize ? h.maxTeamSize : `${h.minTeamSize}–${h.maxTeamSize}`}. Every member needs an approved registration before you can submit.</CardDescription>
               </div>
               {team && <Button asChild size="sm" variant="outline"><Link href={`/teams/${team.id}`}>Manage team</Link></Button>}
             </CardHeader>

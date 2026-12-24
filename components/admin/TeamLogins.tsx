@@ -22,7 +22,7 @@ function parseTeams(text: string) {
 }
 
 /** One login per team, for its lead. `have` is how many teams the event has already. */
-export function TeamLogins({ hackathonId, have }: { hackathonId: string; have: number }) {
+export function TeamLogins({ hackathonId, have, fromForm }: { hackathonId: string; have: number; fromForm: number }) {
   const { run, busy } = useAction();
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -46,7 +46,7 @@ export function TeamLogins({ hackathonId, have }: { hackathonId: string; have: n
         <DialogTrigger asChild><Button variant={have ? "outline" : "brand"}><KeyRound /> Create team logins</Button></DialogTrigger>
         <DialogContent title="Team logins" description="Makes the teams with one login each. Give it to the team lead, who names the team, adds teammates and submits the project.">
           <form className="space-y-4" onSubmit={submit}>
-            {have > 0 && <p className="rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">This event already has {pluralize(have, "team")}. These will be extra teams.</p>}
+            {have > 0 && <p className="rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">This event already has {pluralize(have, "team")}. These will be extra teams.{fromForm > 0 && <> {fromForm === 1 ? "One of them" : `${fromForm} of them`} came from your Google Form. To give those a login, close this and press Login slips instead.</>}</p>}
             <Field label="How many teams?" htmlFor="tl-count"><Input id="tl-count" type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} className="w-24" /></Field>
             <Field label="Team names, if you have them" htmlFor="tl-list" hint="One team per line. The lead's name and email are optional. Teams without a line are called Team 01, Team 02 and so on until they choose a name.">
               <Textarea id="tl-list" value={list} onChange={(e) => setList(e.target.value)} placeholder={"Byte Me, Priya Raman\nNull Pointers, Arjun Mehta, arjun@college.edu"} className="min-h-28 font-mono text-[13px]" />
