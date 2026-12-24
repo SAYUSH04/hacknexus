@@ -94,7 +94,9 @@ export async function updateTeam(
   if (input.trackId && !(await prisma.track.findFirst({ where: { id: input.trackId, hackathonId: team.hackathonId } }))) {
     throw badRequest("That track doesn't belong to this hackathon.");
   }
-  return prisma.team.update({ where: { id: teamId }, data: input });
+  // Choosing a name replaces the stand-in an imported team started with.
+  const renamed = input.name !== undefined && input.name !== team.name;
+  return prisma.team.update({ where: { id: teamId }, data: { ...input, ...(renamed ? { needsName: false } : {}) } });
 }
 
 export async function inviteToTeam(

@@ -81,6 +81,9 @@ const RULES: Rule[] = [
   { match: /^\/admin\/hackathons\/[^/]+\/registrations$/, tips: [
     { mood: "work", text: "Tick several people to approve them in one go. Each gets a notification." },
   ] },
+  { match: /^\/admin\/hackathons\/[^/]+\/teams$/, tips: [
+    { mood: "work", text: "Took sign-ups with a Google Form? Import its answers and the teams register themselves." },
+  ] },
   { match: /^\/admin\/hackathons\/[^/]+\/judging\/paper$/, tips: [
     { mood: "work", text: "Drop in photos or a scanned PDF. I read the ticks, you check them before they count." },
     { mood: "think", text: "Best photos: the whole page flat, all four corner squares showing." },

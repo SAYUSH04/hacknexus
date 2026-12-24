@@ -23,7 +23,7 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { para
     const status = url.searchParams.get("status") as RegistrationStatus | null;
     const regs = await listRegistrations(id, { status: status ?? undefined });
     rows = regs.map((r) => ({
-      name: r.user.name, email: r.user.email, organization: r.user.organization ?? "", status: r.status,
+      name: r.user.name, email: r.user.email, phone: r.phone ?? "", organization: r.user.organization ?? "", status: r.status,
       team: r.user.teamMemberships[0]?.team.name ?? "", experience: r.experience ?? "", skills: r.user.skills.join("; "),
       motivation: r.motivation ?? "", registeredAt: r.createdAt, decidedAt: r.decidedAt ?? "",
     }));

@@ -9,6 +9,8 @@ const globalForPrisma = globalThis as unknown as { prisma?: ReturnType<typeof cr
  * name, so a whole record can't carry one into an API response or a page:
  *  - User.password: the bcrypt hash, and the two-step sign-in secret and recovery codes
  *  - Hackathon.displayKey / screenState: the projector link's secret and its controls
+ *  - Registration.phone / formAnswers: personal details from the sign-up form, for organisers
+ *  - Team.importKey: derived from the leader's contact details
  */
 function createClient() {
   return new PrismaClient({
@@ -16,6 +18,8 @@ function createClient() {
     omit: {
       user: { password: true, totpSecret: true, totpLastStep: true, recoveryCodes: true },
       hackathon: { displayKey: true, screenState: true },
+      registration: { phone: true, formAnswers: true },
+      team: { importKey: true },
     },
   });
 }

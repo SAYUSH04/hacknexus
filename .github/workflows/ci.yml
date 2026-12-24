@@ -33,6 +33,8 @@ jobs:
       CRON_SECRET: ci-only-cron-secret
       # Nothing listens here except the test's own stand-in, so sign-ups also prove the app copes with an outage.
       LEAKED_PASSWORDS_URL: http://127.0.0.1:3999/range
+      # The team import test runs its own stand-in for Google Sheets here.
+      GOOGLE_SHEETS_URL: http://127.0.0.1:3998
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4

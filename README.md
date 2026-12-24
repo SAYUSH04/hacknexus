@@ -119,6 +119,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Certificates (PDF + verify) | `services/certificates.ts`, `app/(public)/verify/*` |
 | Schedule, FAQ & event assistant | `services/schedule.ts`, `services/assistant.ts`, `components/schedule/*`, `components/assistant/*` |
 | Team matching | `services/matching.ts`, `components/matching/*` |
+| Teams from a Google Form | `services/team-import.ts`, `lib/team-form.ts`, `lib/spreadsheet.ts`, admin tab "Teams" |
 | Similarity checks | `services/similarity.ts`, `components/similarity/*` |
 | Mentors (office hours, help requests) | `services/mentors.ts`, `app/(dashboard)/mentor/*` |
 | Sponsors (showcase, portal, talent export) | `services/sponsors.ts`, `app/(dashboard)/sponsor/*`, `app/(dashboard)/admin/sponsors` |
@@ -154,7 +155,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md]
 
 ```bash
 npm run db:seed          # wipes the database
-npm run build && npm start
+npm run build && GOOGLE_SHEETS_URL=http://127.0.0.1:3998 npm start   # the import test's stand-in for Google
 npm run test:e2e         # in another terminal
 ```
 
