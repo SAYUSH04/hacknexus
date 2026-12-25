@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Lock } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { getTeamForJudge } from "@/services/judge-portal";
+import { getDeck } from "@/services/decks";
 import { orNotFound } from "@/lib/page";
 import { PageHeader } from "@/components/common/page";
 import { StatusBadge } from "@/components/common/status";
@@ -21,6 +22,7 @@ export default async function JudgeTeamPage({ params }: { params: Promise<{ code
   if (teamId.length > 40) notFound();
   const team = await orNotFound(getTeamForJudge(h.id, teamId, user.id));
   const s = team.submission;
+  const deck = s?.status === "SUBMITTED" ? await getDeck(teamId) : null;
   const mine = s?.assignments[0];
   const conflict = s?.judgeConflicts[0];
   const back = `/judge/h/${encodeURIComponent(h.slug)}`;
@@ -69,7 +71,7 @@ export default async function JudgeTeamPage({ params }: { params: Promise<{ code
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_440px]">
         <div className="space-y-6">
-          {s?.status === "SUBMITTED" ? <ProjectDossier s={s} /> : team.description ? <Card><CardHeader><CardTitle>About the team</CardTitle></CardHeader><CardContent><p className="prose-plain text-sm text-ink-2">{team.description}</p></CardContent></Card> : null}
+          {s?.status === "SUBMITTED" ? <ProjectDossier s={s} deck={deck} /> : team.description ? <Card><CardHeader><CardTitle>About the team</CardTitle></CardHeader><CardContent><p className="prose-plain text-sm text-ink-2">{team.description}</p></CardContent></Card> : null}
           <TeamMembersCard teamName={team.name} members={team.members} />
         </div>
         <div className="space-y-3 xl:sticky xl:top-4 xl:self-start">

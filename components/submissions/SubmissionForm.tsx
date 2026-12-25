@@ -176,7 +176,7 @@ export function SubmissionForm({
           <CardContent className="grid gap-4 md:grid-cols-2">
             <Field label="GitHub repository" htmlFor="githubUrl"><Input id="githubUrl" name="githubUrl" type="url" placeholder="https://github.com/…" defaultValue={initial?.githubUrl ?? ""} /></Field>
             <Field label="Live deployment" htmlFor="liveUrl"><Input id="liveUrl" name="liveUrl" type="url" placeholder="https://…" defaultValue={initial?.liveUrl ?? ""} /></Field>
-            <Field label="Presentation" htmlFor="presentationUrl"><Input id="presentationUrl" name="presentationUrl" type="url" placeholder="Slides link" defaultValue={initial?.presentationUrl ?? ""} /></Field>
+            <Field label="Slides link" htmlFor="presentationUrl" hint="Only if your slides are online. Upload a PPT file in the box at the top."><Input id="presentationUrl" name="presentationUrl" type="url" placeholder="https://…" defaultValue={initial?.presentationUrl ?? ""} /></Field>
             <Field label="Demo video" htmlFor="videoUrl"><Input id="videoUrl" name="videoUrl" type="url" placeholder="YouTube, Loom…" defaultValue={initial?.videoUrl ?? ""} /></Field>
             <Field label={<span className="flex items-center justify-between">Screenshots <UploadButton purpose="screenshot" label="Upload image" onUploaded={(url) => append(shotsRef.current, url)} /></span>} htmlFor="screenshots" hint="One image link per line, up to 10. Images up to 4 MB.">
               <Textarea ref={shotsRef} id="screenshots" name="screenshots" rows={3} defaultValue={initial?.screenshots.join("\n")} />

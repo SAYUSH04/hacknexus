@@ -29,6 +29,17 @@ services:
         value: "true"
       - key: BACKUP_SITE
         value: shared
+      # Copy these five from Vercel if PPTs are kept in a storage bucket. Leave them empty otherwise.
+      - key: BUCKET_ENDPOINT
+        sync: false
+      - key: BUCKET_REGION
+        sync: false
+      - key: BUCKET_NAME
+        sync: false
+      - key: BUCKET_KEY_ID
+        sync: false
+      - key: BUCKET_SECRET
+        sync: false
       - key: NODE_VERSION
         value: "22"
 

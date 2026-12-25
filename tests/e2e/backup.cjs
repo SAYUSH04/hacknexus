@@ -67,6 +67,9 @@ const fakeFolder = () => {
     const bytes = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.from(Array.from({ length: 70_000 }, (_, i) => i % 256))]);
     const owner = sql(`select id from "User" where email='participant1@hacknexus.dev'`);
     sql(`insert into "StoredFile" (id,"ownerId",purpose,filename,"mimeType",size,data) values ('cbackuptestfile0000000001','${owner}','document','a.pdf','application/pdf',${bytes.length}, decode('${bytes.toString("base64")}','base64'))`);
+    // A team's PPT is kept in pieces that point at it.
+    sql(`insert into "SlideDeck" (id,"teamId","uploadedById",filename,size,"mimeType","uploadKey","finishedAt") select 'cbackuptestdeck0000000001', id, '${owner}', 'pitch.pdf', ${bytes.length}, 'application/pdf', 'k', now() from "Team" where name='Byte Me'`);
+    sql(`insert into "StoredFile" (id,"ownerId",purpose,filename,"mimeType",size,data,"deckId",part) select 'cbackuptestpart0000000001', "ownerId", 'deck', 'part-0', 'application/octet-stream', size, data, 'cbackuptestdeck0000000001', 0 from "StoredFile" where id='cbackuptestfile0000000001'`);
     sql(`update "User" set bio = E'नमस्ते 🎉 "quotes" \\\\ back\\nline', skills = array['a,b','{c}','"d"'] where id='${owner}'`);
 
     // ── 1. Saving copies ───────────────────────────────────────────────
@@ -178,6 +181,8 @@ const fakeFolder = () => {
     await login(sp, SPARE, "admin@hacknexus.dev");
     ok(await sp.getByText("Spare site with its own copy").isVisible(), "people sign in with their usual password, and the site says it's the spare");
     const f = await sctx.request.get(`${SPARE}/api/files/cbackuptestfile0000000001`);
+    const ppt = await sctx.request.get(`${SPARE}/api/teams/${psql(SPARE_DB, `select "teamId" from "SlideDeck"`)}/deck`);
+    ok(ppt.ok() && (await ppt.body()).equals(bytes), "a team's PPT opens on the spare site");
     ok(f.ok() && (await f.body()).equals(bytes), "an uploaded file opens on the spare site, unchanged");
     await sp.goto(`${SPARE}/admin/hackathons`);
     ok(await sp.getByText(sql(`select title from "Hackathon" where slug='nexus-hack-winter'`)).first().isVisible(), "events are there");

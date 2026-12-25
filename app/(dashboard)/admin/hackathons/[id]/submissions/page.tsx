@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { safeUrl } from "@/lib/utils";
 import { unsubmittedTeams } from "@/services/event-day";
+import { DeckList } from "@/components/admin/DeckList";
 import { RemindTeams } from "@/components/admin/EventTodos";
 
 export default async function AdminSubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,15 +34,16 @@ export default async function AdminSubmissionsPage({ params }: { params: Promise
       {missing.canRemind && <RemindTeams hackathonId={id} />}
     </Card>
   );
-  if (subs.length === 0) return <div className="grid gap-3">{waiting}<EmptyState icon={FileCode2} title="No submissions yet" description="Teams can save drafts once hacking starts." /></div>;
+  if (subs.length === 0) return <div className="grid gap-3">{waiting}<DeckList hackathonId={id} /><EmptyState icon={FileCode2} title="No submissions yet" description="Teams can save drafts once hacking starts." /></div>;
   return (
     <div className="grid gap-3">
       {waiting}
+      <DeckList hackathonId={id} />
       {subs.map((s) => {
         const links = [
           { u: safeUrl(s.githubUrl), i: GitBranch, l: "Repository" },
           { u: safeUrl(s.liveUrl), i: ExternalLink, l: "Live" },
-          { u: safeUrl(s.presentationUrl), i: Presentation, l: "Slides" },
+          { u: safeUrl(s.presentationUrl), i: Presentation, l: "Slides link" },
           { u: safeUrl(s.videoUrl), i: PlayCircle, l: "Video" },
         ].filter((x) => x.u);
         return (

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { extras } from "@/lib/features";
 import { orNotFound } from "@/lib/page";
 import { requireRole } from "@/lib/auth/session";
+import { getDeck } from "@/services/decks";
 import { getAssignmentForJudge } from "@/services/judging";
 import { PageHeader } from "@/components/common/page";
 import { StatusBadge } from "@/components/common/status";
@@ -25,7 +26,7 @@ export default async function ScorePage({ params }: { params: Promise<{ assignme
       <PageHeader back={{ href: "/judge", label: "Judging queue" }} title={s.title} eyebrow={<StatusBadge status={a.evaluation?.status ?? "TODO"} label={a.evaluation?.status === "SUBMITTED" ? "Submitted" : a.evaluation ? "Draft" : "Not started"} />} description={`${s.team.name} · ${a.hackathon.title}`} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_440px]">
         <div className="space-y-6">
-          <ProjectDossier s={s} />
+          <ProjectDossier s={s} deck={await getDeck(s.teamId)} />
           <TeamMembersCard teamName={s.team.name} members={s.team.members} />
         </div>
         <div><ScoringForm assignmentId={a.id} criteria={a.hackathon.criteria} initialScores={initialScores} initialComments={a.evaluation?.comments ?? ""} locked={locked} shareFeedback={a.hackathon.shareFeedback} /></div>

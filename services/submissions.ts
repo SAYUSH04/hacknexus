@@ -25,9 +25,10 @@ export async function getTeamForSubmission(teamId: string, user: CurrentUser) {
 
 /**
  * Checks whether a team may submit right now and explains why not.
- * Used both to render the form and to enforce on save.
+ * Used both to render the form and to enforce on save. `graceMs` lets something
+ * that started in time finish shortly after the deadline.
  */
-export async function submissionEligibility(teamId: string) {
+export async function submissionEligibility(teamId: string, graceMs = 0) {
   const team = await prisma.team.findUnique({
     where: { id: teamId },
     include: { hackathon: true, members: true },
@@ -38,7 +39,7 @@ export async function submissionEligibility(teamId: string) {
   const now = new Date();
   if (h.status !== "PUBLISHED") reasons.push("The hackathon isn't active.");
   if (now < h.startsAt) reasons.push("Submissions open when the hackathon starts.");
-  if (now > teamDeadline(h, team)) reasons.push("The submission deadline has passed.");
+  if (now.getTime() > teamDeadline(h, team).getTime() + graceMs) reasons.push("The submission deadline has passed.");
   if (team.members.length < h.minTeamSize) reasons.push(`Teams need at least ${h.minTeamSize} members to submit.`);
   const approved = await prisma.registration.count({
     where: { hackathonId: h.id, status: "APPROVED", userId: { in: team.members.map((m) => m.userId) } },

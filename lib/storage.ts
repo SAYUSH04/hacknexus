@@ -1,7 +1,9 @@
 import "server-only";
 import { createHash } from "crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { badRequest } from "@/lib/errors";
+import { bucketOn } from "@/lib/bucket";
 
 export const UPLOAD_PURPOSES = ["banner", "screenshot", "document"] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
@@ -40,6 +42,35 @@ const cloudinaryConfigured = () =>
 const MAX_BYTES_PER_PERSON = 60 * 1024 * 1024;
 
 /**
+ * Space uploads may take up in the database together. Neon's free plan stops every save on
+ * the site at 1 GB, check-ins and scores included, so uploads stop well before.
+ */
+const MAX_BYTES_IN_DATABASE = 700 * 1024 * 1024;
+
+/** Space PPTs may take up in the storage bucket, under the 5 GB of Neon's free plan. */
+const MAX_BYTES_IN_BUCKET = 4.5 * 1024 * 1024 * 1024;
+
+/** Space used by uploads. PPTs still arriving count in full, so teams uploading at once can't overshoot together. */
+export async function storageUse(db: Prisma.TransactionClient = prisma) {
+  const [database, bucket, arriving] = await Promise.all([
+    db.storedFile.aggregate({ where: { inBucket: false }, _sum: { size: true } }),
+    db.storedFile.aggregate({ where: { inBucket: true }, _sum: { size: true } }),
+    db.slideDeck.aggregate({ where: { finishedAt: null }, _sum: { size: true } }),
+  ]);
+  const pending = arriving._sum.size ?? 0;
+  return {
+    database: { used: (database._sum.size ?? 0) + (bucketOn() ? 0 : pending), max: MAX_BYTES_IN_DATABASE },
+    bucket: { used: (bucket._sum.size ?? 0) + (bucketOn() ? pending : 0), max: MAX_BYTES_IN_BUCKET },
+  };
+}
+
+/** Refuses an upload that would leave too little room for the rest of the event. */
+export async function assertRoomFor(bytes: number, where: "database" | "bucket", db?: Prisma.TransactionClient) {
+  const { used, max } = (await storageUse(db))[where];
+  if (used + bytes > max) throw badRequest("HackNexus has no room for more uploads. Tell the organisers, and paste a link to your file instead.");
+}
+
+/**
  * Stores a validated file and returns its URL. Banners are public, so they go
  * to Cloudinary when it's configured. Team files (screenshots, documents)
  * always stay in our database, because /api/files checks who is asking and a
@@ -68,10 +99,11 @@ export async function storeFile(opts: { baseUrl: string; ownerId: string; purpos
     return { url: json.secure_url };
   }
   if (opts.purpose !== "banner") {
-    const used = await prisma.storedFile.aggregate({ where: { ownerId: opts.ownerId }, _sum: { size: true } });
+    const used = await prisma.storedFile.aggregate({ where: { ownerId: opts.ownerId, deckId: null }, _sum: { size: true } });
     if ((used._sum.size ?? 0) + opts.data.length > MAX_BYTES_PER_PERSON) {
       throw badRequest("You've used your 60 MB of uploads. Link to larger files on Drive or GitHub instead.");
     }
+    await assertRoomFor(opts.data.length, "database");
   }
   const file = await prisma.storedFile.create({
     data: { ownerId: opts.ownerId, purpose: opts.purpose, filename: safeName, mimeType: opts.mimeType, size: opts.data.length, data: new Uint8Array(opts.data) },

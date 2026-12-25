@@ -308,7 +308,7 @@ const MIN = 60_000, HOUR = 60 * MIN;
       await l.page.fill("#title", title); await l.page.fill("#tagline", "Made at the rehearsal"); await l.page.fill("#description", `${title} helps students find what they need.`);
       await l.page.fill("#githubUrl", "https://github.com/example/project");
       if (shot) {
-        await l.page.locator("input[type=file]").first().setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: png });
+        await l.page.locator("form input[type=file]").first().setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: png });
         await l.page.waitForFunction(() => /api\/files/.test(document.querySelector("#screenshots").value));
       }
       await l.page.getByRole("button", { name: draft ? "Save draft" : "Submit project" }).click();
