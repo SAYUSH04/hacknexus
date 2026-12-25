@@ -116,6 +116,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Admin event console | `app/(dashboard)/admin/hackathons/[id]/*` |
 | Volunteer desk + QR scanner | `components/ops/*`, `app/(dashboard)/volunteer/*` |
 | Judging | `services/judging.ts`, `app/(dashboard)/judge/*` |
+| Teams' PPTs (upload, organiser list, storage bucket) | `services/decks.ts`, `lib/bucket.ts`, `components/submissions/DeckUpload.tsx`, `components/admin/DeckList.tsx`, event → Submissions |
 | Paper score sheets (assistant, PDF, reading filled sheets) | `services/score-sheets.ts`, `lib/score-sheets/*`, `components/score-sheets/*`, `/admin/score-sheets`, Judging & results → Upload filled sheets |
 | Certificates (PDF + verify) | `services/certificates.ts`, `app/(public)/verify/*` |
 | Schedule, FAQ & event assistant | `services/schedule.ts`, `services/assistant.ts`, `components/schedule/*`, `components/assistant/*` |

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { CurrentUser } from "@/lib/auth/session";
+import { fileBytes } from "./decks";
 import { canActAs } from "./hackathons";
 
 /**
@@ -7,6 +8,8 @@ import { canActAs } from "./hackathons";
  *  - banners: everyone, they're on public event pages
  *  - screenshots and documents: the person who uploaded it, the team whose
  *    submission lists it, that event's judges once it's submitted, and admins
+ *  - pieces of a PPT: the person who uploaded it and admins, whose backups save
+ *    them. Teams and judges open the whole PPT instead (openDeck in decks.ts)
  * Everyone else gets the same "not found" as for a file that doesn't exist.
  */
 export async function getFileFor(id: string, getViewer: () => Promise<CurrentUser | null>) {
@@ -18,8 +21,8 @@ export async function getFileFor(id: string, getViewer: () => Promise<CurrentUse
     const viewer = await getViewer();
     if (!viewer || !(await canOpen(id, meta.ownerId, viewer))) return null;
   }
-  const file = await prisma.storedFile.findUnique({ where: { id }, select: { data: true, mimeType: true, filename: true } });
-  return file && { ...file, isPublic };
+  const file = await prisma.storedFile.findUnique({ where: { id }, select: { data: true, mimeType: true, filename: true, inBucket: true, deckId: true, part: true } });
+  return file && { mimeType: file.mimeType, filename: file.filename, data: await fileBytes(file), isPublic };
 }
 
 async function canOpen(fileId: string, ownerId: string, viewer: CurrentUser) {

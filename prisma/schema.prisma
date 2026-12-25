@@ -221,6 +221,7 @@ model User {
   passwordResetTokens  PasswordResetToken[]
   submissionVersions   SubmissionVersion[]
   StoredFile           StoredFile[]
+  slideDecks           SlideDeck[]
   sponsor              Sponsor?             @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
   mentorSessions       MentorSession[]      @relation("SessionMentor")
   mentorRequests       MentorRequest[]      @relation("MentorRequester")
@@ -453,6 +454,7 @@ model Team {
   mentorRequests MentorRequest[]
   reminders      SubmissionReminder[]
   scoreSheets    ScoreSheet[]
+  slideDecks     SlideDeck[]
 
   @@unique([hackathonId, name])
   @@unique([hackathonId, importKey])
@@ -762,11 +764,44 @@ model StoredFile {
   mimeType  String
   size      Int
   data      Bytes
+  /// Set when this row is one piece of a team's PPT, with its place in the order.
+  deckId    String?
+  part      Int?
+  /// The bytes are in the storage bucket (lib/bucket.ts) and "data" is empty.
+  inBucket  Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  deck  SlideDeck? @relation(fields: [deckId], references: [id], onDelete: Cascade)
 
+  @@unique([deckId, part])
   @@index([ownerId])
+}
+
+/// A team's PPT. It arrives in pieces (StoredFile rows), because hosts refuse
+/// large requests. A team has at most one finished deck and one still arriving.
+model SlideDeck {
+  id           String    @id @default(cuid())
+  teamId       String
+  uploadedById String
+  filename     String
+  size         Int
+  /// Known once every piece is in and the file has been checked.
+  mimeType     String?
+  /// Name, size and date of the chosen file, so picking it again carries on where it stopped.
+  uploadKey    String
+  /// What the first piece looks like: "zip", "office" or "pdf".
+  container    String?
+  /// A piece held something only PowerPoint files have.
+  hasSlides    Boolean   @default(false)
+  finishedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  team       Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  uploadedBy User         @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  parts      StoredFile[]
+
+  @@index([teamId])
 }
 
 // ───────────────────────────── Schedule & FAQ ─────────────────────────

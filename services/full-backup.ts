@@ -54,7 +54,7 @@ export async function databaseSummary() {
   const [users, events, teams, submissions, scorecards, checkIns, last, files] = await Promise.all([
     prisma.user.count(), prisma.hackathon.count(), prisma.team.count(), prisma.submission.count(), prisma.evaluation.count(), prisma.attendance.count(),
     prisma.auditLog.aggregate({ _max: { createdAt: true } }),
-    prisma.$queryRaw<{ missing: number }[]>`SELECT count(*)::int AS missing FROM "StoredFile" WHERE octet_length("data") <> "size"`,
+    prisma.$queryRaw<{ missing: number }[]>`SELECT count(*)::int AS missing FROM "StoredFile" WHERE octet_length("data") <> "size" AND NOT "inBucket"`,
   ]);
   return { counts: { users, events, teams, submissions, scorecards, "check-ins": checkIns }, lastActivity: last._max.createdAt, missingFiles: files[0]!.missing };
 }
@@ -99,7 +99,8 @@ export async function restoreDatabase(json: string) {
         const rows = backup.tables[t];
         if (NOT_COPIED.has(t) || !rows?.length) continue;
         // A column added since the backup was made is left out, so it gets its default.
-        const cols = columns.filter((c) => c.table === t && c.column in rows[0]!).map((c) => id(c.column));
+        // So is "inBucket": restored bytes go into this database, wherever they were kept before.
+        const cols = columns.filter((c) => c.table === t && c.column in rows[0]! && !(t === "StoredFile" && c.column === "inBucket")).map((c) => id(c.column));
         const list = Prisma.join(cols);
         const all = JSON.stringify(rows);
         if (t === "StoredFile") {
@@ -119,5 +120,5 @@ export async function restoreFile(fileId: string, data: Buffer) {
   const file = await prisma.storedFile.findUnique({ where: { id: fileId }, select: { size: true } });
   if (!file) throw notFound("This site's data doesn't list that file.");
   if (file.size !== data.length) throw badRequest("The file's size doesn't match the backup.");
-  await prisma.$executeRaw`UPDATE "StoredFile" SET "data" = ${data} WHERE "id" = ${fileId} AND octet_length("data") <> "size"`;
+  await prisma.$executeRaw`UPDATE "StoredFile" SET "data" = ${data}, "inBucket" = false WHERE "id" = ${fileId} AND octet_length("data") <> "size"`;
 }

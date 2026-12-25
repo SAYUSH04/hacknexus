@@ -2,6 +2,7 @@ import { ExternalLink, FileText, GitBranch, PlayCircle, Presentation, Crown } fr
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/misc";
+import { megabytes } from "@/lib/deck";
 import { fileHref, safeUrl, humanize } from "@/lib/utils";
 
 type Member = {
@@ -63,11 +64,12 @@ export function TeamMembersCard({ teamName, members }: { teamName: string; membe
 }
 
 /** Problem statement, proposed solution, links and screenshots of one project. */
-export function ProjectDossier({ s }: { s: Submission }) {
+export function ProjectDossier({ s, deck }: { s: Submission & { teamId: string }; deck: { size: number } | null }) {
   const links = [
+    { u: deck && `/api/teams/${s.teamId}/deck`, i: Presentation, l: `Download PPT${deck ? ` (${megabytes(deck.size)})` : ""}` },
     { u: safeUrl(s.githubUrl), i: GitBranch, l: "Repository" },
     { u: safeUrl(s.liveUrl), i: ExternalLink, l: "Live demo" },
-    { u: safeUrl(s.presentationUrl), i: Presentation, l: "Slides" },
+    { u: safeUrl(s.presentationUrl), i: Presentation, l: "Slides link" },
     { u: safeUrl(s.videoUrl), i: PlayCircle, l: "Video" },
     ...s.documents.map((d, n) => ({ u: fileHref(d), i: FileText, l: `Document ${n + 1}` })),
   ].filter((x) => x.u);
