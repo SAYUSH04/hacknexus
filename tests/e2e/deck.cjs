@@ -51,7 +51,13 @@ const standIn = http.createServer(async (req, res) => {
   const key = url.pathname.replace(/^\/ppts\//, "");
   if (req.method === "PUT") { bucket.set(key, body); return send(200); }
   if (req.method === "DELETE") { bucket.delete(key); return send(204); }
-  if (!key) return send(200, `<R><IsTruncated>false</IsTruncated>${[...bucket.keys()].filter((k) => k.startsWith(url.searchParams.get("prefix"))).map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</R>`);
+  if (!key) {
+    // One key a page, so listing has to follow the pages.
+    const all = [...bucket.keys()].filter((k) => k.startsWith(url.searchParams.get("prefix")));
+    const at = Number((url.searchParams.get("continuation-token") ?? "p+0=").slice(2, -1));
+    const more = at + 1 < all.length;
+    return send(200, `<R><IsTruncated>${more}</IsTruncated>${all[at] ? `<Contents><Key>${all[at]}</Key></Contents>` : ""}${more ? `<NextContinuationToken>p+${at + 1}=</NextContinuationToken>` : ""}</R>`);
+  }
   return bucket.has(key) ? send(200, bucket.get(key)) : send(404);
 });
 

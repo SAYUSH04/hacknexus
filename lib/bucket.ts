@@ -52,15 +52,14 @@ export async function deleteObjects(keys: string[]) {
 /** Every key that starts with `prefix`. */
 export async function listObjects(prefix: string, timeoutMs?: number) {
   const keys: string[] = [];
-  for (;;) {
-    const after = keys.length ? `&start-after=${encodeURIComponent(keys.at(-1)!)}` : "";
-    const res = await call("GET", `/?list-type=2&prefix=${encodeURIComponent(prefix)}${after}`, { timeoutMs });
+  for (let next = ""; ; ) {
+    const res = await call("GET", `/?list-type=2&prefix=${encodeURIComponent(prefix)}${next && `&continuation-token=${encodeURIComponent(next)}`}`, { timeoutMs });
     if (!res.ok) throw await failed("listing", res);
     const xml = await res.text();
     // Our own keys hold nothing that XML would escape.
-    const page = [...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]!);
-    keys.push(...page);
-    if (!page.length || !xml.includes("<IsTruncated>true</IsTruncated>")) return keys;
+    keys.push(...[...xml.matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]!));
+    next = /<NextContinuationToken>([^<]+)</.exec(xml)?.[1]?.replace(/&amp;/g, "&") ?? "";
+    if (!next) return keys;
   }
 }
 
