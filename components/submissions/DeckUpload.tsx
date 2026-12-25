@@ -37,7 +37,7 @@ async function putPiece(url: string, body: Blob, signal: AbortSignal) {
 }
 
 /** The team's PPT: sent in small pieces, so weak Wi-Fi only costs the piece that was on its way. */
-export function DeckUpload({ teamId, deck, canChange, reason }: { teamId: string; deck: Deck | null; canChange: boolean; reason?: string }) {
+export function DeckUpload({ teamId, deck, canChange }: { teamId: string; deck: Deck | null; canChange: boolean }) {
   const router = useRouter();
   const { run, busy } = useAction();
   const input = useRef<HTMLInputElement>(null);
@@ -129,7 +129,7 @@ export function DeckUpload({ teamId, deck, canChange, reason }: { teamId: string
             </div>
           </div>
         ) : (
-          !sending && <p className="text-sm text-muted">{canChange ? "Nothing uploaded yet." : `No PPT uploaded. ${reason ?? ""}`}</p>
+          !sending && <p className="text-sm text-muted">{canChange ? "Nothing uploaded yet." : "No PPT uploaded. The note below says why you can't upload one now."}</p>
         )}
         {sending && (
           <div className="space-y-2" role="status">

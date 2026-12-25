@@ -30,7 +30,7 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
       />
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1fr_260px]">
         <div className="min-w-0 space-y-6">
-          <DeckUpload teamId={team.id} deck={deck} canChange={eligibility.ok && isMember} reason={isMember ? eligibility.reasons[0] : undefined} />
+          <DeckUpload teamId={team.id} deck={deck} canChange={eligibility.ok && isMember} />
           <SubmissionForm
             teamId={team.id}
             initial={s}
