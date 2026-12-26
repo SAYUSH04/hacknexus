@@ -1,9 +1,9 @@
 // Pure helpers shared by server and client code.
 
-export type PhaseKey = "draft" | "archived" | "upcoming" | "registration" | "closed" | "live" | "judging" | "results";
+export type PhaseKey = "draft" | "archived" | "completed" | "upcoming" | "registration" | "closed" | "live" | "judging" | "results";
 
 type Dates = {
-  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  status: "DRAFT" | "PUBLISHED" | "COMPLETED" | "ARCHIVED";
   registrationOpensAt: Date | string;
   registrationClosesAt: Date | string;
   startsAt: Date | string;
@@ -14,6 +14,7 @@ type Dates = {
 export const PHASE_LABEL: Record<PhaseKey, string> = {
   draft: "Draft",
   archived: "Archived",
+  completed: "Completed",
   upcoming: "Opening soon",
   registration: "Registration open",
   closed: "Registration closed",
@@ -26,6 +27,7 @@ export function getPhase(h: Dates, now = new Date()): PhaseKey {
   if (h.status === "DRAFT") return "draft";
   if (h.status === "ARCHIVED") return "archived";
   if (h.resultsPublishedAt) return "results";
+  if (h.status === "COMPLETED") return "completed";
   const t = now.getTime();
   const d = (v: Date | string) => new Date(v).getTime();
   if (t < d(h.registrationOpensAt)) return "upcoming";

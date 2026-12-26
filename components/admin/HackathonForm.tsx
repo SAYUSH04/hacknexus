@@ -20,6 +20,8 @@ const FIELD_NAMES: Record<string, string> = {
 };
 const DATES = ["registrationOpensAt", "registrationClosesAt", "startsAt", "endsAt", "submissionDeadline"];
 
+const CREATED: Record<string, string> = { DRAFT: "Hackathon created as a draft", PUBLISHED: "Published. The event is now public.", COMPLETED: "Saved as a completed event" };
+
 export type HackathonFormValues = {
   title: string; tagline: string | null; description: string; bannerUrl: string | null; logoUrl: string | null;
   mode: "ONLINE" | "IN_PERSON" | "HYBRID"; location: string | null;
@@ -32,7 +34,7 @@ export type HackathonFormValues = {
 
 export function HackathonForm({ id, initial }: { id?: string; initial?: HackathonFormValues }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
   const [failure, setFailure] = useState("");
   const failureBox = useRef<HTMLDivElement>(null);
@@ -46,6 +48,8 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const pressed = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const status = pressed?.value || "DRAFT";
     const s = (k: string) => String(f.get(k) ?? "");
     const body = {
       title: s("title"), tagline: s("tagline"), description: s("description"), bannerUrl: s("bannerUrl"), logoUrl: s("logoUrl"),
@@ -62,12 +66,14 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
     };
     setErrors({});
     setFailure("");
-    setBusy(true);
+    setBusy(status);
     try {
-      const res = await api<{ hackathon: { id: string } }>(id ? `/api/hackathons/${id}` : "/api/hackathons", { method: id ? "PATCH" : "POST", body });
-      toast.success(id ? "Changes saved" : "Hackathon created as a draft");
-      router.push(`/admin/hackathons/${res.hackathon.id}${id ? "" : "/setup"}`);
+      const res = await api<{ hackathon: { id: string } }>(id ? `/api/hackathons/${id}` : "/api/hackathons", { method: id ? "PATCH" : "POST", body: id ? body : { ...body, status } });
+      toast.success(id ? "Changes saved" : CREATED[status]);
+      router.push(`/admin/hackathons/${res.hackathon.id}${id || status === "COMPLETED" ? "" : "/setup"}`);
       router.refresh();
+      // A new event's buttons stay off until its page opens, so a second press can't create it twice.
+      if (id) setBusy("");
     } catch (e) {
       const ex = e as Error & { details?: Record<string, string[]> };
       const details = { ...ex.details };
@@ -75,8 +81,7 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
       for (const k of DATES) if (details[k] && !s(k)) details[k] = ["Fill in the whole date and time, including AM or PM."];
       setErrors(details);
       setFailure(isUnreachable(ex) ? "Couldn't reach the site. Check your connection and try again." : ex.message);
-    } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
@@ -180,9 +185,20 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
           ) : <p className="mt-1">{failure}</p>}
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      {!id && (
+        <p className="text-sm text-muted">
+          <b className="text-ink">Create draft</b>: only organisers see it. <b className="text-ink">Publish</b>: everyone can see it now. <b className="text-ink">Completed</b>: for an event that is already over.
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" onClick={() => router.back()}>Cancel</Button>
-        <Button type="submit" variant="brand" loading={busy}>{id ? "Save changes" : "Create draft"}</Button>
+        {id ? <Button type="submit" variant="brand" loading={!!busy}>Save changes</Button> : (
+          <>
+            <Button type="submit" value="DRAFT" variant="outline" loading={busy === "DRAFT"} disabled={!!busy}>Create draft</Button>
+            <Button type="submit" value="PUBLISHED" variant="brand" loading={busy === "PUBLISHED"} disabled={!!busy}>Publish</Button>
+            <Button type="submit" value="COMPLETED" variant="outline" loading={busy === "COMPLETED"} disabled={!!busy}>Completed</Button>
+          </>
+        )}
       </div>
     </form>
   );

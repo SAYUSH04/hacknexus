@@ -25,6 +25,7 @@ enum Role {
 enum HackathonStatus {
   DRAFT
   PUBLISHED
+  COMPLETED
   ARCHIVED
 }
 

@@ -77,11 +77,12 @@ export async function eventTodos(hackathonId: string, now = new Date()): Promise
   // ── Setting up ───────────────────────────────────────────────────────
   const judges = h.staff.filter((s) => s.role === "JUDGE");
   const volunteers = h.staff.filter((s) => s.role === "VOLUNTEER");
+  const setUp = h.status !== "COMPLETED"; // too late to prepare an event that is over
   if (h.status === "DRAFT") add({ key: "publish", tone: "soon", title: "Publish the event", detail: "It's a draft, so nobody else can see it or sign up yet. The Publish button is at the top of this page.", href: `${base}/edit`, action: "Check the details first" });
-  if (!h._count.criteria) add({ key: "criteria", tone: "soon", title: "Add judging criteria", detail: "Judges have nothing to score without them.", href: `${base}/setup`, action: "Add criteria" });
-  if (!h.teams.length) add({ key: "teams", tone: "soon", title: "Add your teams", detail: "Make one login per team, or import a Google Form.", href: `${base}/teams`, action: "Open Teams" });
-  if (!volunteers.length) add({ key: "volunteers", tone: "soon", title: "Add volunteers", detail: "Until then nobody hears about help requests.", href: `${base}/people`, action: "Open People" });
-  if (!judges.length && !h._count.scoreSheetBatches) add({ key: "judges", tone: "soon", title: "Add judges", detail: "Make accounts for judging on screen, or print score sheets for paper.", href: `${base}/people`, action: "Open People" });
+  if (setUp && !h._count.criteria) add({ key: "criteria", tone: "soon", title: "Add judging criteria", detail: "Judges have nothing to score without them.", href: `${base}/setup`, action: "Add criteria" });
+  if (setUp && !h.teams.length) add({ key: "teams", tone: "soon", title: "Add your teams", detail: "Make one login per team, or import a Google Form.", href: `${base}/teams`, action: "Open Teams" });
+  if (setUp && !volunteers.length) add({ key: "volunteers", tone: "soon", title: "Add volunteers", detail: "Until then nobody hears about help requests.", href: `${base}/people`, action: "Open People" });
+  if (setUp && !judges.length && !h._count.scoreSheetBatches) add({ key: "judges", tone: "soon", title: "Add judges", detail: "Make accounts for judging on screen, or print score sheets for paper.", href: `${base}/people`, action: "Open People" });
 
   // ── Teams, until their deadline ──────────────────────────────────────
   const open = h.status === "PUBLISHED" ? h.teams.filter((t) => teamDeadline(h, t) > now) : [];
@@ -112,7 +113,7 @@ export async function eventTodos(hackathonId: string, now = new Date()): Promise
   if (notIn.length && now < h.submissionDeadline) add({ key: "signin", tone: started ? "soon" : "info", title: `${n(notIn.length, "login")} not used yet`, detail: names(notIn, 12), href: `${base}/teams`, action: "Open Teams" });
 
   // ── Judging, once nobody can submit any more ─────────────────────────
-  if (h.status === "PUBLISHED" && h.teams.length && !open.length) {
+  if ((h.status === "PUBLISHED" || h.status === "COMPLETED") && h.teams.length && !open.length) {
     const projects = h.teams.filter((t) => t.submission?.status === "SUBMITTED");
     const late = h.teams.filter((t) => t.submission?.status !== "SUBMITTED").map((t) => t.name);
     const before = list.length;

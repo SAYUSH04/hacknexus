@@ -1,102 +1,58 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Choice = "light" | "dark" | "system";
 const KEY = "hnx-theme";
 
 /**
- * Runs in <head> before the page paints, so a dark-mode visitor never sees a
- * flash of the light theme. Keep it tiny and dependency-free.
+ * Runs before the page paints, so someone who chose dark never sees a flash of
+ * the light theme. Light unless they chose dark. Keep it tiny and dependency-free.
  */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${KEY}");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var d=localStorage.getItem("${KEY}")==="dark";var r=document.documentElement;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
 
-function apply(choice: Choice) {
-  const dark = choice === "dark" || (choice === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+function apply(dark: boolean) {
   const root = document.documentElement;
   root.classList.toggle("dark", dark);
   root.style.colorScheme = dark ? "dark" : "light";
 }
 
-function readChoice(): Choice {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === "light" || v === "dark" ? v : "system";
-  } catch {
-    return "system";
-  }
-}
-
-/** Light / Dark / Match device. Remembered on this device. */
+/** Switches between light and dark. Remembered on this device. */
 export function ThemeToggle({ className }: { className?: string }) {
-  const [choice, setChoice] = useState<Choice>("system");
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    queueMicrotask(() => {
-      setChoice(readChoice());
-      setDark(document.documentElement.classList.contains("dark"));
-    });
-    // "Match device" follows the OS switching between light and dark.
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      if (readChoice() === "system") {
-        apply("system");
-        setDark(mq.matches);
-      }
-    };
-    mq.addEventListener("change", onChange);
+    queueMicrotask(() => setDark(document.documentElement.classList.contains("dark")));
     // Another tab changed it.
     const onStorage = (e: StorageEvent) => {
       if (e.key !== KEY) return;
-      const c = readChoice();
-      apply(c);
-      setChoice(c);
-      setDark(document.documentElement.classList.contains("dark"));
+      apply(e.newValue === "dark");
+      setDark(e.newValue === "dark");
     };
     window.addEventListener("storage", onStorage);
-    return () => {
-      mq.removeEventListener("change", onChange);
-      window.removeEventListener("storage", onStorage);
-    };
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  function pick(c: Choice) {
+  function toggle() {
+    const next = !dark;
     try {
-      if (c === "system") localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, c);
+      localStorage.setItem(KEY, next ? "dark" : "light");
     } catch {
       /* private mode: still switch for this page */
     }
-    apply(c);
-    setChoice(c);
-    setDark(document.documentElement.classList.contains("dark"));
+    apply(next);
+    setDark(next);
   }
 
-  const options: { id: Choice; label: string; icon: typeof Sun }[] = [
-    { id: "light", label: "Light", icon: Sun },
-    { id: "dark", label: "Dark", icon: Moon },
-    { id: "system", label: "Match device", icon: Monitor },
-  ];
-  const Icon = dark ? Moon : Sun;
-
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={cn("rounded-md p-2 text-muted hover:bg-sunken hover:text-ink", className)} aria-label={`Theme: ${options.find((o) => o.id === choice)!.label}. Change theme`}>
-        <Icon className="size-[18px]" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-44">
-        <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-        {options.map((o) => (
-          <DropdownMenuItem key={o.id} onSelect={() => pick(o.id)} className={cn(choice === o.id && "font-semibold text-ink")}>
-            <o.icon /> {o.label}
-            {choice === o.id && <span className="ml-auto font-pixel text-[11px] text-brand">on</span>}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggle} className={cn("grid h-9 shrink-0 place-items-center", className)}>
+      <span className="relative flex h-6 w-11 items-center justify-between rounded-full border-[1.5px] border-frame bg-sunken px-1 text-muted">
+        <Sun className="size-3" /><Moon className="size-3" />
+        <span className={cn("absolute left-0.5 grid size-[18px] place-items-center rounded-full border-[1.5px] border-frame bg-lime text-ink transition-transform motion-reduce:transition-none", dark && "translate-x-[19px]")}>
+          {dark ? <Moon className="size-2.5" /> : <Sun className="size-2.5" />}
+        </span>
+      </span>
+    </button>
   );
 }

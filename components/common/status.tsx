@@ -14,6 +14,7 @@ const TONES: Record<string, BadgeTone> = {
   SUBMITTED: "success",
   // hackathon
   PUBLISHED: "success",
+  COMPLETED: "dark",
   ARCHIVED: "neutral",
   // tasks & help
   TODO: "neutral",
@@ -45,6 +46,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 const PHASE_TONES: Record<PhaseKey, BadgeTone> = {
   draft: "neutral",
   archived: "neutral",
+  completed: "dark",
   upcoming: "info",
   registration: "brand",
   closed: "warning",
