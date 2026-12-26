@@ -19,8 +19,8 @@ export type ScannedPage = {
   straight: boolean;
 };
 
-/** Yields the pages of the chosen files one by one: photos as they are, every page of a PDF. */
-export async function* pagesOf(files: File[]): AsyncGenerator<{ name: string; canvas: HTMLCanvasElement } | { name: string; error: string }> {
+/** Yields the pages of the chosen files one by one: photos as they are, every page of a PDF. `size` is the longest side in pixels. */
+export async function* pagesOf(files: File[], size = READ_SIZE): AsyncGenerator<{ name: string; canvas: HTMLCanvasElement } | { name: string; error: string }> {
   for (const file of files) {
     try {
       if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
@@ -32,7 +32,7 @@ export async function* pagesOf(files: File[]): AsyncGenerator<{ name: string; ca
           for (let n = 1; n <= doc.numPages; n++) {
             const page = await doc.getPage(n);
             const base = page.getViewport({ scale: 1 });
-            const viewport = page.getViewport({ scale: READ_SIZE / Math.max(base.width, base.height) });
+            const viewport = page.getViewport({ scale: size / Math.max(base.width, base.height) });
             const canvas = blank(viewport.width, viewport.height);
             await page.render({ canvasContext: canvas.getContext("2d")!, viewport }).promise;
             page.cleanup();
@@ -43,7 +43,7 @@ export async function* pagesOf(files: File[]): AsyncGenerator<{ name: string; ca
         }
       } else {
         const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-        const k = Math.min(1, READ_SIZE / Math.max(bitmap.width, bitmap.height));
+        const k = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
         const canvas = blank(bitmap.width * k, bitmap.height * k);
         const ctx = canvas.getContext("2d")!;
         ctx.imageSmoothingQuality = "high";

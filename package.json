@@ -19,6 +19,7 @@
     "test:paper-day": "npm run db:seed && node tests/e2e/paper-day.cjs",
     "test:email": "npm run db:seed && node tests/e2e/email.cjs",
     "test:deck": "npm run db:seed && node tests/e2e/deck.cjs",
+    "test:certificates": "npm run db:seed && node tests/e2e/certificates.cjs",
     "make-admin": "tsx scripts/make-admin.ts",
     "reset-two-step": "tsx scripts/reset-two-step.ts",
     "vercel-build": "node scripts/vercel-build.mjs",

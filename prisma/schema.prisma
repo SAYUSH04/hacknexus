@@ -299,7 +299,7 @@ model Hackathon {
   createdAt                 DateTime        @default(now())
   updatedAt                 DateTime        @updatedAt
 
-  createdBy          User                @relation("HackathonCreator", fields: [createdById], references: [id])
+  createdBy          User                  @relation("HackathonCreator", fields: [createdById], references: [id])
   tracks             Track[]
   problemStatements  ProblemStatement[]
   criteria           JudgingCriterion[]
@@ -314,6 +314,7 @@ model Hackathon {
   tasks              VolunteerTask[]
   helpRequests       HelpRequest[]
   certificates       Certificate[]
+  certificateDesigns CertificateTemplate[]
   results            ResultEntry[]
   scheduleItems      ScheduleItem[]
   faqs               FaqEntry[]
@@ -741,6 +742,30 @@ model Certificate {
   @@unique([hackathonId, userId, type])
 }
 
+enum CertificateTemplateKind {
+  PARTICIPATION
+  /// Finalists and winners.
+  AWARD
+}
+
+/// An organiser's own certificate design. Certificates of a kind without one use HackNexus' design.
+model CertificateTemplate {
+  hackathonId String
+  kind        CertificateTemplateKind
+  /// Always a JPEG: the browser converts PDFs and other images before sending them.
+  fileId      String                  @unique
+  width       Int
+  height      Int
+  /// Where the name, award and QR code go (lib/certificate-template.ts).
+  layout      Json
+  updatedAt   DateTime                @updatedAt
+
+  hackathon Hackathon  @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  file      StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([hackathonId, kind])
+}
+
 model AuditLog {
   id         String   @id @default(cuid())
   actorId    String?
@@ -775,6 +800,8 @@ model StoredFile {
 
   owner User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   deck  SlideDeck? @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  certificateTemplate CertificateTemplate?
 
   @@unique([deckId, part])
   @@index([ownerId])

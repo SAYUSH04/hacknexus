@@ -69,6 +69,8 @@ jobs:
         run: npm run test:deck
       - name: Email through Gmail
         run: npm run test:email
+      - name: Organisers' own certificate designs
+        run: npm run test:certificates
       - name: Dropped connections and clashes
         run: npm run test:resilience
       - name: Whole hackathon, start to finish
