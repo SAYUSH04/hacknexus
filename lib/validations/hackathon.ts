@@ -80,7 +80,9 @@ export const staffSchema = z.object({
   duty: z.enum(DUTIES).nullable().optional(),
 });
 
-export const statusSchema = z.object({ status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]) });
+export const statusSchema = z.object({ status: z.enum(["DRAFT", "PUBLISHED", "COMPLETED", "ARCHIVED"]) });
+/** A new event starts as a draft unless the organiser publishes it at once or records one that is already over. */
+export const newHackathonSchema = hackathonSchema.and(z.object({ status: z.enum(["DRAFT", "PUBLISHED", "COMPLETED"]).default("DRAFT") }));
 
 export const applyRubricSchema = z.object({ presetId: z.string().min(1).max(60) });
 export const saveRubricSchema = z.object({

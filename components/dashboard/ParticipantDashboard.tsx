@@ -45,7 +45,7 @@ export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
   const active = registrations.filter((r) => r.hackathon.status !== "ARCHIVED");
   // One card per event that is on or coming up, the nearest first; past ones only until their results were seen to.
   const next = active
-    .filter((r) => r.hackathon.status === "PUBLISHED" && now.getTime() - r.hackathon.endsAt.getTime() < 7 * 86_400_000)
+    .filter((r) => (r.hackathon.status === "PUBLISHED" || r.hackathon.status === "COMPLETED") && now.getTime() - r.hackathon.endsAt.getTime() < 7 * 86_400_000)
     .flatMap((r) => {
       const h = r.hackathon;
       const m = h.teamMembers[0];
