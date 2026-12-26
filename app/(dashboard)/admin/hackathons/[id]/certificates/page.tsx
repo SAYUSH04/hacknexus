@@ -5,15 +5,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { DateTime } from "@/components/common/date-time";
+import { CertificateTemplates } from "@/components/admin/CertificateTemplates";
+import { listTemplates } from "@/services/certificate-templates";
 import { IssueCertificates, RevokeCertificate } from "@/components/admin/CertificateActions";
 
 export default async function AdminCertificatesPage({ params }: { params: Promise<{ id: string }> }) {
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
-  const [h, certs] = await Promise.all([
+  const [h, certs, templates] = await Promise.all([
     prisma.hackathon.findUniqueOrThrow({ where: { id } }),
     prisma.certificate.findMany({ where: { hackathonId: id }, orderBy: [{ type: "desc" }, { issuedAt: "asc" }], include: { user: { select: { name: true, email: true } } } }),
+    listTemplates(id),
   ]);
   return (
     <div className="space-y-6">
@@ -28,8 +31,19 @@ export default async function AdminCertificatesPage({ params }: { params: Promis
           <IssueCertificates hackathonId={id} disabled={!h.resultsPublishedAt} />
         </CardHeader>
         <CardContent className="text-[13px] text-muted">
-          {!h.resultsPublishedAt ? "Publish results first, under Judging & results." : <>Template: signed by <b className="text-ink">{h.certificateSignatory ?? "Organising Committee"}</b>, accent <span className="inline-block size-3 rounded-sm align-middle" style={{ background: h.certificateAccent ?? "#4B58C8" }} />. Change it under <Link className="underline" href={`/admin/hackathons/${id}/edit`}>Details</Link>.</>}
+          {!h.resultsPublishedAt ? "Publish results first, under Judging & results." : <>HackNexus&apos; own design is signed by <b className="text-ink">{h.certificateSignatory ?? "Organising Committee"}</b>, accent <span className="inline-block size-3 rounded-sm align-middle" style={{ background: h.certificateAccent ?? "#4B58C8" }} />. Change it under <Link className="underline" href={`/admin/hackathons/${id}/edit`}>Details</Link>.</>}
         </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>Your own certificate design</CardTitle>
+            <CardDescription>
+              Upload a finished design with the space for the name left empty: a PDF (its first page), PNG or JPG. Certificates already issued change too, the next time they&apos;re downloaded.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent><CertificateTemplates hackathonId={id} templates={templates} /></CardContent>
       </Card>
       {certs.length > 0 && (
         <div className="overflow-hidden rounded-lg border border-line bg-surface">

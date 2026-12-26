@@ -13,7 +13,7 @@ const boxLine = rgb(0.45, 0.46, 0.53);
 const black = rgb(0, 0, 0);
 
 /** The built-in PDF fonts only know Latin letters; drop what they can't draw instead of failing the whole print. */
-function printable(font: PDFFont, text: string) {
+export function printable(font: PDFFont, text: string) {
   const known = new Set(font.getCharacterSet());
   return [...text.normalize("NFC")]
     .flatMap((ch) => (known.has(ch.codePointAt(0)!) ? [ch] : [...ch.normalize("NFKD")].filter((c) => known.has(c.codePointAt(0)!))))

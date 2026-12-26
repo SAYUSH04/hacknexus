@@ -138,7 +138,7 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
       </Card>
 
       <Card>
-        <CardHeader><div><CardTitle>Certificate template</CardTitle><CardDescription>Printed on every certificate for this event.</CardDescription></div></CardHeader>
+        <CardHeader><div><CardTitle>Certificate template</CardTitle><CardDescription>Printed on certificates in HackNexus&apos; own design. To use your own design instead, save the event, then upload it under Certificates.</CardDescription></div></CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-3">
           <Field label="Signatory name" htmlFor="certificateSignatory"><Input id="certificateSignatory" name="certificateSignatory" defaultValue={v?.certificateSignatory ?? ""} /></Field>
           <Field label="Signatory title" htmlFor="certificateSignatoryTitle"><Input id="certificateSignatoryTitle" name="certificateSignatoryTitle" defaultValue={v?.certificateSignatoryTitle ?? ""} placeholder="Lead Organiser" /></Field>
