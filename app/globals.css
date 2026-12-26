@@ -254,3 +254,9 @@
   .print-sheet { break-inside: avoid; }
   @page { margin: 14mm; }
 }
+
+/* Pop-up messages sit above a page's save bar. Over it, they would cover Submit, and stay there while the pointer rests on them. */
+body:has([data-bottom-bar]) [data-sonner-toaster] {
+  --offset-bottom: 132px !important;
+  --mobile-offset-bottom: 132px !important;
+}

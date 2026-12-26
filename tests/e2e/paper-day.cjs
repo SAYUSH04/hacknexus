@@ -169,6 +169,10 @@ const byName = new Intl.Collator("en", { numeric: true }).compare;
     await leads[7].page.getByRole("button", { name: "Submit project" }).click();
     await leads[7].page.getByText("The submission deadline has passed.").first().waitFor();
     ok((await leads[7].page.inputValue("#title")) === "Theta Almost There", "a minute late is refused, and the text stays");
+    const box = (sel) => leads[7].page.locator(sel).first().boundingBox();
+    await leads[7].page.waitForTimeout(600); // the message slides in
+    const [message, bar] = [await box("[data-sonner-toast]"), await box("[data-bottom-bar]")];
+    ok(message.y + message.height <= bar.y, "the message sits above the Submit button, not over it");
     await leads[9].go("/dashboard");
     await admin.go(`${E}/edit`);
     const in30 = new Date(Date.now() + 30 * 60_000 + 330 * 60_000).toISOString().slice(0, 16); // India's wall clock
