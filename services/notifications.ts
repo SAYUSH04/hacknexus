@@ -1,7 +1,7 @@
 import type { NotificationType, Prisma } from "@prisma/client";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { appUrl, emailEnabled, sendEmail } from "@/lib/email";
+import { appUrl, emailEnabled, sendEmails } from "@/lib/email";
 import { sendPush } from "@/lib/push";
 
 type NotifyInput = {
@@ -47,23 +47,19 @@ function queueEmails(ids: string[], input: Omit<NotifyInput, "email">) {
   const job = async () => {
     const users = await prisma.user.findMany({ where: { id: { in: ids }, isActive: true, NOT: { email: { endsWith: "@hnx.local" } } }, select: { email: true, name: true } });
     const link = input.link ? `${appUrl()}${input.link}` : appUrl();
-    for (let i = 0; i < users.length; i += 5) {
-      await Promise.all(
-        users.slice(i, i + 5).map((u) =>
-          sendEmail({
-            to: u.email,
-            subject: input.title,
-            text: `Hi ${u.name},\n\n${input.title}${input.body ? `\n\n${input.body}` : ""}\n\nOpen HackNexus: ${link}\n\nYou're getting this because you have a HackNexus account.`,
-          }).catch((e) => console.error("[email] failed", e)),
-        ),
-      );
-    }
+    await sendEmails(
+      users.map((u) => ({
+        to: u.email,
+        subject: input.title,
+        text: `Hi ${u.name},\n\n${input.title}${input.body ? `\n\n${input.body}` : ""}\n\nOpen HackNexus: ${link}\n\nYou're getting this because you have a HackNexus account.`,
+      })),
+    );
   };
   try {
     after(job);
   } catch {
     // Outside a request (scripts): send right away.
-    void job();
+    void job().catch((e) => console.error("[email] batch failed", e));
   }
 }
 

@@ -26,7 +26,7 @@ export default function PrivacyPage() {
           "Everyone can see published results (project, team name and project links) and, for anyone who has your certificate ID, the name on that certificate.",
         ], "We don't sell your details or show you adverts."] },
         { title: "Services that help run the site", body: [
-          "The site and its database are run by hosting companies, and an email company delivers our messages when email is switched on. If you turn on phone alerts, they travel through your browser maker's notification service.",
+          "The site and its database are run by hosting companies, and an email company (such as Google) delivers our messages when email is switched on. If you turn on phone alerts, they travel through your browser maker's notification service.",
           "When you choose a password, we check whether it has appeared in a known data leak. Only the first 5 characters of a scrambled version are sent for this, never the password itself.",
         ] },
         { title: "Cookies", body: ["We use cookies only to keep you signed in and protect the sign-in form. Your browser also remembers choices like dark mode. There are no advertising or tracking cookies."] },
