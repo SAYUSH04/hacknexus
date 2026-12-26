@@ -67,6 +67,8 @@ jobs:
         run: npm run test:backup
       - name: Teams' PPT uploads
         run: npm run test:deck
+      - name: Organisers' own certificate designs
+        run: npm run test:certificates
       - name: Dropped connections and clashes
         run: npm run test:resilience
       - name: Whole hackathon, start to finish

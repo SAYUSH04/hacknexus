@@ -78,7 +78,10 @@ export async function deleteHackathon(actor: CurrentUser, id: string) {
   if (h.status === "PUBLISHED" && h._count.registrations > 0) {
     throw badRequest("This event has registrations. Archive it instead of deleting it.");
   }
-  await prisma.hackathon.delete({ where: { id } });
+  await prisma.$transaction([
+    prisma.storedFile.deleteMany({ where: { certificateTemplate: { hackathonId: id } } }),
+    prisma.hackathon.delete({ where: { id } }),
+  ]);
   await audit(actor.id, "hackathon.delete", "Hackathon", id, { title: h.title });
 }
 
