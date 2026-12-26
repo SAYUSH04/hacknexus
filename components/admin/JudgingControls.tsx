@@ -5,7 +5,9 @@ import { PencilLine, Shuffle, Trophy, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
+import { teamsMissingScores } from "@/lib/fair-scoring";
 
 export function AutoAssign({ hackathonId, judges }: { hackathonId: string; judges: number }) {
   const { run, busy } = useAction();
@@ -58,8 +60,7 @@ export function PublishResults({ hackathonId, published, rows: board }: { hackat
   const finalists = chosen ?? Math.min(5, rows.length);
   const awardOf = (r: (typeof rows)[number]) => typed[r.submissionId] ?? (r.tied ? "" : (["Winner", "1st Runner-up", "2nd Runner-up"][r.rank - 1] ?? ""));
   const tiedTop = rows.filter((r) => r.tied && r.rank <= 3);
-  const most = Math.max(0, ...rows.map((r) => r.evaluations));
-  const uneven = board.filter((r) => r.evaluations < most).map((r) => `${r.teamName} (${r.evaluations} of ${most})`);
+  const uneven = teamsMissingScores(board);
 
   if (published) {
     return (
@@ -99,6 +100,18 @@ export function PublishResults({ hackathonId, published, rows: board }: { hackat
         <Trophy /> Publish results
       </Button>
     </div>
+  );
+}
+
+export function FairScoringToggle({ hackathonId, on, locked }: { hackathonId: string; on: boolean; locked: boolean }) {
+  const { run, busy } = useAction();
+  return (
+    <Checkbox
+      checked={on}
+      disabled={busy || locked}
+      onChange={(e) => run(`/api/hackathons/${hackathonId}/fair-scoring`, { method: "PUT", body: { on: e.target.checked }, success: e.target.checked ? "Ranking by adjusted scores" : "Ranking by the plain average" })}
+      label={<span className="whitespace-nowrap font-medium text-ink">Rank by adjusted scores</span>}
+    />
   );
 }
 

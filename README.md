@@ -128,6 +128,7 @@ Sign-up never grants a role. Only an admin can change roles, on the server.
 | Projector screen + results reveal | `services/screen.ts`, `app/screen/[slug]`, `components/screen/*`, admin tab "Projector" |
 | Urgent announcements + Web Push | `services/operations.ts`, `lib/push.ts`, `app/api/push`, `components/pwa/UrgentAlert.tsx` |
 | Rubric presets + automatic tie-breaks | `lib/rubrics.ts`, `services/rubrics.ts`, `computeLeaderboard` in `services/judging.ts` |
+| Fairer scoring (strict and generous judges) | `lib/fair-scoring.ts`, `scoreboard` in `services/judging.ts`, Judging & results → Fairer scoring |
 | One-click Excel backup | `services/backup.ts`, `lib/xlsx.ts`, `app/api/hackathons/[id]/backup` |
 | Full backups, restore and backup sites | `docs/BACKUPS.md`, `services/full-backup.ts`, `lib/backup-file.ts`, `components/backup/*`, `app/restore`, `render.yaml` |
 | Install on phone (PWA, offline pages) | `app/manifest.ts`, `public/sw.js`, `components/pwa/*`, `app/offline` |

@@ -20,3 +20,5 @@ export const publishSchema = z.object({
     .max(50)
     .default([]),
 });
+
+export const fairScoringSchema = z.object({ on: z.boolean() });

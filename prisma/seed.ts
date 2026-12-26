@@ -99,7 +99,7 @@ async function main() {
       registrationOpensAt: at(-60 * DAY), registrationClosesAt: at(-35 * DAY), startsAt: at(-30 * DAY), endsAt: at(-28 * DAY), submissionDeadline: at(-28.2 * DAY),
       maxParticipants: 120, minTeamSize: 2, maxTeamSize: 4, requireApproval: true,
       rules: "1. All code must be written during the event.\n2. Teams of 2–4.\n3. Open-source libraries are allowed.\n4. Be kind.", prizes: "Winner: ₹1,00,000\n1st Runner-up: ₹50,000\n2nd Runner-up: ₹25,000",
-      certificateSignatory: "Aarav Admin", certificateSignatoryTitle: "Lead Organiser", createdById: admin.id, resultsPublishedAt: at(-27 * DAY),
+      certificateSignatory: "Aarav Admin", certificateSignatoryTitle: "Lead Organiser", createdById: admin.id, resultsPublishedAt: at(-27 * DAY), fairScoring: false,
       criteria: { create: CRITERIA.map((c, order) => ({ ...c, order })) },
       tracks: { create: [{ name: "Early warning", order: 0 }, { name: "Relief logistics", order: 1 }] },
     },

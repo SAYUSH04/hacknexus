@@ -3,6 +3,7 @@ import { audit } from "@/lib/audit";
 import { badRequest, forbidden, notFound } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/auth/session";
 import { locked } from "@/lib/tx";
+import { fairScores } from "@/lib/fair-scoring";
 import { notify } from "./notifications";
 
 // ── Assignment ────────────────────────────────────────────────────────
@@ -217,7 +218,12 @@ export type LeaderboardRow = {
   teamId: string;
   teamName: string;
   track: string | null;
-  score: number; // 0–100, weighted average across judges
+  /** 0–100, what the ranking uses: `fair` with fairer scoring on, else `average`. */
+  score: number;
+  average: number; // plain weighted average across judges
+  averageRank: number;
+  fair: number; // the average, corrected for strict and generous judges
+  fairRank: number;
   evaluations: number;
   assigned: number;
   rank: number;
@@ -233,7 +239,9 @@ export type LeaderboardRow = {
 /**
  * Weighted score for one evaluation, normalised to 0–100:
  *   Σ (score / maxScore × weight) / Σ weight × 100
- * A project's score is the mean across its submitted evaluations.
+ * A project's score is the mean across its submitted evaluations. With the
+ * event's fairer scoring on (the default), that mean is then corrected for how
+ * strict or generous its judges are (lib/fair-scoring.ts).
  *
  * Equal scores: with the event's automatic tie-break on (the default), the
  * project with the higher average on the heaviest criterion wins, then the
@@ -241,6 +249,11 @@ export type LeaderboardRow = {
  * submission wins. With it off, ties share a rank (1, 2, 2, 4).
  */
 export async function computeLeaderboard(hackathonId: string): Promise<LeaderboardRow[]> {
+  return (await scoreboard(hackathonId)).rows;
+}
+
+/** The leaderboard, plus what fairer scoring found out about the judges. */
+export async function scoreboard(hackathonId: string) {
   const [criteria, submissions, event] = await Promise.all([
     prisma.judgingCriterion.findMany({ where: { hackathonId }, orderBy: { order: "asc" } }),
     prisma.submission.findMany({
@@ -252,20 +265,23 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
         evaluations: { where: { status: "SUBMITTED" }, include: { scores: true } },
       },
     }),
-    prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { autoTieBreak: true } }),
+    prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { autoTieBreak: true, fairScoring: true } }),
   ]);
   const totalWeight = criteria.reduce((s, c) => s + c.weight, 0) || 1;
 
-  const rows = submissions.map((s) => {
+  const marks: { teamId: string; judgeId: string; score: number }[] = [];
+  const projects = submissions.map((s) => {
     const perEval = s.evaluations.map((e) => {
       let sum = 0;
       for (const c of criteria) {
         const v = e.scores.find((x) => x.criterionId === c.id)?.value ?? 0;
         sum += (v / c.maxScore) * c.weight;
       }
-      return (sum / totalWeight) * 100;
+      const mark = (sum / totalWeight) * 100;
+      marks.push({ teamId: s.teamId, judgeId: e.judgeId, score: mark });
+      return mark;
     });
-    const score = perEval.length ? perEval.reduce((a, b) => a + b, 0) / perEval.length : 0;
+    const average = perEval.length ? perEval.reduce((a, b) => a + b, 0) / perEval.length : 0;
     const criteriaAvg: Record<string, number> = {};
     const criteriaShare: Record<string, number> = {};
     for (const c of criteria) {
@@ -279,7 +295,7 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
       teamId: s.team.id,
       teamName: s.team.name,
       track: s.track?.name ?? null,
-      score: Math.round(score * 100) / 100,
+      average,
       evaluations: s.evaluations.length,
       assigned: s.assignments.length,
       rank: 0,
@@ -289,6 +305,13 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
       criteriaShare,
       submittedAt: s.submittedAt,
     };
+  });
+
+  const adjusted = fairScores(marks);
+  const round = (n: number) => Math.round(Math.min(100, Math.max(0, n)) * 100) / 100;
+  const unranked: LeaderboardRow[] = projects.map((p) => {
+    const average = round(p.average);
+    return { ...p, average, fair: round(p.average + (adjusted.change.get(p.teamId) ?? 0)), score: average, averageRank: 0, fairRank: 0 };
   });
 
   const autoTieBreak = event?.autoTieBreak ?? true;
@@ -308,24 +331,41 @@ export async function computeLeaderboard(hackathonId: string): Promise<Leaderboa
     return { cmp: 0, reason: null };
   };
 
-  rows.sort((a, b) => b.score - a.score || breakTie(a, b).cmp || b.evaluations - a.evaluations || a.title.localeCompare(b.title));
-  rows.forEach((r, i) => {
-    const prev = rows[i - 1];
-    if (prev && prev.score === r.score && r.evaluations && prev.evaluations) {
-      const t = breakTie(prev, r);
-      if (t.cmp !== 0) {
-        r.rank = i + 1;
-        // Explain on the winner of the tie.
-        prev.tieBreak ??= `Tie with ${r.title} broken by ${t.reason}`;
-        return;
+  const ranked = (rows: LeaderboardRow[]) => {
+    rows.sort((a, b) => b.score - a.score || breakTie(a, b).cmp || b.evaluations - a.evaluations || a.title.localeCompare(b.title));
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1];
+      if (prev && prev.score === r.score && r.evaluations && prev.evaluations) {
+        const t = breakTie(prev, r);
+        if (t.cmp !== 0) {
+          r.rank = i + 1;
+          // Explain on the winner of the tie.
+          prev.tieBreak ??= `Tie with ${r.title} broken by ${t.reason}`;
+          return;
+        }
       }
-    }
-    r.rank = prev && prev.score === r.score ? prev.rank : i + 1;
-  });
-  const counts = new Map<number, number>();
-  rows.forEach((r) => counts.set(r.rank, (counts.get(r.rank) ?? 0) + 1));
-  rows.forEach((r) => (r.tied = (counts.get(r.rank) ?? 0) > 1));
-  return rows;
+      r.rank = prev && prev.score === r.score ? prev.rank : i + 1;
+    });
+    const counts = new Map<number, number>();
+    rows.forEach((r) => counts.set(r.rank, (counts.get(r.rank) ?? 0) + 1));
+    rows.forEach((r) => (r.tied = (counts.get(r.rank) ?? 0) > 1));
+    return rows;
+  };
+
+  const on = event?.fairScoring ?? true;
+  const byAverage = ranked(unranked.map((r) => ({ ...r })));
+  const byFair = ranked(unranked.map((r) => ({ ...r, score: r.fair })));
+  const rankIn = (list: LeaderboardRow[]) => new Map(list.map((r) => [r.submissionId, r.rank]));
+  const [averageRanks, fairRanks] = [rankIn(byAverage), rankIn(byFair)];
+  const rows = (on ? byFair : byAverage).map((r) => ({ ...r, averageRank: averageRanks.get(r.submissionId)!, fairRank: fairRanks.get(r.submissionId)! }));
+  return { rows, fair: { on, lean: adjusted.lean, linked: adjusted.linked } };
+}
+
+/** Turns fairer scoring on or off. Not once results are out: they'd no longer say how they were made. */
+export async function setFairScoring(actor: CurrentUser, hackathonId: string, on: boolean) {
+  const { count } = await prisma.hackathon.updateMany({ where: { id: hackathonId, resultsPublishedAt: null }, data: { fairScoring: on } });
+  if (!count) throw badRequest("Results are published. Unpublish them first.");
+  await audit(actor.id, "judging.fair_scoring", "Hackathon", hackathonId, { on });
 }
 
 export async function judgingProgress(hackathonId: string) {
@@ -410,7 +450,7 @@ export async function unpublishResults(actor: CurrentUser, hackathonId: string) 
 export async function getPublishedResults(hackathonId: string) {
   return prisma.resultEntry.findMany({
     where: { hackathonId },
-    orderBy: [{ rank: "asc" }],
+    orderBy: [{ rank: "asc" }, { id: "asc" }], // ties always in the same order
     include: {
       submission: {
         select: { id: true, title: true, tagline: true, githubUrl: true, liveUrl: true, videoUrl: true, technologies: true, submittedAt: true, team: { select: { name: true } }, track: { select: { name: true } } },
