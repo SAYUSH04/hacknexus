@@ -10,13 +10,13 @@ import { cn } from "@/lib/utils";
 
 type State = { mode: "auto" | "message" | "results"; message: string | null; revealLimit: number; revealCount: number };
 
-export function ScreenControls({ hackathonId, link, state, ranking, published }: { hackathonId: string; link: string; state: State; ranking: { place: number; title: string; team: string }[]; published: boolean }) {
+export function ScreenControls({ hackathonId, link, state, ranking, missing, published }: { hackathonId: string; link: string; state: State; ranking: { place: number; title: string; team: string }[]; missing: string[]; published: boolean }) {
   const { run, busy } = useAction();
   const [copied, setCopied] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const url = `/api/hackathons/${hackathonId}/screen`;
-  const top = ranking.slice(0, Math.min(state.revealLimit, ranking.length));
-  const revealedFrom = top.length - state.revealCount; // positions >= this are on screen
+  const top = ranking.filter((r) => r.place <= state.revealLimit);
+  const revealedFrom = Math.max(0, top.length - state.revealCount); // positions >= this are on screen
   const nextUp = top[revealedFrom - 1];
 
   const modes = [
@@ -84,6 +84,7 @@ export function ScreenControls({ hackathonId, link, state, ranking, published }:
               <Button variant="outline" disabled={busy || state.revealCount === 0} onClick={() => run(url, { method: "PUT", body: { action: "reveal", step: "prev" } })}><SkipBack /> Undo</Button>
               <Button variant="ghost" disabled={busy || state.revealCount === 0} onClick={() => run(url, { method: "PUT", body: { action: "reveal", step: "reset" } })}><RotateCcw /> Start over</Button>
             </div>
+            {missing.length > 0 && <p data-testid="reveal-missing" className="rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">Not every score is in: {missing.join(", ")}. The order can still change, so add the missing ones before you start, unless a judge skipped the team on purpose.</p>}
             {top.length === 0 ? (
               <p className="rounded-md bg-sunken px-3 py-3 text-sm text-muted">No scored projects yet. The reveal fills in once judges submit scores.</p>
             ) : (

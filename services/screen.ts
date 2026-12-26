@@ -15,7 +15,8 @@ export function readState(json: Prisma.JsonValue | null): ScreenState {
   const o = json && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, unknown>) : {};
   const mode = o.mode === "message" || o.mode === "results" ? o.mode : "auto";
   const limit = typeof o.revealLimit === "number" ? Math.min(20, Math.max(1, Math.floor(o.revealLimit))) : DEFAULT_STATE.revealLimit;
-  const count = typeof o.revealCount === "number" ? Math.min(limit, Math.max(0, Math.floor(o.revealCount))) : 0;
+  // Can be more than the limit: teams tied for the last place are all revealed.
+  const count = typeof o.revealCount === "number" ? Math.max(0, Math.floor(o.revealCount)) : 0;
   return {
     mode,
     message: typeof o.message === "string" ? o.message : null,
@@ -42,6 +43,9 @@ export async function ensureDisplayKey(hackathonId: string) {
   await prisma.hackathon.update({ where: { id: hackathonId }, data: { displayKey: key } });
   return key;
 }
+
+/** The places to reveal. A tie for the last one keeps every team in it, so nobody is dropped without a word. */
+export const topPlaces = <T extends { place: number }>(ranked: T[], limit: number) => ranked.filter((r) => r.place <= limit);
 
 type Ranked = { place: number; title: string; team: string; track: string | null; score: number; award: string | null };
 
@@ -74,7 +78,7 @@ export async function updateScreen(
     if (input.message !== undefined) state.message = input.message?.trim() || null;
   } else {
     if (input.revealLimit) state.revealLimit = Math.min(20, Math.max(1, input.revealLimit));
-    const total = Math.min(state.revealLimit, (await ranking(hackathonId, !!h.resultsPublishedAt)).length);
+    const total = topPlaces(await ranking(hackathonId, !!h.resultsPublishedAt), state.revealLimit).length;
     if (input.step === "reset") state.revealCount = 0;
     else if (input.step === "prev") state.revealCount = Math.max(0, state.revealCount - 1);
     else {
@@ -125,9 +129,9 @@ export async function screenData(slug: string, access: { key: string | null; adm
   // An urgent public notice takes over the screen for 15 minutes.
   const urgent = announcements.find((a) => a.urgent && now - a.createdAt.getTime() < 15 * 60_000) ?? null;
 
-  const top = ranked.slice(0, Math.min(state.revealLimit, ranked.length)).map((r, position) => ({ ...r, position }));
+  const top = topPlaces(ranked, state.revealLimit).map((r, position) => ({ ...r, position }));
   // Reveal from the bottom of the top N up to first place.
-  const revealed = top.slice(top.length - state.revealCount).reverse();
+  const revealed = top.slice(Math.max(0, top.length - state.revealCount)).reverse();
 
   return {
     serverTime: new Date().toISOString(),

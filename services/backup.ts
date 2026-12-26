@@ -50,6 +50,7 @@ export async function buildEventBackup(hackathonId: string): Promise<{ slug: str
         { item: "Evaluations submitted", value: evaluations.filter((e) => e.status === "SUBMITTED").length },
         { item: "Results", value: h.resultsPublishedAt ? `Published ${h.resultsPublishedAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : "Not published (ranking is provisional)" },
         { item: "Tie-breaks", value: h.autoTieBreak ? "Automatic: heaviest criterion first, then earlier submission" : "Off: equal scores share a rank" },
+        { item: "Fairer scoring", value: h.fairScoring ? "On: scores are corrected for strict and generous judges" : "Off: plain average of the judges" },
       ],
     },
     {
@@ -92,7 +93,7 @@ export async function buildEventBackup(hackathonId: string): Promise<{ slug: str
       rows: published
         ? published.map((r) => ({ rank: r.rank, project: r.submission.title, team: r.submission.team.name, track: r.submission.track?.name ?? "", score: r.score, award: r.award ?? "", finalist: r.isFinalist }))
         : board.map((r) => ({
-            rank: r.rank, project: r.title, team: r.teamName, track: r.track ?? "", score: r.score,
+            rank: r.rank, project: r.title, team: r.teamName, track: r.track ?? "", score: r.score, "plain average": r.average, "adjusted for judges": r.fair,
             evaluations: `${r.evaluations}/${r.assigned}`, "tie-break": r.tieBreak ?? (r.tied ? "shared rank" : ""),
             ...Object.fromEntries(Object.entries(r.criteria).map(([k, v]) => [`avg ${k}`, Math.round(v * 100) / 100])),
           })),

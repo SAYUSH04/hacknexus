@@ -46,7 +46,7 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { para
       rows = res.map((r) => ({ rank: r.rank, project: r.submission.title, team: r.submission.team.name, track: r.submission.track?.name ?? "", score: r.score, award: r.award ?? "", finalist: r.isFinalist }));
     } else {
       const board = await computeLeaderboard(id);
-      rows = board.map((r) => ({ rank: r.rank, project: r.title, team: r.teamName, track: r.track ?? "", score: r.score, evaluations: `${r.evaluations}/${r.assigned}`, provisional: true }));
+      rows = board.map((r) => ({ rank: r.rank, project: r.title, team: r.teamName, track: r.track ?? "", score: r.score, average: r.average, adjusted: r.fair, evaluations: `${r.evaluations}/${r.assigned}`, provisional: true }));
     }
   }
 

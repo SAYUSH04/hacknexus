@@ -21,6 +21,7 @@ export default async function AdminScoreSheet({ params }: { params: Promise<{ id
   const scoreOf = new Map(spread.rows.map((r) => [r.submissionId, new Map(r.scores.map((s) => [s.judgeId, s.score]))]));
   // Staff judges plus anyone who scored and was later removed from the event.
   const cols = [...judges.map((j) => ({ id: j.userId, name: j.user.name })), ...spread.judges.filter((x) => !judges.some((j) => j.userId === x.judgeId)).map((x) => ({ id: x.judgeId, name: x.name }))];
+  const adjusted = h.fairScoring && board.some((r) => r.fair !== r.average);
   const coi = new Set(conflicts.map((c) => `${c.submissionId}:${c.judgeId}`));
 
   return (
@@ -37,14 +38,14 @@ export default async function AdminScoreSheet({ params }: { params: Promise<{ id
         </div>
       </div>
       <p className="mb-3 text-[13px]">
-        Criteria: {h.criteria.map((c) => `${c.name} (weight ${c.weight}, /${c.maxScore})`).join(" · ")}. Each judge&apos;s score is their weighted total out of 100; the final score is the average of submitted evaluations.
+        Criteria: {h.criteria.map((c) => `${c.name} (weight ${c.weight}, /${c.maxScore})`).join(" · ")}. Each judge&apos;s score is their weighted total out of 100; the final score is the average of submitted evaluations{h.fairScoring ? ", adjusted for how strict or generous each judge is" : ""}.
       </p>
       <table className="w-full border-collapse text-[12px]">
         <thead>
           <tr className="border-y-2 border-ink text-left">
             <th className="py-1.5 pr-2">#</th><th className="pr-2">Project / team</th>
             {cols.map((j) => <th key={j.id} className="px-1 text-right">{j.name}</th>)}
-            <th className="px-1 text-right">Spread</th><th className="pl-2 text-right">Final</th>
+            <th className="px-1 text-right">Spread</th>{adjusted && <th className="px-1 text-right">Average</th>}<th className="pl-2 text-right">Final</th>
           </tr>
         </thead>
         <tbody>
@@ -58,6 +59,7 @@ export default async function AdminScoreSheet({ params }: { params: Promise<{ id
                   <td key={j.id} className="px-1 text-right tabular">{coi.has(`${r.submissionId}:${j.id}`) ? "COI" : scoreOf.get(r.submissionId)?.get(j.id) ?? "·"}</td>
                 ))}
                 <td className="px-1 text-right tabular">{s && s.scores.length > 1 ? s.spread : "—"}</td>
+                {adjusted && <td className="px-1 text-right tabular">{r.evaluations ? r.average.toFixed(1) : "—"}</td>}
                 <td className="pl-2 text-right font-bold tabular">{r.evaluations ? r.score.toFixed(1) : "—"}</td>
               </tr>
             );

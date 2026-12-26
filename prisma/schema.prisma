@@ -285,6 +285,8 @@ model Hackathon {
   screenState               Json?
   /// Break equal scores automatically (heaviest criterion first, then earliest submission).
   autoTieBreak              Boolean         @default(true)
+  /// Rank by scores corrected for strict and generous judges (lib/fair-scoring.ts).
+  fairScoring               Boolean         @default(true)
   /// People must give a phone number to register.
   requirePhone              Boolean         @default(false)
   /// Extra questions on the sign-up form: [{ id, label, type, options, required }].

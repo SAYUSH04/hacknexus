@@ -71,7 +71,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ slug: 
               );
             })}
           </div>}
-          <p className="mt-3 text-xs text-muted">{h.resultsWinnersOnly ? "This event announces its winners and finalists. Thank you to every team that took part." : "Scores are weighted averages across judges, out of 100. Tied projects share a rank."}</p>
+          <p className="mt-3 text-xs text-muted">{h.resultsWinnersOnly ? "This event announces its winners and finalists. Thank you to every team that took part." : `Scores are weighted averages across judges, out of 100${h.fairScoring ? ", adjusted for how strict or generous each judge is" : ""}. Tied projects share a rank.`}</p>
         </>
       )}
     </div>
