@@ -91,6 +91,19 @@ const MIN = 60_000, HOUR = 60 * MIN;
     await a.fill("#startsAt", local(2 * HOUR)); await a.fill("#submissionDeadline", local(20 * HOUR)); await a.fill("#endsAt", local(24 * HOUR));
     await a.fill("#minTeamSize", "2"); await a.fill("#maxTeamSize", "4");
     await a.fill("#certificateSignatory", "Dr. Meera Iyer");
+    // A refused form says why beside the button, however far up the field is.
+    const deadline = await a.inputValue("#submissionDeadline");
+    const refused = a.getByRole("alert").filter({ hasText: "The event wasn't created" });
+    await a.fill("#submissionDeadline", "");
+    await a.getByRole("button", { name: "Create draft" }).click();
+    await refused.getByText(/whole date and time/).waitFor();
+    await a.fill("#submissionDeadline", local(HOUR)); // before hacking starts, which only the server checks
+    await a.getByRole("button", { name: "Create draft" }).click();
+    await refused.getByText(/due after the event starts/).waitFor();
+    await refused.getByRole("button", { name: "Submission deadline" }).click();
+    ok(await a.locator("#submissionDeadline").evaluate((el) => el === document.activeElement), "a refused event form says which field is wrong and leads to it");
+    ok(await a.inputValue("#title") === "Rehearsal Hack 2026", "a refused event form keeps what was typed");
+    await a.fill("#submissionDeadline", deadline);
     await a.getByRole("button", { name: "Create draft" }).click();
     await a.waitForURL(/\/setup$/);
     H = a.url().split("/").at(-2);

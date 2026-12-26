@@ -1,15 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, isoToLocal, localToIso } from "@/lib/client";
+import { api, isoToLocal, isUnreachable, localToIso } from "@/lib/client";
 import { toast } from "sonner";
 import { UploadButton } from "@/components/common/UploadButton";
 import { QuestionEditor } from "@/components/admin/QuestionEditor";
 import { readQuestions, type Question } from "@/lib/registration-questions";
+
+/** What each field is called on the page, in page order, for the list of problems beside the button. */
+const FIELD_NAMES: Record<string, string> = {
+  title: "Title", tagline: "Tagline", description: "Description", bannerUrl: "Banner image", logoUrl: "Logo URL", location: "Venue / location", contactEmail: "Contact email",
+  registrationOpensAt: "Registration opens", registrationClosesAt: "Registration closes", startsAt: "Hacking starts", endsAt: "Event ends", submissionDeadline: "Submission deadline",
+  maxParticipants: "Participant limit", minTeamSize: "Min team size", maxTeamSize: "Max team size", registrationQuestions: "Sign-up form questions",
+  rules: "Rules and guidelines", prizes: "Prizes", certificateSignatory: "Signatory name", certificateSignatoryTitle: "Signatory title", certificateAccent: "Accent colour",
+};
+const DATES = ["registrationOpensAt", "registrationClosesAt", "startsAt", "endsAt", "submissionDeadline"];
+
+const CREATED: Record<string, string> = { DRAFT: "Hackathon created as a draft", PUBLISHED: "Published. The event is now public.", COMPLETED: "Saved as a completed event" };
 
 export type HackathonFormValues = {
   title: string; tagline: string | null; description: string; bannerUrl: string | null; logoUrl: string | null;
@@ -23,15 +34,22 @@ export type HackathonFormValues = {
 
 export function HackathonForm({ id, initial }: { id?: string; initial?: HackathonFormValues }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
+  const [failure, setFailure] = useState("");
+  const failureBox = useRef<HTMLDivElement>(null);
+  // The box opens at the foot of the page, often just out of view.
+  useEffect(() => { if (failure) failureBox.current?.scrollIntoView({ block: "nearest" }); }, [failure, errors]);
   const err = (k: string) => errors[k]?.[0];
+  const problems = Object.keys(FIELD_NAMES).filter(err);
   const [questions, setQuestions] = useState<Question[]>(() => readQuestions(initial?.registrationQuestions));
   const [banner, setBanner] = useState(initial?.bannerUrl ?? "");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const pressed = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const status = pressed?.value || "DRAFT";
     const s = (k: string) => String(f.get(k) ?? "");
     const body = {
       title: s("title"), tagline: s("tagline"), description: s("description"), bannerUrl: s("bannerUrl"), logoUrl: s("logoUrl"),
@@ -46,20 +64,31 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
       rules: s("rules"), prizes: s("prizes"), contactEmail: s("contactEmail"),
       certificateSignatory: s("certificateSignatory"), certificateSignatoryTitle: s("certificateSignatoryTitle"), certificateAccent: s("certificateAccent") || undefined,
     };
-    setBusy(true);
     setErrors({});
+    setFailure("");
+    setBusy(status);
     try {
-      const res = await api<{ hackathon: { id: string } }>(id ? `/api/hackathons/${id}` : "/api/hackathons", { method: id ? "PATCH" : "POST", body });
-      toast.success(id ? "Changes saved" : "Hackathon created as a draft");
-      router.push(`/admin/hackathons/${res.hackathon.id}${id ? "" : "/setup"}`);
+      const res = await api<{ hackathon: { id: string } }>(id ? `/api/hackathons/${id}` : "/api/hackathons", { method: id ? "PATCH" : "POST", body: id ? body : { ...body, status } });
+      toast.success(id ? "Changes saved" : CREATED[status]);
+      router.push(`/admin/hackathons/${res.hackathon.id}${id || status === "COMPLETED" ? "" : "/setup"}`);
       router.refresh();
+      // A new event's buttons stay off until its page opens, so a second press can't create it twice.
+      if (id) setBusy("");
     } catch (e) {
       const ex = e as Error & { details?: Record<string, string[]> };
-      setErrors(ex.details ?? {});
-      toast.error(ex.message);
-    } finally {
-      setBusy(false);
+      const details = { ...ex.details };
+      // A date with any part missing reads as empty, though the page still shows the parts that were filled in.
+      for (const k of DATES) if (details[k] && !s(k)) details[k] = ["Fill in the whole date and time, including AM or PM."];
+      setErrors(details);
+      setFailure(isUnreachable(ex) ? "Couldn't reach the site. Check your connection and try again." : ex.message);
+      setBusy("");
     }
+  }
+
+  function goTo(k: string) {
+    const el = document.getElementById(k);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
   }
 
   const v = initial;
@@ -117,7 +146,7 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
         <CardHeader><div><CardTitle>Sign-up form</CardTitle><CardDescription>Everyone is asked for their experience, why they want to join and a phone number. Add anything else you need to know. Only organisers see the answers.</CardDescription></div></CardHeader>
         <CardContent className="grid gap-4">
           <Checkbox name="requirePhone" defaultChecked={v?.requirePhone ?? true} label="A phone number is required" />
-          <QuestionEditor questions={questions} onChange={setQuestions} error={err("registrationQuestions")} />
+          <div id="registrationQuestions" tabIndex={-1}><QuestionEditor questions={questions} onChange={setQuestions} error={err("registrationQuestions")} /></div>
         </CardContent>
       </Card>
 
@@ -146,9 +175,30 @@ export function HackathonForm({ id, initial }: { id?: string; initial?: Hackatho
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-2">
+      {failure && (
+        <div ref={failureBox} role="alert" className="scroll-mb-24 rounded-md bg-danger-soft px-4 py-3 text-sm">
+          <p className="font-semibold text-danger">{id ? "Your changes weren't saved." : "The event wasn't created."} What you typed is still here.</p>
+          {problems.length ? (
+            <ul className="mt-2 grid gap-1">
+              {problems.map((k) => <li key={k}><button type="button" className="text-left font-medium underline" onClick={() => goTo(k)}>{FIELD_NAMES[k]}</button>: {err(k)}</li>)}
+            </ul>
+          ) : <p className="mt-1">{failure}</p>}
+        </div>
+      )}
+      {!id && (
+        <p className="text-sm text-muted">
+          <b className="text-ink">Create draft</b>: only organisers see it. <b className="text-ink">Publish</b>: everyone can see it now. <b className="text-ink">Completed</b>: for an event that is already over.
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" onClick={() => router.back()}>Cancel</Button>
-        <Button type="submit" variant="brand" loading={busy}>{id ? "Save changes" : "Create draft"}</Button>
+        {id ? <Button type="submit" variant="brand" loading={!!busy}>Save changes</Button> : (
+          <>
+            <Button type="submit" value="DRAFT" variant="outline" loading={busy === "DRAFT"} disabled={!!busy}>Create draft</Button>
+            <Button type="submit" value="PUBLISHED" variant="brand" loading={busy === "PUBLISHED"} disabled={!!busy}>Publish</Button>
+            <Button type="submit" value="COMPLETED" variant="outline" loading={busy === "COMPLETED"} disabled={!!busy}>Completed</Button>
+          </>
+        )}
       </div>
     </form>
   );

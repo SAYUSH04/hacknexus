@@ -9,7 +9,7 @@ export default async function NewHackathonPage() {
   await requireRole("ADMIN");
   return (
     <>
-      <PageHeader back={{ href: "/admin/hackathons", label: "Hackathons" }} title="New hackathon" description="It starts as a draft. Add tracks, criteria and staff, then publish when you're ready." />
+      <PageHeader back={{ href: "/admin/hackathons", label: "Hackathons" }} title="New hackathon" description="Save it as a draft while you add tracks, criteria and staff, or publish it right away." />
       <div className="max-w-3xl"><HackathonForm /></div>
     </>
   );

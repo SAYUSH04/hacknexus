@@ -27,7 +27,13 @@ async function uniqueSlug(title: string, ignoreId?: string) {
   return slug;
 }
 
-export async function createHackathon(actor: CurrentUser, input: HackathonInput) {
+/** "Completed" goes by the event's own dates, so it can't close an event that is still to come or running. */
+function assertOver(endsAt: Date) {
+  if (endsAt > new Date()) throw badRequest("Completed is for events that are over, and this one hasn't ended yet. Check the Event ends date.");
+}
+
+export async function createHackathon(actor: CurrentUser, input: HackathonInput & { status?: "DRAFT" | "PUBLISHED" | "COMPLETED" }) {
+  if (input.status === "COMPLETED") assertOver(input.endsAt);
   const hackathon = await prisma.hackathon.create({
     data: {
       ...input,
@@ -36,13 +42,14 @@ export async function createHackathon(actor: CurrentUser, input: HackathonInput)
       criteria: { create: DEFAULT_CRITERIA.map((c, order) => ({ ...c, order })) },
     },
   });
-  await audit(actor.id, "hackathon.create", "Hackathon", hackathon.id, { title: hackathon.title });
+  await audit(actor.id, "hackathon.create", "Hackathon", hackathon.id, { title: hackathon.title, status: hackathon.status });
   return hackathon;
 }
 
 export async function updateHackathon(actor: CurrentUser, id: string, input: HackathonInput) {
   const existing = await prisma.hackathon.findUnique({ where: { id } });
   if (!existing) throw notFound("Hackathon not found.");
+  if (existing.status === "COMPLETED") assertOver(input.endsAt);
   const hackathon = await prisma.hackathon.update({ where: { id }, data: input });
   await audit(actor.id, "hackathon.update", "Hackathon", id);
   if (hackathon.submissionDeadline.getTime() !== existing.submissionDeadline.getTime()) await tellNewDeadline(hackathon, existing.submissionDeadline);
@@ -66,7 +73,12 @@ async function tellNewDeadline(h: Hackathon, before: Date) {
   });
 }
 
-export async function setHackathonStatus(actor: CurrentUser, id: string, status: "DRAFT" | "PUBLISHED" | "ARCHIVED") {
+export async function setHackathonStatus(actor: CurrentUser, id: string, status: "DRAFT" | "PUBLISHED" | "COMPLETED" | "ARCHIVED") {
+  if (status === "COMPLETED") {
+    const h = await prisma.hackathon.findUnique({ where: { id }, select: { endsAt: true } });
+    if (!h) throw notFound("Hackathon not found.");
+    assertOver(h.endsAt);
+  }
   const hackathon = await prisma.hackathon.update({ where: { id }, data: { status } });
   await audit(actor.id, `hackathon.${status.toLowerCase()}`, "Hackathon", id);
   return hackathon;
@@ -75,7 +87,7 @@ export async function setHackathonStatus(actor: CurrentUser, id: string, status:
 export async function deleteHackathon(actor: CurrentUser, id: string) {
   const h = await prisma.hackathon.findUnique({ where: { id }, include: { _count: { select: { registrations: true } } } });
   if (!h) throw notFound("Hackathon not found.");
-  if (h.status === "PUBLISHED" && h._count.registrations > 0) {
+  if ((h.status === "PUBLISHED" || h.status === "COMPLETED") && h._count.registrations > 0) {
     throw badRequest("This event has registrations. Archive it instead of deleting it.");
   }
   await prisma.$transaction([
@@ -90,7 +102,7 @@ export async function deleteHackathon(actor: CurrentUser, id: string) {
 export async function listPublicHackathons(opts: { q?: string; take?: number } = {}) {
   return prisma.hackathon.findMany({
     where: {
-      status: "PUBLISHED",
+      status: { in: ["PUBLISHED", "COMPLETED"] },
       ...(opts.q ? { title: { contains: opts.q, mode: "insensitive" } } : {}),
     },
     orderBy: { startsAt: "asc" },

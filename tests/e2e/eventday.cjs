@@ -261,17 +261,57 @@ let screenUrl;
   const page = await ctx.newPage();
   await page.goto(`${BASE}/hackathons`);
   const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
-  ok(await isDark(), "follows a device that's set to dark");
+  ok(!(await isDark()), "opens in light mode, even on a device that's set to dark");
+  const mode = page.getByRole("switch", { name: "Dark mode" });
+  await mode.click();
+  ok(await isDark() && (await mode.getAttribute("aria-checked")) === "true", "the toggle switches to dark instantly");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   ok(bg === "rgb(17, 18, 42)", "dark canvas colour is applied");
-  await page.getByRole("button", { name: /Change theme/ }).click();
-  await page.getByRole("menuitem", { name: "Light" }).click();
-  ok(!(await isDark()), "switching to light works instantly");
   await page.reload();
-  ok(!(await isDark()), "the choice is remembered after a reload, with no dark flash");
-  await page.getByRole("button", { name: /Change theme/ }).click();
-  await page.getByRole("menuitem", { name: "Match device" }).click();
-  ok(await isDark(), "match device goes back to the device setting");
+  ok(await isDark(), "the choice is remembered after a reload, with no light flash");
+  await page.waitForFunction(() => document.querySelector('[role=switch][aria-label="Dark mode"]')?.getAttribute("aria-checked") === "true");
+  await mode.click();
+  ok(!(await isDark()), "the toggle switches back to light");
+  await ctx.close();
+}
+
+// ── 6b. Draft, publish or completed, straight from the new-event form ───
+{
+  const { ctx, page } = await ctxPage();
+  await login(page, "admin@hacknexus.dev");
+  const local = (days) => { const d = new Date(Date.now() + days * 86_400_000); return new Date(d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+  const fill = async (title, days) => {
+    await page.goto(`${BASE}/admin/hackathons/new`);
+    await page.fill("#title", title); await page.fill("#description", "Made by the status check, start to finish.");
+    for (const [k, d] of Object.entries({ registrationOpensAt: days - 3, registrationClosesAt: days - 2, startsAt: days - 1, submissionDeadline: days, endsAt: days })) await page.fill(`#${k}`, local(d));
+  };
+  const press = (name) => page.getByRole("button", { name, exact: true }).click();
+  const statusOf = (title) => sql(`select status from "Hackathon" where title='${title}'`);
+
+  await fill("Status future", 10);
+  await press("Completed");
+  await page.getByRole("alert").getByText(/hasn't ended yet/).waitFor();
+  ok(statusOf("Status future") === "", "an event still to come can't be created as completed");
+  await press("Publish");
+  await page.waitForURL(/\/setup$/);
+  ok(statusOf("Status future") === "PUBLISHED", "Publish creates the event and makes it public");
+  const futureId = page.url().split("/").at(-2);
+  const early = await ctx.request.post(`${BASE}/api/hackathons/${futureId}/status`, { data: { status: "COMPLETED" } });
+  ok(early.status() === 400, "a published event can't be completed before it ends");
+
+  await fill("Status draft", 10);
+  await press("Create draft");
+  await page.waitForURL(/\/setup$/);
+  ok(statusOf("Status draft") === "DRAFT", "Create draft keeps the event private");
+
+  await fill("Status past", -10);
+  await press("Completed");
+  await page.waitForURL(/\/admin\/hackathons\/(?!new)[^/]+$/);
+  ok(statusOf("Status past") === "COMPLETED", "Completed records an event that is over");
+  await page.goto(`${BASE}/hackathons?q=Status`);
+  const list = await page.locator("body").innerText();
+  ok(/Status future/.test(list) && /Status past/.test(list) && /Completed/i.test(list) && !/Status draft/.test(list), "the public list shows the published and the completed event, not the draft");
+  sql(`delete from "Hackathon" where title like 'Status %'`);
   await ctx.close();
 }
 

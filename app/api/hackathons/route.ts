@@ -1,6 +1,6 @@
 import { route, parseBody, ok } from "@/lib/api";
 import { apiRole } from "@/lib/auth/session";
-import { hackathonSchema } from "@/lib/validations/hackathon";
+import { newHackathonSchema } from "@/lib/validations/hackathon";
 import { createHackathon, listPublicHackathons } from "@/services/hackathons";
 
 export const GET = route(async (req) => {
@@ -10,6 +10,6 @@ export const GET = route(async (req) => {
 
 export const POST = route(async (req) => {
   const admin = await apiRole("ADMIN");
-  const input = await parseBody(req, hackathonSchema);
+  const input = await parseBody(req, newHackathonSchema);
   return ok({ hackathon: await createHackathon(admin, input) }, 201);
 });
