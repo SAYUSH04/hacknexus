@@ -67,6 +67,8 @@ jobs:
         run: npm run test:backup
       - name: Teams' PPT uploads
         run: npm run test:deck
+      - name: Email through Gmail
+        run: npm run test:email
       - name: Organisers' own certificate designs
         run: npm run test:certificates
       - name: Dropped connections and clashes

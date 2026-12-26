@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { percent } from "@/lib/utils";
-import { emailEnabled } from "@/lib/email";
+import { emailSender, isRealMailbox } from "@/lib/email";
+import { EmailTest } from "@/components/admin/EmailTest";
 import { twoStepStatus } from "@/services/two-step";
 
 export async function AdminDashboard({ user }: { user: CurrentUser }) {
@@ -35,6 +36,7 @@ export async function AdminDashboard({ user }: { user: CurrentUser }) {
     twoStepStatus(user.id),
   ]);
 
+  const sender = emailSender();
   return (
     <>
       <PageHeader
@@ -54,13 +56,15 @@ export async function AdminDashboard({ user }: { user: CurrentUser }) {
           </p>
         </div>
       )}
-      {!emailEnabled() && (
+      {sender ? (
+        <EmailTest sender={sender} defaultTo={isRealMailbox(user.email) ? user.email : ""} />
+      ) : (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border-[1.5px] border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink-2">
           <MailWarning className="mt-0.5 size-4 shrink-0 text-warning" />
           <p>
             <b className="text-ink">Email isn&apos;t set up.</b> Notifications only appear inside HackNexus, and password reset links are written to the
-            server log instead of being emailed. Add <code className="font-mono text-[12px]">RESEND_API_KEY</code> and{" "}
-            <code className="font-mono text-[12px]">EMAIL_FROM</code> in your hosting settings to turn email on. Until then, you can create reset links under Users &amp; roles.
+            server log instead of being emailed. Add <code className="font-mono text-[12px]">GMAIL_USER</code> and{" "}
+            <code className="font-mono text-[12px]">GMAIL_APP_PASSWORD</code> in your hosting settings to turn email on. Until then, you can create reset links under Users &amp; roles.
           </p>
         </div>
       )}
