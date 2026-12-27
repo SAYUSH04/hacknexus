@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { api } from "@/lib/client";
 
 export function ForgotPasswordForm() {
@@ -69,10 +70,10 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form onSubmit={onSubmit} className="grid gap-4">
       {error && <p className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       <Field label="New password" htmlFor="password" hint="At least 8 characters, with a letter and a number.">
-        <Input id="password" name="password" type="password" autoComplete="new-password" required autoFocus />
+        <PasswordInput id="password" name="password" autoComplete="new-password" required autoFocus />
       </Field>
       <Field label="Confirm password" htmlFor="confirm">
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required />
       </Field>
       <Button type="submit" size="lg" loading={loading}>
         Set new password

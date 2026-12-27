@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, FolderDown, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { DATA_PART, gunzipText, makeKey, sealBackup, type BackupData, type BackupKey } from "@/lib/backup-file";
 
 const EVERY_MS = 10 * 60_000;
@@ -215,7 +216,7 @@ export function BackupStation({ email }: { email: string }) {
         <form onSubmit={(e) => { e.preventDefault(); void start(); }}>
           <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
           <Field label="Your HackNexus password" htmlFor="backup-password" hint="It also locks the backup files. You'll need this same password to open them, even if you change it later.">
-            <Input id="backup-password" type="password" autoComplete="current-password" className="max-w-sm" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <PasswordInput id="backup-password" autoComplete="current-password" className="max-w-sm" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </Field>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button type="submit" variant="brand" loading={busy === "folder"} disabled={!password || !!busy}><FolderDown /> Pick a folder and start</Button>

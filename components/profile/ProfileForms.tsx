@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { extras } from "@/lib/features";
 import { useAction } from "@/hooks/use-action";
 
@@ -86,10 +87,10 @@ export function ChangePasswordForm() {
         if (ok) await signOut({ callbackUrl: "/login?reset=1" });
       }}
     >
-      <Field label="Current password" htmlFor="currentPassword"><Input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required /></Field>
+      <Field label="Current password" htmlFor="currentPassword"><PasswordInput id="currentPassword" name="currentPassword" autoComplete="current-password" required /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="New password" htmlFor="newPassword" hint="8+ characters with a letter and a number."><Input id="newPassword" name="newPassword" type="password" autoComplete="new-password" required minLength={8} /></Field>
-        <Field label="Confirm new password" htmlFor="confirm" error={error ?? undefined}><Input id="confirm" name="confirm" type="password" autoComplete="new-password" required /></Field>
+        <Field label="New password" htmlFor="newPassword" hint="8+ characters with a letter and a number."><PasswordInput id="newPassword" name="newPassword" autoComplete="new-password" required minLength={8} /></Field>
+        <Field label="Confirm new password" htmlFor="confirm" error={error ?? undefined}><PasswordInput id="confirm" name="confirm" autoComplete="new-password" required /></Field>
       </div>
       <div><Button type="submit" variant="outline" loading={busy}>Update password</Button></div>
     </form>
