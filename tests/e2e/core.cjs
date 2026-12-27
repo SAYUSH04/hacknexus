@@ -47,7 +47,14 @@ let newEmail = `tester${Date.now()}@example.com`;
   await page.click("button[type=submit]");
   await page.waitForTimeout(800);
   check(await page.getByText(/at least 8 characters/).first().isVisible(), "weak password rejected with message");
-  await page.fill("#password", "tidal-Lantern-47"); await page.click("button[type=submit]");
+  await page.fill("#password", "tidal-Lantern-47");
+  const typeOf = () => page.getAttribute("#password", "type");
+  check((await typeOf()) === "password", "password starts hidden");
+  await page.getByRole("button", { name: "Show password" }).click();
+  check((await typeOf()) === "text" && (await page.inputValue("#password")) === "tidal-Lantern-47", "eye button shows the password and keeps what was typed");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  check((await typeOf()) === "password", "eye button hides it again");
+  await page.click("button[type=submit]");
   await page.waitForURL("**/dashboard", { timeout: 15000 }); await shot(page, "participant-dashboard-new");
   // Self-escalation attempt
   const me = await ctx.request.patch(`${BASE}/api/admin/users/x`, { data: { role: "ADMIN" } }); check(me.status() === 403, "participant cannot call admin API");

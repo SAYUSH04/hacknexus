@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useAction } from "@/hooks/use-action";
 
 /** Set up, use and turn off two-step sign-in. */
@@ -58,7 +59,7 @@ export function TwoStepCard({ on, codesLeft }: { on: boolean; codesLeft: number 
           {codesLeft < 4 && " Turn it off and on again to get a new set."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Password" htmlFor="ts-password"><Input id="ts-password" name="password" type="password" autoComplete="current-password" required /></Field>
+          <Field label="Password" htmlFor="ts-password"><PasswordInput id="ts-password" name="password" autoComplete="current-password" required /></Field>
           <Field label="Code from your app, or a recovery code" htmlFor="ts-code"><Input id="ts-code" name="code" autoComplete="one-time-code" required maxLength={20} /></Field>
         </div>
         <div><Button type="submit" variant="outline" loading={busy}>Turn off</Button></div>
@@ -105,7 +106,7 @@ export function TwoStepCard({ on, codesLeft }: { on: boolean; codesLeft: number 
         if (res) setSetup(res);
       }}
     >
-      <Field label="Confirm your password to start" htmlFor="ts-start" className="max-w-72"><Input id="ts-start" name="password" type="password" autoComplete="current-password" required /></Field>
+      <Field label="Confirm your password to start" htmlFor="ts-start" className="max-w-72"><PasswordInput id="ts-start" name="password" autoComplete="current-password" required /></Field>
       <div><Button type="submit" variant="outline" loading={busy}>Set up two-step sign-in</Button></div>
     </form>
   );
