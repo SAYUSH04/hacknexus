@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { api } from "@/lib/client";
 
 type Errors = Partial<Record<"name" | "email" | "password" | "form", string>>;
@@ -56,7 +57,7 @@ export function RegisterForm({ next = "/dashboard" }: { next?: string }) {
         <Input id="email" name="email" type="email" autoComplete="email" required aria-invalid={!!errors.email} />
       </Field>
       <Field label="Password" htmlFor="password" error={errors.password} hint="At least 8 characters, with a letter and a number.">
-        <Input id="password" name="password" type="password" autoComplete="new-password" required aria-invalid={!!errors.password} />
+        <PasswordInput id="password" name="password" autoComplete="new-password" required aria-invalid={!!errors.password} />
       </Field>
       <Button type="submit" size="lg" loading={loading} className="mt-2">
         Create account

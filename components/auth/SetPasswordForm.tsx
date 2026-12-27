@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signIn, signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { api } from "@/lib/client";
 
 /** First sign-in with a temporary password: choose your own, then carry on signed in. */
@@ -42,13 +43,13 @@ export function SetPasswordForm({ email, askName }: { email: string; askName: bo
         </Field>
       )}
       <Field label="Temporary password" htmlFor="currentPassword" hint="The one you were given with your login.">
-        <Input id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required />
+        <PasswordInput id="currentPassword" name="currentPassword" autoComplete="current-password" required />
       </Field>
       <Field label="New password" htmlFor="newPassword" hint="8+ characters with a letter and a number.">
-        <Input id="newPassword" name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
+        <PasswordInput id="newPassword" name="newPassword" autoComplete="new-password" required minLength={8} />
       </Field>
       <Field label="Confirm new password" htmlFor="confirm" error={error ?? undefined}>
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required />
       </Field>
       <Button type="submit" loading={busy}>Save and continue</Button>
       <button type="button" className="text-[13px] text-muted underline" onClick={() => signOut({ callbackUrl: "/login" })}>Sign out instead</button>

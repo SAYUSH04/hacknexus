@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { DATA_PART, gunzipText, openBackup, type BackupData, type BackupKey, type Part } from "@/lib/backup-file";
 
 type Summary = { counts: Record<string, number>; lastActivity: string | null; missingFiles: number };
@@ -140,7 +141,7 @@ export function RestoreForm() {
 
   return (
     <form className="mt-5 grid gap-4" onSubmit={(e) => { e.preventDefault(); void check(); }}>
-      <Field label="Restore key" htmlFor="restore-key" hint="In Render: open the spare site, then Environment, then RESTORE_KEY."><Input id="restore-key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} required /></Field>
+      <Field label="Restore key" htmlFor="restore-key" hint="In Render: open the spare site, then Environment, then RESTORE_KEY."><PasswordInput id="restore-key" what="restore key" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} required /></Field>
       <div>
         <input ref={folderInput} type="file" className="hidden" aria-label="Backup folder" onChange={(e) => pick(e.target.files)} {...{ webkitdirectory: "" }} />
         <input ref={fileInput} type="file" className="hidden" aria-label="Backup file" accept=".hnx" multiple onChange={(e) => pick(e.target.files)} />
@@ -154,7 +155,7 @@ export function RestoreForm() {
           <Select id="copy" value={chosen} onChange={(e) => setChosen(e.target.value)}>{copies.map((f) => <option key={f.name}>{f.name}</option>)}</Select>
         </Field>
       )}
-      <Field label="Admin password" htmlFor="backup-password" hint="The one you had when the backup was made."><Input id="backup-password" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
+      <Field label="Admin password" htmlFor="backup-password" hint="The one you had when the backup was made."><PasswordInput id="backup-password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required /></Field>
       <Button type="submit" variant="brand" loading={!!busy} disabled={!chosen || !key || !password}>Check this backup</Button>
       {alert}
     </form>

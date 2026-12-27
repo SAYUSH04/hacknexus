@@ -8,6 +8,7 @@ import { signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { sameSitePath } from "@/lib/same-site";
 import { Field, Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 const ERRORS: Record<string, string> = {
   invalid_credentials: "That email and password don't match an account.",
@@ -92,7 +93,7 @@ export function LoginForm() {
         }
         htmlFor="password"
       >
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="password" name="password" autoComplete="current-password" required />
       </Field>
       <Button type="submit" size="lg" loading={loading} className="mt-2">
         Sign in
