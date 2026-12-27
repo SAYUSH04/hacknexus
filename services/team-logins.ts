@@ -128,16 +128,24 @@ export async function dropNamedRegistration(tx: Prisma.TransactionClient, hackat
   await tx.registration.updateMany({ where: { hackathonId, userId }, data: { status: "CANCELLED" } });
 }
 
-/** Everyone's QR code on a one-login team, for its leader: teammates have no login to open their own. */
-export async function teamPasses(user: CurrentUser, teamId: string) {
-  const team = await prisma.team.findFirst({
-    where: { id: teamId, leaderId: user.id, oneLogin: true },
-    select: { hackathonId: true, members: { orderBy: { joinedAt: "asc" }, select: { user: { select: { id: true, name: true, mustChangePassword: true } } } } },
+/**
+ * The QR codes a team's lead may hold: their own and, on a one-login team, those of
+ * teammates. Someone who signs in for themselves keeps their pass to themselves.
+ */
+export async function passesHeldByLead(teamId: string, oneLogin?: boolean) {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: { hackathonId: true, leaderId: true, oneLogin: true, members: { orderBy: { joinedAt: "asc" }, select: { user: { select: { id: true, name: true, mustChangePassword: true } } } } },
   });
   if (!team) return [];
-  // Someone who signs in for themselves keeps their pass to themselves.
-  const people = team.members.map((m) => m.user).filter((u) => u.id === user.id || u.mustChangePassword);
+  const people = team.members.map((m) => m.user).filter((u) => u.id === team.leaderId || ((oneLogin ?? team.oneLogin) && u.mustChangePassword));
   const regs = await prisma.registration.findMany({ where: { hackathonId: team.hackathonId, status: "APPROVED", userId: { in: people.map((p) => p.id) } }, select: { userId: true, checkInCode: true } });
   const code = new Map(regs.map((r) => [r.userId, r.checkInCode]));
   return people.flatMap((p) => (code.has(p.id) ? [{ id: p.id, name: p.name, code: code.get(p.id)! }] : []));
+}
+
+/** Everyone's QR code on a one-login team, for its leader: teammates have no login to open their own. */
+export async function teamPasses(user: CurrentUser, teamId: string) {
+  const runsIt = await prisma.team.count({ where: { id: teamId, leaderId: user.id, oneLogin: true } });
+  return runsIt ? passesHeldByLead(teamId) : [];
 }
