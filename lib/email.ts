@@ -8,7 +8,8 @@ import nodemailer, { type Transporter } from "nodemailer";
  * With neither (local development) messages are printed to the server log, so flows
  * like password reset still work end to end.
  */
-export type Email = { to: string; subject: string; text: string };
+export type Attachment = { filename: string; content: Buffer; contentType: string };
+export type Email = { to: string; subject: string; text: string; attachments?: Attachment[] };
 export type EmailResult = { delivered: boolean; error?: string };
 
 function gmail() {
@@ -58,9 +59,9 @@ function gmailTransport({ user, pass }: { user: string; pass: string }) {
   });
 }
 
-async function viaGmail(transport: Transporter, user: string, { to, subject, text }: Email): Promise<EmailResult> {
+async function viaGmail(transport: Transporter, user: string, { to, subject, text, attachments }: Email): Promise<EmailResult> {
   try {
-    await transport.sendMail({ from: { name: "HackNexus", address: user }, to: { name: "", address: to }, subject, text });
+    await transport.sendMail({ from: { name: "HackNexus", address: user }, to: { name: "", address: to }, subject, text, attachments });
     return { delivered: true };
   } catch (e) {
     const { code, responseCode, message } = e as { code?: string; responseCode?: number; message?: string };
@@ -71,12 +72,12 @@ async function viaGmail(transport: Transporter, user: string, { to, subject, tex
   }
 }
 
-async function viaResend({ key, from }: { key: string; from: string }, { to, subject, text }: Email): Promise<EmailResult> {
+async function viaResend({ key, from }: { key: string; from: string }, { to, subject, text, attachments }: Email): Promise<EmailResult> {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, text }),
+      body: JSON.stringify({ from, to, subject, text, attachments: attachments?.map((a) => ({ filename: a.filename, content: a.content.toString("base64"), content_type: a.contentType })) }),
     });
     if (res.ok) return { delivered: true };
     console.error("[email] Resend send failed", res.status, await res.text().catch(() => ""));

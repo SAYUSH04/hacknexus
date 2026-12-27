@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Crown, KeyRound, Pencil, Search, UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { ExtraTime } from "@/components/admin/ExtraTime";
+import { EmailLeads } from "@/components/admin/EmailLeads";
 import { CredentialSheet, type Credential } from "@/components/admin/StaffAccounts";
 import { StatusBadge } from "@/components/common/status";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +22,7 @@ type Logins = { credentials: Credential[]; hackathon: { id: string; title: strin
 type Who = "lead" | "everyone";
 type Member = AdminTeam["members"][number];
 
-export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membersOpen, deadline, closed }: { hackathonId: string; teams: AdminTeam[]; tracks: Track[]; minSize: number; maxSize: number; membersOpen: boolean; deadline: Date; closed: boolean }) {
+export function AdminTeams({ hackathonId, teams, emailed, sender, tracks, minSize, maxSize, membersOpen, deadline, closed }: { hackathonId: string; teams: AdminTeam[]; emailed: Record<string, string>; sender: string | null; tracks: Track[]; minSize: number; maxSize: number; membersOpen: boolean; deadline: Date; closed: boolean }) {
   const [q, setQ] = useState("");
   const [unnamedOnly, setUnnamedOnly] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -34,6 +35,8 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
   // Who a new slip would go to: only the lead on a one-login team.
   const slipFor = (t: AdminTeam, who?: Who) => t.members.filter((m) => m.editable && (m.isLeader || !(who ? who === "lead" : t.oneLogin)));
   const waiting = shown.filter((t) => t.members.some((m) => m.editable));
+  // Leads who were emailed a login and haven't used it: a new slip would replace it.
+  const mailed = waiting.filter((t) => emailed[t.id] && t.members.some((m) => m.isLeader && m.editable)).length;
   const team = teams.find((t) => t.id === editing);
 
   async function issueLogins(list: AdminTeam[], who?: Who) {
@@ -70,6 +73,7 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <EmailLeads hackathonId={hackathonId} teams={teams} emailed={emailed} sender={sender} onSlip={(t) => issueLogins([t], "lead")} />
           {waiting.length > 0 && <Button variant="outline" loading={progress !== null} onClick={() => setChoosing(true)}><KeyRound /> {progress ? `Making logins, ${progress}` : "Login slips"}</Button>}
         </div>
       </div>
@@ -116,6 +120,7 @@ export function AdminTeams({ hackathonId, teams, tracks, minSize, maxSize, membe
       </Dialog>
       <Dialog open={choosing} onOpenChange={setChoosing}>
         <DialogContent title="Who gets a login?" description={`For ${pluralize(waiting.length, "team")}. New passwords go only to people who haven't signed in yet, and any slips you gave them before stop working.`}>
+          {mailed > 0 && <p className="mb-3 rounded-md bg-warning-soft px-3 py-2 text-[13px] text-warning">{mailed === 1 ? "One of these leads was" : `${mailed} of these leads were`} already emailed a login. New slips stop {mailed === 1 ? "it" : "those"} from working. To make a slip for one team only, close this and search for that team first.</p>}
           <div className="grid gap-3">
             {([["lead", "One login per team", "Only the team lead signs in. They add teammates by name and show their passes at the desk."], ["everyone", "A login for every person", "Each member signs in with their own slip."]] as const).map(([who, label, hint]) => {
               const n = waiting.reduce((sum, t) => sum + slipFor(t, who).length, 0);

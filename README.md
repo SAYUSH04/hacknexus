@@ -180,6 +180,8 @@ Screenshots and other artifacts go to your temp folder (`hacknexus-e2e`).
 
 ### Reminders
 
+**Email logins and passes** on an event's Teams page sends each team lead their login and a PDF with the team's QR passes. It needs email to be set up. Leads without an email can be given a login slip, and their passes can be downloaded from the same window.
+
 Teams that haven't made a final submission get a reminder 24 hours and 1 hour before the deadline, in the app and by email when email is set up. Reminders are checked whenever someone has HackNexus open (at most every 5 minutes) and once a day by Vercel Cron, and each one is sent only once. Organisers can also remind them at any time with **Remind them** on the event's Overview or Submissions page (at most once every 5 minutes).
 
 The original PHP prototype is kept in `legacy/` for reference and is not used by the app.

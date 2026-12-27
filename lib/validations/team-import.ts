@@ -36,6 +36,9 @@ export const teamLoginsSchema = z.object({
   who: z.enum(["lead", "everyone"]).optional(),
 });
 
+/** Emailing each lead their login and passes. Few per call, so one request stays short. */
+export const emailLeadsSchema = z.object({ teamIds: z.array(z.string().min(1).max(40)).min(1).max(5) });
+
 /** Teams made without sign-ups: one login each, for the team lead. */
 export const createTeamLoginsSchema = z.object({
   teams: z
