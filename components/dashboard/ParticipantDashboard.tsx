@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { AnnouncementList } from "./Announcements";
 import { EventProgress } from "./EventProgress";
 import { NextStepCard } from "./NextStepCard";
+import { TourStart } from "@/components/nexi/TourStart";
 import { nextStep } from "@/lib/next-step";
 import { InvitationActions } from "@/components/teams/InvitationActions";
 
@@ -61,10 +62,16 @@ export async function ParticipantDashboard({ user }: { user: CurrentUser }) {
       return step ? [{ step, h, team: m?.team.name ?? null, canAskHelp: r.status === "APPROVED" && now <= h.endsAt }] : [];
     })
     .slice(0, 2);
+  // Whoever holds a team's one login has everyone's passes on the team page; everyone else has their own on the event page.
+  const toured = active.find((r) => r.status === "APPROVED" && r.hackathon.status === "PUBLISHED" && r.hackathon.endsAt > now && r.hackathon.teamMembers.length > 0)?.hackathon;
+  const tourTeam = toured?.teamMembers[0]?.team;
   const teamsCount = active.filter((r) => r.hackathon.teamMembers.length > 0).length;
 
   return (
     <>
+      {toured && tourTeam && (tourTeam.oneLogin && tourTeam.leaderId === user.id
+        ? <TourStart kind="lead" href={`/teams/${tourTeam.id}`} />
+        : <TourStart kind="member" href={`/my/events/${toured.slug}`} />)}
       <PageHeader
         title={<span className="inline-flex items-center gap-3"><Mascot mood="wave" className="size-14 shrink-0" />Hi, {user.name.split(" ")[0]}</span>}
         description="Here's where you stand across your hackathons."

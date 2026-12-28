@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { LogOut, User, Bell } from "lucide-react";
+import { LogOut, User, Bell, Route } from "lucide-react";
 import { Avatar } from "@/components/ui/misc";
+import { startTour } from "@/components/nexi/NexiTour";
 import { clearDeviceData } from "@/components/pwa/device";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export function UserMenu({ name, email }: { name: string; email: string }) {
+export function UserMenu({ name, email, tour = false }: { name: string; email: string; tour?: boolean }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-sunken" aria-label="Account menu">
+      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-sunken" aria-label="Account menu" data-tour="account">
         <Avatar name={name} />
         <span className="hidden max-w-32 truncate text-[13px] font-medium sm:block">{name}</span>
       </DropdownMenuTrigger>
@@ -28,6 +29,7 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
         <DropdownMenuItem asChild>
           <Link href="/notifications"><Bell /> Notifications</Link>
         </DropdownMenuItem>
+        {tour && <DropdownMenuItem onSelect={startTour}><Route /> Take the tour</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={async () => { await clearDeviceData(); await signOut({ callbackUrl: "/login" }); }}>
           <LogOut /> Sign out

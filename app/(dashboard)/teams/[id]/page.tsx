@@ -49,11 +49,11 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
         back={{ href: "/teams", label: "Teams" }}
         title={team.name}
         description={<>{h.title} · {team.members.length}/{h.maxTeamSize} members{team.track ? ` · ${team.track.name}` : ""}</>}
-        actions={<>{helpOpen && <HelpRequestDialog hackathonId={h.id} />}<Button asChild variant="brand"><Link href={`/teams/${team.id}/submission`}><FileCode2 /> {team.submission ? "Edit submission" : "Start submission"}</Link></Button></>}
+        actions={<>{helpOpen && <HelpRequestDialog hackathonId={h.id} />}<Button asChild variant="brand"><Link href={`/teams/${team.id}/submission`} data-tour="submit" data-tour-due={deadline.toISOString()}><FileCode2 /> {team.submission ? "Edit submission" : "Start submission"}</Link></Button></>}
       />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <Card>
+          <Card data-tour="details">
             <CardHeader><div><CardTitle>Members</CardTitle><CardDescription>Team size {h.minTeamSize === h.maxTeamSize ? h.maxTeamSize : `${h.minTeamSize}–${h.maxTeamSize}`}. {locked && "Teams are locked after the submission deadline."}</CardDescription></div></CardHeader>
             <CardContent className="pt-2">
               <MemberList teamId={team.id} members={team.members} isLeader={isLeader} meId={user.id} locked={locked} oneLogin={team.oneLogin} />
@@ -66,7 +66,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
             </Card>
           )}
           {passes.length > 0 && (
-            <Card>
+            <Card data-tour="passes">
               <CardHeader><div><CardTitle>Team passes</CardTitle><CardDescription>Show these at the entrance and at meals. Each person has their own.</CardDescription></div></CardHeader>
               <CardContent>
                 <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -30,7 +30,7 @@ export function RemindTeams({ hackathonId, size = "sm" }: { hackathonId: string;
 
 export function EventTodos({ hackathonId, todos }: { hackathonId: string; todos: Todo[] }) {
   return (
-    <section aria-labelledby="todo-title" className="mb-8 rounded-lg border-[1.5px] border-frame bg-surface shadow-[3px_3px_0_var(--color-shade)]">
+    <section data-tour="todos" aria-labelledby="todo-title" className="mb-8 rounded-lg border-[1.5px] border-frame bg-surface shadow-[3px_3px_0_var(--color-shade)]">
       <h2 id="todo-title" className="border-b-[1.5px] border-frame/25 bg-butter/60 px-4 py-2.5 text-[15px] font-bold">What needs you now</h2>
       {todos.length === 0 ? (
         <p className="px-4 py-4 text-sm text-muted">Nothing right now. This list updates by itself.</p>

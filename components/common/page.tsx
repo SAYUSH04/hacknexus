@@ -103,9 +103,9 @@ export function StatCard({
   return href ? <Link href={href}>{body}</Link> : body;
 }
 
-export function Section({ title, description, actions, children, className }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Section({ title, description, actions, children, className, "data-tour": tour }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; "data-tour"?: string }) {
   return (
-    <section className={cn("mb-8", className)}>
+    <section data-tour={tour} className={cn("mb-8", className)}>
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-[15px] font-bold text-ink">{title}</h2>

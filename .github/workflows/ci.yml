@@ -73,6 +73,8 @@ jobs:
         run: npm run test:certificates
       - name: Dropped connections and clashes
         run: npm run test:resilience
+      - name: Nexi's first-time tour
+        run: npm run test:tour
       - name: Whole hackathon, start to finish
         run: npm run test:event
       - name: One day judged on paper, with things going wrong

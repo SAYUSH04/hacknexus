@@ -9,6 +9,7 @@ import { PageHeader, Section, StatCard, EmptyState } from "@/components/common/p
 import { PhaseBadge, StatusBadge } from "@/components/common/status";
 import { Button } from "@/components/ui/button";
 import { DateTime } from "@/components/common/date-time";
+import { TourStart } from "@/components/nexi/TourStart";
 import { AnnouncementList } from "./Announcements";
 
 export async function VolunteerDashboard({ user }: { user: CurrentUser }) {
@@ -20,8 +21,12 @@ export async function VolunteerDashboard({ user }: { user: CurrentUser }) {
     announcementsFor(user, { take: 5 }),
     prisma.eventStaff.findMany({ where: { userId: user.id, role: "VOLUNTEER" }, select: { hackathonId: true, responsibilities: true, duty: true } }),
   ]);
+  // Listed latest first, so the last one still to come is the nearest.
+  const now = new Date();
+  const toured = events.filter((e) => e.endsAt > now).at(-1);
   return (
     <>
+      {toured && <TourStart kind="volunteer" href={`/volunteer/${toured.id}`} />}
       <PageHeader title={`Welcome, ${user.name.split(" ")[0]}`} description="Your volunteer assignments, tasks and the help queue." actions={<Button asChild><Link href="/volunteer"><ScanLine /> Open volunteer desk</Link></Button>} />
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatCard label="Assigned events" value={events.length} icon={Trophy} />

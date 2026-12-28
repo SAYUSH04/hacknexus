@@ -10,13 +10,17 @@ import type { NavGroup } from "./nav";
 import { AlertsButton, InstallBanner, OfflineBanner } from "@/components/pwa/PhoneSetup";
 import { ThemeToggle } from "@/components/common/theme";
 import { NexiGuide } from "@/components/nexi/NexiGuide";
+import { NexiTour } from "@/components/nexi/NexiTour";
+
+/** The roles Nexi has a first-time tour for. */
+const TOUR_ROLES = ["PARTICIPANT", "VOLUNTEER", "ADMIN"];
 
 export function AppShell({
   user,
   groups,
   children,
 }: {
-  user: { name: string; email: string; role: string };
+  user: { id: string; name: string; email: string; role: string };
   groups: NavGroup[];
   children: React.ReactNode;
 }) {
@@ -35,13 +39,14 @@ export function AppShell({
               <AlertsButton />
               <ThemeToggle />
               <NotificationBell />
-              <UserMenu name={user.name} email={user.email} />
+              <UserMenu name={user.name} email={user.email} tour={TOUR_ROLES.includes(user.role)} />
             </div>
           </header>
           {/* The space at the bottom lets the last row of a long page scroll clear of Nexi. */}
           <main className="mx-auto w-full max-w-[1200px] px-4 pt-8 pb-28 sm:px-8 print:max-w-none print:p-0"><InstallBanner />{children}</main>
           <OfflineBanner />
           <NexiGuide role={user.role} />
+          <NexiTour userId={user.id} />
         </div>
       </div>
     </SessionProvider>

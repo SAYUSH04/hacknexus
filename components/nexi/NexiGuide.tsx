@@ -73,6 +73,7 @@ export function NexiGuide({ role }: { role?: string }) {
     try { seen = JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? "[]"); } catch { /* ignore */ }
     if (seen.includes(pathname)) return;
     const t = setTimeout(() => {
+      if (document.body.dataset.tour) return; // the first-time tour is talking
       try { sessionStorage.setItem(SEEN_KEY, JSON.stringify([...seen, pathname].slice(-60))); } catch { /* ignore */ }
       say({ ...list[0], tip: 0 }, 9000);
     }, 1100);
@@ -155,7 +156,7 @@ export function NexiGuide({ role }: { role?: string }) {
   const total = tips.length;
   return (
     <div
-      className="pointer-events-none fixed bottom-3 right-3 z-40 flex flex-col items-end sm:bottom-5 sm:right-5 max-lg:[body:has([data-bottom-bar])_&]:hidden lg:[body:has([data-bottom-bar])_&]:bottom-32 print:hidden"
+      className="pointer-events-none fixed bottom-3 right-3 z-40 flex flex-col items-end sm:bottom-5 sm:right-5 max-lg:[body:has([data-bottom-bar])_&]:hidden lg:[body:has([data-bottom-bar])_&]:bottom-32 [body[data-tour]_&]:hidden print:hidden"
       onPointerEnter={() => { hovering.current = true; }}
       onPointerLeave={() => { hovering.current = false; }}
     >
