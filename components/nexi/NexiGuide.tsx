@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, X } from "lucide-react";
 import { Mascot } from "@/components/common/mascot";
+import { NexiPlay } from "@/components/nexi/NexiPlay";
 import { CHEERS, OOPS, tipsFor, type NexiMood } from "@/lib/nexi-tips";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ export function nexiSay(mood: NexiMood, text: string) {
  * Nexi in the corner of every page: floats, does a little trick now and then,
  * gives a tip for the page you're on (once per visit, then on tap), and reacts
  * when something succeeds or fails. Can be tucked away; remembered per device.
+ * People can also pat it, or pick it up and throw it (NexiPlay).
  * On phones it stays off pages with a save bar at the bottom, so it never covers the buttons.
  */
 export function NexiGuide({ role }: { role?: string }) {
@@ -131,6 +133,8 @@ export function NexiGuide({ role }: { role?: string }) {
     }
   }, [bubble, say]);
 
+  const react = useCallback((mood: NexiMood, text: string) => say({ mood, text }, 3200), [say]);
+
   function setHide(h: boolean) {
     try { if (h) localStorage.setItem(HIDE_KEY, "hidden"); else localStorage.removeItem(HIDE_KEY); } catch { /* ignore */ }
     setHidden(h);
@@ -187,6 +191,7 @@ export function NexiGuide({ role }: { role?: string }) {
         </div>
       )}
       <div className="hnx-nexi-enter pointer-events-auto">
+        <NexiPlay onReact={react}>
         <div className="hnx-float">
           <div key={trick?.key ?? 0} className={cn(trick?.name)} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setTrick(null); }}>
             <Mascot
@@ -198,6 +203,7 @@ export function NexiGuide({ role }: { role?: string }) {
             />
           </div>
         </div>
+        </NexiPlay>
       </div>
     </div>
   );
