@@ -233,6 +233,8 @@
   @keyframes hnx-twinkle { 0%, 100% { scale: 1; opacity: 1; } 50% { scale: 0.6; opacity: 0.55; } }
   .hnx-twinkle { transform-box: fill-box; transform-origin: center; animation: hnx-twinkle 1.6s ease-in-out infinite; }
   .hnx-twinkle:nth-of-type(2n) { animation-delay: -0.8s; }
+  @keyframes hnx-heart { 0% { translate: 0 0; opacity: 0; } 20% { opacity: 1; } 100% { translate: 0 -34px; opacity: 0; } }
+  .hnx-heart { animation: hnx-heart 1.3s ease-out both; }
   /* Nexi the page guide: drops in, floats, and does a trick now and then. */
   @keyframes hnx-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
   .hnx-float { animation: hnx-float 3.4s ease-in-out infinite; }
