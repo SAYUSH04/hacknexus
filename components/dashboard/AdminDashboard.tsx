@@ -12,6 +12,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { percent } from "@/lib/utils";
 import { emailSender, isRealMailbox } from "@/lib/email";
 import { EmailTest } from "@/components/admin/EmailTest";
+import { TourStart } from "@/components/nexi/TourStart";
 import { twoStepStatus } from "@/services/two-step";
 
 export async function AdminDashboard({ user }: { user: CurrentUser }) {
@@ -37,8 +38,11 @@ export async function AdminDashboard({ user }: { user: CurrentUser }) {
   ]);
 
   const sender = emailSender();
+  const now = new Date();
+  const toured = hackathons.find((h) => h.status === "PUBLISHED" && h.endsAt > now);
   return (
     <>
+      {toured && <TourStart kind="organiser" href={`/admin/hackathons/${toured.id}`} />}
       <PageHeader
         title={`Good to see you, ${user.name.split(" ")[0]}`}
         description="Live numbers from every hackathon on the platform."

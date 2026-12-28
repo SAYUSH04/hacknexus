@@ -17,7 +17,7 @@ export function HelpRequestDialog({ hackathonId, size }: { hackathonId: string; 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size={size}><LifeBuoy /> Ask for help</Button>
+        <Button variant="outline" size={size} data-tour="help"><LifeBuoy /> Ask for help</Button>
       </DialogTrigger>
       <DialogContent title="Ask a volunteer for help" description="Volunteers on duty get notified straight away.">
         <form

@@ -76,7 +76,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          <Card>
+          <Card data-tour="details">
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2"><Users className="size-4 text-muted" /> Team</CardTitle>
@@ -106,7 +106,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
           </Card>
 
           {team && (
-            <Card>
+            <Card data-tour="submit" data-tour-due={teamDeadline(h, team).toISOString()}>
               <CardHeader>
                 <div>
                   <CardTitle className="flex items-center gap-2"><FileCode2 className="size-4 text-muted" /> Project submission</CardTitle>
@@ -198,7 +198,7 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
 
         <div className="space-y-6">
           {extras.assistant && <AskAssistant hackathonId={h.id} signedIn loginHref="/login" aiEnabled={ai} />}
-          <Card>
+          <Card data-tour="passes">
             <CardHeader><CardTitle>Check-in pass</CardTitle></CardHeader>
             <CardContent>
               {qrSvg ? (

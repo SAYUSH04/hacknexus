@@ -40,12 +40,12 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
   const desk = (
     <DeskOffline hackathonId={hackathonId}>
       <div className="space-y-8">
-      <Card>
+      <Card data-tour="scan">
         <CardHeader><div><CardTitle>Check-in</CardTitle><CardDescription>Scan the QR pass from the participant&apos;s event page. A team lead can show the whole team&apos;s passes. Duplicate check-ins are blocked and re-entries are counted. If the Wi-Fi drops, keep going: names stay on this phone and check-ins are sent later.</CardDescription></div></CardHeader>
         <CardContent><CheckInScanner hackathonId={hackathonId} /></CardContent>
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
+        <Card data-tour="lookup">
           <CardHeader><div><CardTitle>Find a participant</CardTitle><CardDescription>No phone or QR pass? Search by name, email or team and check them in by hand.</CardDescription></div></CardHeader>
           <CardContent><AttendeeLookup hackathonId={hackathonId} /></CardContent>
         </Card>
@@ -61,8 +61,8 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
       </div>
     </DeskOffline>
   );
-  const helpQueue = <Section title="Help requests"><HelpQueue requests={queue} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>;
-  const taskBoard = <Section title="Tasks"><TaskBoard hackathonId={hackathonId} tasks={tasks} volunteers={volunteers.map((v) => v.user)} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>;
+  const helpQueue = <Section title="Help requests" data-tour="requests"><HelpQueue requests={queue} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>;
+  const taskBoard = <Section title="Tasks" data-tour="tasks"><TaskBoard hackathonId={hackathonId} tasks={tasks} volunteers={volunteers.map((v) => v.user)} meId={user.id} isAdmin={user.role === "ADMIN"} /></Section>;
   const log = (
     <Section title="Recent attendance">
       {recent.length === 0 ? <p className="text-sm text-muted">No check-ins yet.</p> : (
@@ -80,7 +80,7 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
 
   return (
     <div className="space-y-8">
-      {duty && <p className="rounded-md border-[1.5px] border-frame/40 bg-butter/60 px-4 py-2.5 text-sm">Your duty: <b>{DUTY_LABEL[duty]}</b>. {DUTY_NOTE[duty]}</p>}
+      {duty && <p data-tour="duty" className="rounded-md border-[1.5px] border-frame/40 bg-butter/60 px-4 py-2.5 text-sm">Your duty: <b>{DUTY_LABEL[duty]}</b>. {DUTY_NOTE[duty]}</p>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Inside now" value={summary.inside} />
         <StatCard label="Checked in" value={summary.attended} hint={`of ${summary.approved} approved`} />
@@ -104,7 +104,7 @@ export async function VolunteerDesk({ hackathonId, user }: { hackathonId: string
 function OtherTools({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <details className="group rounded-lg border-[1.5px] border-dashed border-line-strong">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">{label} <span className="font-normal text-muted">· open if you&apos;re stepping in</span></summary>
+      <summary data-tour="other" className="cursor-pointer px-4 py-3 text-sm font-semibold">{label} <span className="font-normal text-muted">· open if you&apos;re stepping in</span></summary>
       <div className="space-y-8 p-4 pt-2">{children}</div>
     </details>
   );

@@ -15,6 +15,7 @@
     "db:studio": "prisma studio",
     "test:backup": "npm run db:seed && node tests/e2e/backup.cjs",
     "test:resilience": "npm run db:seed && node tests/e2e/resilience.cjs",
+    "test:tour": "npm run db:seed && node tests/e2e/tour.cjs",
     "test:event": "npm run db:seed && node tests/e2e/full-event.cjs",
     "test:paper-day": "npm run db:seed && node tests/e2e/paper-day.cjs",
     "test:email": "npm run db:seed && node tests/e2e/email.cjs",
