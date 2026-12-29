@@ -238,6 +238,7 @@
   /* Nexi the page guide: drops in, floats, and does a trick now and then. */
   @keyframes hnx-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
   .hnx-float { animation: hnx-float 3.4s ease-in-out infinite; }
+  [data-playing] .hnx-float { animation-play-state: paused; }
   @keyframes hnx-nexi-enter { 0% { translate: 0 140%; rotate: -12deg; } 70% { translate: 0 -8%; rotate: 4deg; } 100% { translate: 0 0; rotate: 0deg; } }
   .hnx-nexi-enter { animation: hnx-nexi-enter 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) 0.3s both; }
   @keyframes hnx-trick-spin { 0% { transform: perspective(300px) rotateY(0); } 100% { transform: perspective(300px) rotateY(360deg); } }

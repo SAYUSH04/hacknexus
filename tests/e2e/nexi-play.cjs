@@ -17,7 +17,7 @@ const ok = (c, m) => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m); };
     page.on("pageerror", (e) => errors.push(`${page.url()} ${e.message}`));
     const nexi = page.locator("[data-nexi-play]");
     const box = () => nexi.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom }; });
-    const settled = async () => { await page.waitForFunction(() => { const e = document.querySelector("[data-nexi-play]"); return !("playing" in e.dataset) && !e.style.transform; }, null, { timeout: 5000 }); };
+    const settled = async () => { await page.waitForFunction(() => { const e = document.querySelector("[data-nexi-play]"); return !("playing" in e.dataset) && !e.style.transform; }, null, { timeout: 12000 }); };
     return { ctx, page, nexi, box, settled, bubble: page.getByRole("status").filter({ hasText: /^nexi/i }) };
   };
   const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 12; // Nexi floats up and down a little
@@ -25,7 +25,8 @@ const ok = (c, m) => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m); };
   const flight = (page) => page.evaluate(() => new Promise((done) => {
     const e = document.querySelector("[data-nexi-play]");
     const began = performance.now();
-    const seen = { far: 0, inside: true, through: true, ms: 0 };
+    const seen = { far: 0, inside: true, through: true, ms: 0, jump: 0, back: 0 };
+    let last = null, landed = 0;
     const from = e.parentElement.getBoundingClientRect();
     const tick = () => {
       const r = e.getBoundingClientRect();
@@ -35,7 +36,11 @@ const ok = (c, m) => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m); };
       const flying = "playing" in e.dataset;
       if (flying && e.contains(document.elementFromPoint(cx, cy))) seen.through = false;
       seen.ms = performance.now() - began;
-      if (!flying || seen.ms > 6000) return done(seen);
+      // On the ground: from here it has to come home on foot, not in one leap.
+      if (!landed && last && Math.abs(cy - last.y) < 1 && Math.abs(cx - last.x) < 1 && cy > innerHeight - r.height) landed = seen.ms;
+      if (landed) { seen.back = seen.ms - landed; if (last) seen.jump = Math.max(seen.jump, Math.hypot(cx - last.x, cy - last.y) / Math.max(1, seen.ms - last.t)); }
+      last = { x: cx, y: cy, t: seen.ms };
+      if (!flying || seen.ms > 12000) return done(seen);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -59,8 +64,8 @@ const ok = (c, m) => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m); };
       for (let i = 9; i <= 12; i++) await page.mouse.move(home.x - i * 45, home.y - i * 40);
       await page.mouse.up();
       const f = await flight(page);
-      ok(f.far > 200 && f.inside && f.ms < 4000, `a throw flies, stays on screen and ends soon (${JSON.stringify(f)})`);
-      ok(f.through, "clicks go through Nexi while it flies");
+      ok(f.far > 200 && f.inside && f.ms < 9500 && f.back > 1000 && f.jump < 1.5, `a throw flies, stays on screen, and it comes back on foot (${JSON.stringify(f)})`);
+      ok(f.through, "clicks go through Nexi until it's home");
       await settled();
       ok(near(await box(), home), "and it lands back in its corner");
       ok(/nexi/i.test(await bubble.textContent()) && !/tip/i.test(await bubble.textContent()), "a throw isn't taken for a tap");
@@ -83,7 +88,7 @@ const ok = (c, m) => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m); };
       await page.goto(`${BASE}/`); await nexi.waitFor(); await page.waitForTimeout(1500);
       await swipe(home.x, home.y, -220, -330);
       const f = await flight(page);
-      ok(f.far > 200 && f.inside && f.through && f.ms < 4000, `a flick throws it (${JSON.stringify(f)})`);
+      ok(f.far > 200 && f.inside && f.through && f.ms < 9500 && f.back > 1000 && f.jump < 1.5, `a flick throws it and it comes back on foot (${JSON.stringify(f)})`);
       ok((await page.evaluate(() => scrollY)) === 0, "and the page doesn't scroll under it");
       await settled();
       ok(near(await box(), home), "back in its corner");

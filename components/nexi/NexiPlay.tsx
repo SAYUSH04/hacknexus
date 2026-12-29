@@ -6,7 +6,10 @@ import type { NexiMood } from "@/lib/nexi-tips";
 
 const DRAG_START = 8; // px before a press counts as picking Nexi up, so taps stay taps
 const RUB_AREA = 70; // px: small strokes back and forth are a pat, not a lift
-const FLIGHT_MS = 2600; // never away from the corner for longer than this
+const FLIGHT_MS = 2600; // no more bouncing after this
+const GET_UP_MS = 650; // back on its feet, and a moment to look around
+const WALK_SPEED = 170; // px a second; long trips are hurried to fit WALK_MAX_MS
+const WALK_MAX_MS = 4200;
 const EDGE = 6;
 
 const THROWN = ["Wheeee! Again!", "Best flight ever!", "I can see the finish line from up here!", "Five stars. Bumpy landing."];
@@ -36,8 +39,8 @@ class Rub {
 
 /**
  * Lets people pat Nexi, or pick it up and throw it. It bounces off the edges of
- * the screen and always goes back to its corner. While it flies, taps go
- * straight through it to the page.
+ * the screen, gets up, and walks or rolls back to its corner. Until it's home,
+ * taps go straight through it to the page.
  */
 export function NexiPlay({ onReact, children }: { onReact: (mood: NexiMood, text: string) => void; children: React.ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
@@ -74,7 +77,39 @@ export function NexiPlay({ onReact, children }: { onReact: (mood: NexiMood, text
         if (text) react.current("cheer", text);
       }, reducedMotion() ? 0 : 620);
     };
-    const fly = (vx: number, vy: number) => {
+    /** Gets up from where it landed, then walks (or rolls) along the bottom of the screen to its corner. */
+    const comeBack = (turn: number, text: string) => {
+      const from = { ...pos };
+      const upright = Math.round(turn / 360) * 360;
+      const far = Math.hypot(from.x, from.y);
+      const time = clamp((far / WALK_SPEED) * 1000, 500, WALK_MAX_MS);
+      const way = Math.sign(-from.x) || 1;
+      const rolls = far > 120 && Math.random() < 0.5;
+      // Whole turns only, so it ends on its feet.
+      const spin = way * 360 * Math.max(1, Math.round(far / (Math.PI * home.width)));
+      const steps = Math.max(2, Math.round(time / 210));
+      const began = performance.now();
+      const tick = (now: number) => {
+        // Moved on to a page with a save bar: no strolling across that.
+        if (workPage()) return goHome();
+        const t = now - began;
+        if (t < GET_UP_MS) {
+          const k = Math.min(1, t / (GET_UP_MS * 0.55));
+          const wobble = k === 1 ? Math.sin((t - GET_UP_MS * 0.55) / 45) * 5 : 0;
+          place(turn + (upright - turn) * (1 - (1 - k) ** 3) + wobble);
+        } else {
+          const k = Math.min(1, (t - GET_UP_MS) / time);
+          const eased = rolls ? (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2) : k;
+          const stride = Math.sin(k * steps * Math.PI);
+          pos = { x: from.x * (1 - eased), y: from.y * (1 - eased) - (rolls ? 0 : Math.abs(stride) * 7) };
+          place(rolls ? spin * eased : stride * 9 + way * 3 * (1 - k));
+          if (k === 1) return goHome(text);
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+    const fly = (vx: number, vy: number, text: string) => {
       flying = true;
       el.style.pointerEvents = "none";
       const began = performance.now();
@@ -87,11 +122,11 @@ export function NexiPlay({ onReact, children }: { onReact: (mood: NexiMood, text
         pos.x += vx * dt; pos.y += vy * dt;
         if (pos.x < l.minX || pos.x > l.maxX) { pos.x = clamp(pos.x, l.minX, l.maxX); vx *= -0.75; }
         if (pos.y < l.minY) { pos.y = l.minY; vy *= -0.6; }
-        if (pos.y > l.maxY) { pos.y = l.maxY; vy *= -0.62; vx *= 0.8; }
+        if (pos.y > l.maxY) { pos.y = l.maxY; vy = now - began > FLIGHT_MS ? 0 : vy * -0.62; vx *= 0.8; }
         turn += vx * dt * 0.6;
         place(turn);
-        const still = pos.y >= l.maxY - 2 && Math.abs(vy) < 90 && Math.abs(vx) < 60;
-        if (still || now - began > FLIGHT_MS) return goHome(pick(THROWN));
+        const landed = pos.y >= l.maxY - 2 && Math.abs(vy) < 90;
+        if (landed && (Math.abs(vx) < 60 || now - began > FLIGHT_MS)) return comeBack(turn, text);
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
@@ -143,7 +178,8 @@ export function NexiPlay({ onReact, children }: { onReact: (mood: NexiMood, text
       const a = trail.find((p) => e.timeStamp - p.t < 90);
       const dt = a ? Math.max(16, e.timeStamp - a.t) / 1000 : 1;
       const vx = a ? clamp((e.clientX - a.x) / dt, -2400, 2400) : 0, vy = a ? clamp((e.clientY - a.y) / dt, -2400, 2400) : 0;
-      if (Math.hypot(vx, vy) > 350 && !reducedMotion()) fly(vx, vy);
+      const thrown = Math.hypot(vx, vy) > 350;
+      if (!reducedMotion() && (thrown || Math.hypot(pos.x, pos.y) > 60)) fly(vx, vy, pick(thrown ? THROWN : DROPPED));
       else goHome(h.far > 60 ? pick(DROPPED) : undefined);
     };
     // Letting go after a throw is not a tap.
