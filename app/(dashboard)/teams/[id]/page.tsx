@@ -1,6 +1,5 @@
 import { orNotFound } from "@/lib/page";
 import Link from "next/link";
-import QRCode from "qrcode";
 import { FileCode2 } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getJoinCode, getTeam } from "@/services/teams";
@@ -9,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/common/page";
 import { StatusBadge } from "@/components/common/status";
 import { DateTime, RelativeTime } from "@/components/common/date-time";
+import { EntryTicket } from "@/components/common/ticket";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CancelInviteButton, InviteForm, MemberList, TeamSettingsForm } from "@/components/teams/TeamManager";
@@ -33,7 +33,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
     submissionEligibility(team.id),
     getJoinCode(user, team.id),
     getTeamFeedback(team.id),
-    teamPasses(user, team.id).then((list) => Promise.all(list.map(async (p) => ({ ...p, svg: await QRCode.toString(`hnx:${p.code}`, { type: "svg", margin: 1, width: 200 }) })))),
+    teamPasses(user, team.id),
   ]);
   /** Signed in with the login that runs the whole team. */
   const runsTeam = team.oneLogin && team.leaderId === user.id;
@@ -69,12 +69,9 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
             <Card data-tour="passes">
               <CardHeader><div><CardTitle>Team passes</CardTitle><CardDescription>Show these at the entrance and at meals. Each person has their own.</CardDescription></div></CardHeader>
               <CardContent>
-                <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                   {passes.map((p) => (
-                    <li key={p.id} className="text-center">
-                      <div className="mx-auto w-[200px] rounded-lg border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: p.svg }} />
-                      <p className="mt-2 text-sm font-semibold">{p.name}</p>
-                    </li>
+                    <li key={p.id}><EntryTicket event={h} name={p.name} team={team.name} code={p.code} /></li>
                   ))}
                 </ul>
               </CardContent>

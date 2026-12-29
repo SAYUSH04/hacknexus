@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import QRCode from "qrcode";
 import { ArrowUpRight, FileCode2, GraduationCap, LifeBuoy, Users } from "lucide-react";
 import { aiEnabled } from "@/lib/ai";
 import { extras } from "@/lib/features";
@@ -19,6 +18,7 @@ import { PageHeader, Section, EmptyState } from "@/components/common/page";
 import { PhaseBadge, StatusBadge } from "@/components/common/status";
 import { DateTime, RelativeTime } from "@/components/common/date-time";
 import { Button } from "@/components/ui/button";
+import { EntryTicket } from "@/components/common/ticket";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +56,6 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
   ]);
   const ai = aiEnabled();
   const active = reg.status === "APPROVED" || reg.status === "PENDING";
-  const qrSvg = reg.status === "APPROVED" ? await QRCode.toString(`hnx:${reg.checkInCode}`, { type: "svg", margin: 1, width: 220 }) : null;
   const lastAttendance = reg.attendance[0];
 
   return (
@@ -200,10 +199,10 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
           {extras.assistant && <AskAssistant hackathonId={h.id} signedIn loginHref="/login" aiEnabled={ai} />}
           <Card data-tour="passes">
             <CardHeader><CardTitle>Check-in pass</CardTitle></CardHeader>
-            <CardContent>
-              {qrSvg ? (
+            <CardContent className="px-3 sm:px-4">
+              {reg.status === "APPROVED" ? (
                 <div className="text-center">
-                  <div className="mx-auto w-[220px] rounded-lg border border-line bg-white p-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+                  <EntryTicket event={h} name={user.name} team={team?.name} code={reg.checkInCode} />
                   {team?.oneLogin && team.leaderId === user.id
                     ? <p className="mt-3 text-[13px] text-muted">This one is yours. Your teammates&apos; passes are on the <Link href={`/teams/${team.id}`} className="underline">team page</Link>.</p>
                     : <p className="mt-3 text-[13px] text-muted">Show this at the entrance. It&apos;s personal, so don&apos;t share it.</p>}
