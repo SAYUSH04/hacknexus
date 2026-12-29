@@ -73,6 +73,10 @@ const LAPTOP = { width: 1366, height: 768 };
       await s.page.goto(`${BASE}/dashboard`);
       await s.page.waitForTimeout(3000);
       ok(!(await s.tour.count()), "it doesn't come back on the next visit");
+      const again = await login("participant1@hacknexus.dev", LAPTOP);
+      await again.page.waitForTimeout(3000);
+      ok(!(await again.tour.count()), "nor on a second sign-in from another device");
+      await again.ctx.close();
       await s.page.getByRole("button", { name: "Account menu" }).click();
       await s.page.getByRole("menuitem", { name: "Take the tour" }).click();
       await s.tour.waitFor({ timeout: 10000 });
@@ -110,6 +114,18 @@ const LAPTOP = { width: 1366, height: 768 };
       await s.page.waitForTimeout(3000);
       ok(!(await s.tour.count()), "and it stays ended");
       await s.ctx.close();
+    })(),
+    (async () => {
+      // Closing the site halfway counts as seen too.
+      const s = await login("participant4@hacknexus.dev", PHONE);
+      await s.tour.waitFor({ timeout: 10000 });
+      await s.tour.getByRole("button", { name: "Show me" }).click();
+      await s.page.waitForFunction(() => document.querySelector("[data-nexi-tour] p")?.textContent.includes("· 1/"), null, { timeout: 15000 });
+      await s.ctx.close();
+      const back = await login("participant4@hacknexus.dev", PHONE);
+      await back.page.waitForTimeout(3000);
+      ok(!(await back.tour.count()), "a tour left halfway doesn't start again at the next sign-in");
+      await back.ctx.close();
     })(),
     (async () => {
       const s = await login("judge1@hacknexus.dev", LAPTOP);

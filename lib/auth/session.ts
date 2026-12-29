@@ -13,6 +13,8 @@ export type CurrentUser = {
   role: Role;
   /** Signed in with a temporary password that must be replaced before anything else. */
   mustChangePassword?: boolean;
+  /** Nexi's first-time tour has been shown to this account. */
+  tourSeen?: boolean;
 };
 
 /**
@@ -26,12 +28,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!id) return null;
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, name: true, email: true, role: true, isActive: true, passwordChangedAt: true, mustChangePassword: true },
+    select: { id: true, name: true, email: true, role: true, isActive: true, passwordChangedAt: true, mustChangePassword: true, tourSeenAt: true },
   });
   if (!user || !user.isActive) return null;
   // A password change signs out every session that was started before it.
   if ((user.passwordChangedAt?.getTime() ?? 0) > (session.user.pv ?? 0)) return null;
-  return { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword };
+  return { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword, tourSeen: !!user.tourSeenAt };
 });
 
 /** For pages: redirect to login when signed out, clearing a session that is no longer accepted. */
