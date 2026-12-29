@@ -10,15 +10,16 @@ import { notify } from "@/services/notifications";
 
 const HOUR = 60 * 60 * 1000;
 
-/** Reminder kinds, checked from the latest to the earliest. */
+/** Reminder kinds, checked from the latest to the earliest. `over`: with less time left than this, the title would be wrong. */
 const KINDS = [
-  { kind: "1h", within: HOUR, title: (t: string) => `1 hour left to submit for ${t}` },
-  { kind: "24h", within: 24 * HOUR, title: (t: string) => `24 hours left to submit for ${t}` },
+  { kind: "1h", within: HOUR, over: 0, title: (t: string) => `1 hour left to submit for ${t}` },
+  { kind: "24h", within: 24 * HOUR, over: 20 * HOUR, title: (t: string) => `24 hours left to submit for ${t}` },
 ] as const;
 
 /**
  * Sends submission-deadline reminders to every team that hasn't made a final
- * submission yet: one 24 hours before and one 1 hour before.
+ * submission yet: one 24 hours before and one 1 hour before. Nothing goes out
+ * before the event starts, so a one-day event only gets the 1-hour one.
  *
  * Safe to call as often as you like: a unique row per team and kind means
  * each reminder goes out once, even if two servers run this at the same time.
@@ -28,7 +29,7 @@ export async function sendDueReminders(now = new Date()) {
   const window = { gt: now, lte: new Date(now.getTime() + 24 * HOUR) };
   const candidates = await prisma.team.findMany({
     where: {
-      hackathon: { status: "PUBLISHED" },
+      hackathon: { status: "PUBLISHED", startsAt: { lte: now } },
       // Teams with extra time have their own deadline.
       AND: [
         { OR: [{ hackathon: { submissionDeadline: window } }, { extendedUntil: window }] },
@@ -51,7 +52,7 @@ export async function sendDueReminders(now = new Date()) {
     const left = teamDeadline(h, team).getTime() - now.getTime();
     // Only the most urgent kind that applies: a team first seen 30 minutes
     // before the deadline gets the 1-hour reminder, not both.
-    const due = left > 0 ? KINDS.find((k) => left <= k.within) : undefined;
+    const due = KINDS.find((k) => left > k.over && left <= k.within);
     if (!due || team.reminders.some((r) => r.kind === due.kind)) continue;
 
     try {
