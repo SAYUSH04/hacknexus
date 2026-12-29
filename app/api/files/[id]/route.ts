@@ -13,7 +13,7 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (_req, { par
     headers: {
       "Content-Type": file.mimeType,
       "Content-Disposition": `inline; filename="${file.filename.replace(/"/g, "")}"`,
-      "Cache-Control": file.isPublic ? "public, max-age=31536000, immutable" : "private, no-store",
+      "Cache-Control": file.isPublic ? "public, max-age=31536000, s-maxage=31536000, immutable" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Cross-Origin-Resource-Policy": "same-origin",

@@ -169,6 +169,17 @@ const ok = (c, m) => { if (!c) fails++; console.log(c ? "ok  " : "FAIL", m); };
     ok(cr.status === 401 || cr.status === 503, `reminder job refuses calls without the secret (${cr.status})`);
     if (process.env.CRON_SECRET) {
       const auth = { authorization: `Bearer ${process.env.CRON_SECRET}` };
+      // A one-day event: nothing the day before, when teams can't submit yet, and no "24 hours left" in the morning.
+      const starts = q(`select "startsAt" from "Hackathon" where id='${ev}'`);
+      const early = async (start, left) => {
+        q(`delete from "SubmissionReminder"; update "Hackathon" set "startsAt" = now() + interval '${start} hours', "submissionDeadline" = now() + interval '${left} hours' where id='${ev}'`);
+        await fetch(`${B}/api/cron/reminders`, { headers: auth });
+        return Number(q(`select count(*) from "SubmissionReminder" r join "Team" t on t.id=r."teamId" where t."hackathonId"='${ev}'`));
+      };
+      ok((await early(17, 23.5)) === 0, "no reminder before the event starts");
+      ok((await early(-1, 6)) === 0, "no '24 hours left' with 6 hours to go");
+      ok((await early(-24, 23.5)) === pending, "a longer event still gets its 24-hour reminder");
+      q(`delete from "SubmissionReminder"; update "Hackathon" set "startsAt"='${starts}', "submissionDeadline" = now() + interval '30 minutes' where id='${ev}'`);
       cr = await fetch(`${B}/api/cron/reminders`, { headers: auth });
       // The app may also have sent some already (it checks while pages are open), so count what exists.
       const sent = Number(q(`select count(*) from "SubmissionReminder" r join "Team" t on t.id=r."teamId" where t."hackathonId"='${ev}' and r.kind='1h'`));
