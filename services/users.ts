@@ -171,3 +171,7 @@ export async function adminUpdateUser(
   }
   return user;
 }
+
+export async function markTourSeen(userId: string) {
+  await prisma.user.updateMany({ where: { id: userId, tourSeenAt: null }, data: { tourSeenAt: new Date() } });
+}

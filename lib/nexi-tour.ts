@@ -60,19 +60,23 @@ export const TOURS: Record<TourKind, { hello: string; steps: TourStep[] }> = {
 };
 
 const DONE_KEY = "hnx-tour";
-/** Covers a browser that won't store anything: at least not twice in one visit. */
+/** The page's copy of the account is from when it loaded, so this visit is remembered here. */
 const doneNow = new Set<string>();
 
-/** Kept per account on this device, so two people sharing a laptop each get their own. */
+/** Seen in this browser. The account itself remembers too (User.tourSeenAt); this covers a save that didn't get through. */
 export function tourDone(userId: string) {
   if (doneNow.has(userId)) return true;
   try { return (JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]") as string[]).includes(userId); } catch { return false; }
 }
 
+/** Remembers it in this browser and on the account, so no other device shows it again. */
 export function markTourDone(userId: string) {
+  if (doneNow.has(userId)) return;
   doneNow.add(userId);
   try {
     const list = JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]") as string[];
     if (!list.includes(userId)) localStorage.setItem(DONE_KEY, JSON.stringify([...list, userId].slice(-50)));
-  } catch { /* not remembered */ }
+  } catch { /* the account remembers */ }
+  // keepalive: still sent when the page is closed straight away.
+  fetch("/api/me/tour", { method: "POST", keepalive: true }).catch(() => { /* offline: this browser remembers */ });
 }

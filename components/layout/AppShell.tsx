@@ -20,7 +20,7 @@ export function AppShell({
   groups,
   children,
 }: {
-  user: { id: string; name: string; email: string; role: string };
+  user: { id: string; name: string; email: string; role: string; tourSeen: boolean };
   groups: NavGroup[];
   children: React.ReactNode;
 }) {
@@ -46,7 +46,7 @@ export function AppShell({
           <main className="mx-auto w-full max-w-[1200px] px-4 pt-8 pb-28 sm:px-8 print:max-w-none print:p-0"><InstallBanner />{children}</main>
           <OfflineBanner />
           <NexiGuide role={user.role} />
-          <NexiTour userId={user.id} />
+          <NexiTour userId={user.id} seen={user.tourSeen} />
         </div>
       </div>
     </SessionProvider>

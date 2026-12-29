@@ -196,6 +196,8 @@ model User {
   totpLastStep       Int?
   /// SHA-256 hashes; each is removed when used.
   recoveryCodes      String[]         @default([])
+  /// When Nexi's first-time tour was shown. It never starts by itself again after that.
+  tourSeenAt         DateTime?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
 

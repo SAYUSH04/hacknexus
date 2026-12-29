@@ -44,9 +44,10 @@ function fill(step: TourStep) {
 
 /**
  * The first-time tour. Never in the way: the page underneath stays usable, and
- * using it (or Skip, or Escape) ends the tour for good on this device.
+ * using it (or Skip, or Escape) ends the tour. It starts by itself once per
+ * account: that is saved the moment it shows, so leaving halfway counts too.
  */
-export function NexiTour({ userId }: { userId: string }) {
+export function NexiTour({ userId, seen }: { userId: string; seen: boolean }) {
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const [tour, setTour] = useState<Tour | null>(null);
@@ -60,33 +61,34 @@ export function NexiTour({ userId }: { userId: string }) {
 
   const step = steps?.[i] ?? null;
 
-  const close = useCallback((done = true) => {
-    if (done) markTourDone(userId);
+  const close = useCallback(() => {
     setTour(null); setSteps(null); setOpening(false); setI(0); setPlace(null);
-  }, [userId]);
+  }, []);
 
   // Asked for from the menu.
   useEffect(() => {
-    const go = () => { close(false); setAsked(true); router.push("/dashboard"); };
+    const go = () => { close(); setAsked(true); router.push("/dashboard"); };
     window.addEventListener(EVENT, go);
     return () => window.removeEventListener(EVENT, go);
   }, [router, close]);
 
-  // Say hello: once per account on this device, or when asked.
+  // Say hello: once per account, or when asked.
   useEffect(() => {
-    if (tour || pathname !== "/dashboard" || (!asked && tourDone(userId))) return;
+    // Seen in this browser, but the account was never told (it was offline): tell it now.
+    if (!seen && tourDone(userId)) markTourDone(userId);
+    if (tour || pathname !== "/dashboard" || (!asked && (seen || tourDone(userId)))) return;
     // Automated test browsers get no pop-ups unless a test asks for them.
     try { if (!asked && navigator.webdriver && localStorage.getItem("hnx-nexi-test") !== "1") return; } catch { /* ignore */ }
     let tries = 0;
     const t = setInterval(() => {
       const found = readStart();
-      if (found && navigator.onLine && !busyElsewhere()) { clearInterval(t); setAsked(false); setTour(found); return; }
+      if (found && navigator.onLine && !busyElsewhere()) { clearInterval(t); setAsked(false); setTour(found); markTourDone(userId); return; }
       if (++tries < 20) return;
       clearInterval(t);
       if (asked) { setAsked(false); toast("The tour starts once you're part of an event that's coming up."); }
     }, 400);
     return () => clearInterval(t);
-  }, [tour, pathname, asked, userId]);
+  }, [tour, pathname, asked, userId, seen]);
 
   // The page has opened: keep the steps that have something to point at.
   useEffect(() => {
@@ -97,7 +99,7 @@ export function NexiTour({ userId }: { userId: string }) {
       const found = here ? TOURS[tour.kind].steps.filter((s) => !s.at || find(s.at)) : [];
       // The account menu is on every page, so on its own it doesn't mean the page is ready.
       if (found.length > 1) { clearInterval(t); setSteps(found); setI(0); setOpening(false); }
-      else if (++tries > 60) { clearInterval(t); close(false); }
+      else if (++tries > 60) { clearInterval(t); close(); }
     }, 200);
     return () => clearInterval(t);
   }, [tour, opening, close]);
