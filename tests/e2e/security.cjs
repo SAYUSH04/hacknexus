@@ -229,6 +229,11 @@ const PUBLIC = new Set([
       body.append("file", new Blob([png], { type: "image/png" }), "design.png");
       return (await c.req("POST", "/api/uploads", { multipart: body })).json.url;
     };
+    const outsider = await as(demo("participant12"));
+    const refused = new FormData();
+    refused.append("purpose", "document");
+    refused.append("file", new Blob([png], { type: "image/png" }), "filler.png");
+    ok((await outsider.req("POST", "/api/uploads", { multipart: refused })).status === 403, "someone without a team can't fill the storage with uploads");
     const status = async (c, url) => (await c.get(url.replace(/^https?:\/\/[^/]+/, ""))).status;
     const shot = await upload(p1, "screenshot");
     ok((await status(p1, shot)) === 200, "uploader can open their file");
@@ -251,7 +256,11 @@ const PUBLIC = new Set([
     ok((await judge.get(`/judge/h/nexus-hack-winter/${A}`)).text.includes("Queueing for rural clinics"), "judges see the project after it's submitted");
     ok((await status(admin, shot)) === 200, "admin can open it");
     ok((await status(anon, shot)) === 404 && (await status(p4, shot)) === 404, "still closed to everyone else after submitting");
-    ok((await status(anon, await upload(admin, "banner"))) === 200, "event banners stay public");
+    const banner = await upload(admin, "banner");
+    ok((await status(anon, banner)) === 200 && (await status(anon, banner)) === 200, "event banners stay public");
+    ok((await anon.get(banner.replace(/^https?:\/\/[^/]+/, ""))).text.includes("secret design"), "and come back whole the second time, from memory");
+    const opens = await Promise.all(Array.from({ length: 110 }, () => status(p2, shot)));
+    ok(opens.includes(429) && opens.filter((s) => s === 200).length >= 90 && (await status(admin, shot)) === 200, "opening one file in a loop is stopped, without stopping organisers");
   }
 
   // ── 7. Losing a role or an account takes effect at once ──────────────
