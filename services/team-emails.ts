@@ -37,16 +37,16 @@ export async function leadsEmailed(hackathonId: string): Promise<Record<string, 
 
 /** The passes a team's lead holds, for an organiser to send another way. */
 export async function passesPdf(teamId: string) {
-  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { name: true, hackathon: { select: { title: true } } } });
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { name: true, hackathon: { select: { title: true, startsAt: true, endsAt: true, location: true, mode: true } } } });
   if (!team) throw notFound("Team not found.");
   const passes = await passesHeldByLead(teamId, true);
   if (!passes.length) throw badRequest("Nobody on this team has an approved registration yet, so there are no passes.");
-  return { bytes: await renderPassesPdf({ event: team.hackathon.title, team: team.name, passes }), filename: `passes-${slugify(team.name) || "team"}.pdf` };
+  return { bytes: await renderPassesPdf({ event: team.hackathon, team: team.name, passes }), filename: `passes-${slugify(team.name) || "team"}.pdf` };
 }
 
 export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, teamIds: string[], site: string): Promise<LeadEmailResult[]> {
   if (!emailEnabled()) throw badRequest("Email isn't set up on this site yet, so nothing was sent.");
-  const h = await prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { title: true, startsAt: true, location: true, status: true } });
+  const h = await prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { title: true, startsAt: true, endsAt: true, location: true, mode: true, status: true } });
   if (!h) throw notFound("Hackathon not found.");
   if (h.status !== "PUBLISHED") throw badRequest("Publish the event first. Leads can't use their login before that.");
   const teams = await prisma.team.findMany({
@@ -73,7 +73,7 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
         to: t.leader.email,
         subject: password ? `${h.title}: your team login and entry passes` : `${h.title}: your team's entry passes`,
         text: message({ event: h.title, when, place: h.location, site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
-        attachments: passes.length ? [{ filename: `passes-${slugify(t.name) || "team"}.pdf`, content: await renderPassesPdf({ event: h.title, team: t.name, passes }), contentType: "application/pdf" }] : undefined,
+        attachments: passes.length ? [{ filename: `passes-${slugify(t.name) || "team"}.pdf`, content: await renderPassesPdf({ event: h, team: t.name, passes }), contentType: "application/pdf" }] : undefined,
       };
       ready.push({ team: t, oneLogin, email, hash: password ? await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS) : null });
     }
@@ -113,7 +113,7 @@ function message(m: { event: string; when: string; place: string | null; site: s
     m.oneLogin && "This one login is for the whole team. You use it to add teammates and submit the project.",
     m.team.needsName && `Your team is called ${m.team.name} for now. Sign in to give it a name.`,
     m.passes.length > 0 &&
-      `ENTRY PASSES\nThe attached PDF has a QR pass for:\n${m.passes.map((n, i) => `${i + 1}. ${n}`).join("\n")}\n\nSave it on your phone and show every pass at the registration desk. If you change your team, use the passes on your team page instead.`,
+      `ENTRY PASSES\nThe attached PDF has a ticket with a QR code for:\n${m.passes.map((n, i) => `${i + 1}. ${n}`).join("\n")}\n\nSave it on your phone and show every pass at the registration desk. If you change your team, use the passes on your team page instead.`,
     "Keep this email private. Anyone who has it can sign in as you or use your passes.",
   ].filter(Boolean).join("\n\n");
 }
