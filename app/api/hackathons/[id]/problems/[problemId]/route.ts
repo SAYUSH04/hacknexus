@@ -1,6 +1,6 @@
 import { route, ok } from "@/lib/api";
 import { apiRole } from "@/lib/auth/session";
-import { removeProblem } from "@/services/hackathons";
+import { removeProblem } from "@/services/problems";
 
 export const DELETE = route<{ params: Promise<{ id: string; problemId: string }> }>(async (_req, { params }) => {
   const admin = await apiRole("ADMIN");

@@ -1,4 +1,4 @@
-import type { AnnouncementAudience, HelpKind, HelpRequestStatus, TaskStatus } from "@prisma/client";
+import type { AnnouncementAudience, HelpKind, HelpRequestStatus, Prisma, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { audit } from "@/lib/audit";
 import { HELP_GOES_TO } from "@/lib/duties";
@@ -12,47 +12,48 @@ import { canActAs } from "./hackathons";
 export async function createAnnouncement(
   actor: CurrentUser,
   input: { hackathonId?: string | null; title: string; body: string; audience: AnnouncementAudience; pinned: boolean; notify: boolean; urgent?: boolean },
+  { tx = prisma, link: ownLink }: { tx?: Prisma.TransactionClient; link?: string } = {},
 ) {
   let link = "/dashboard";
   if (input.hackathonId) {
-    const h = await prisma.hackathon.findUnique({ where: { id: input.hackathonId } });
+    const h = await tx.hackathon.findUnique({ where: { id: input.hackathonId } });
     if (!h) throw notFound("Hackathon not found.");
     link = `/hackathons/${h.slug}`;
   }
-  const a = await prisma.announcement.create({
+  const a = await tx.announcement.create({
     data: { hackathonId: input.hackathonId ?? null, authorId: actor.id, title: input.title, body: input.body, audience: input.audience, pinned: input.pinned || !!input.urgent, urgent: !!input.urgent },
   });
   // Urgent notices always notify, whatever the checkbox says.
   if (input.notify || input.urgent) {
-    const recipients = await audienceUserIds(input.hackathonId ?? null, input.audience);
+    const recipients = await audienceUserIds(input.hackathonId ?? null, input.audience, tx);
     await notify(recipients, {
       type: "ANNOUNCEMENT",
       title: input.urgent ? `⚠ ${input.title}` : input.title,
       body: input.body.slice(0, input.urgent ? 500 : 200),
-      link,
+      link: ownLink ?? link,
       urgent: !!input.urgent,
-    });
+    }, tx);
   }
   await audit(actor.id, input.urgent ? "announcement.urgent" : "announcement.create", "Announcement", a.id, { hackathonId: input.hackathonId, audience: input.audience });
   return a;
 }
 
-async function audienceUserIds(hackathonId: string | null, audience: AnnouncementAudience) {
+async function audienceUserIds(hackathonId: string | null, audience: AnnouncementAudience, tx: Prisma.TransactionClient = prisma) {
   const ids = new Set<string>();
   const wantParticipants = audience === "EVERYONE" || audience === "PARTICIPANTS";
   const staffRoles = audience === "EVERYONE" ? (["JUDGE", "VOLUNTEER", "MENTOR"] as const) : audience === "JUDGES" ? (["JUDGE"] as const) : audience === "VOLUNTEERS" ? (["VOLUNTEER"] as const) : audience === "MENTORS" ? (["MENTOR"] as const) : ([] as const);
   if (hackathonId) {
     if (wantParticipants) {
-      const regs = await prisma.registration.findMany({ where: { hackathonId, status: { in: ["APPROVED", "PENDING"] } }, select: { userId: true } });
+      const regs = await tx.registration.findMany({ where: { hackathonId, status: { in: ["APPROVED", "PENDING"] } }, select: { userId: true } });
       regs.forEach((r) => ids.add(r.userId));
     }
     if (staffRoles.length) {
-      const staff = await prisma.eventStaff.findMany({ where: { hackathonId, role: { in: [...staffRoles] } }, select: { userId: true } });
+      const staff = await tx.eventStaff.findMany({ where: { hackathonId, role: { in: [...staffRoles] } }, select: { userId: true } });
       staff.forEach((s) => ids.add(s.userId));
     }
   } else {
     const roles = [...(wantParticipants ? ["PARTICIPANT" as const] : []), ...staffRoles];
-    const users = await prisma.user.findMany({ where: { isActive: true, role: { in: roles } }, select: { id: true } });
+    const users = await tx.user.findMany({ where: { isActive: true, role: { in: roles } }, select: { id: true } });
     users.forEach((u) => ids.add(u.id));
   }
   return [...ids];

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, FileCode2, GraduationCap, LifeBuoy, Users } from "lucide-react";
+import { ArrowUpRight, FileCode2, GraduationCap, LifeBuoy, Lightbulb, Users } from "lucide-react";
 import { aiEnabled } from "@/lib/ai";
 import { extras } from "@/lib/features";
 import { teamDeadline } from "@/lib/phase";
@@ -30,7 +30,7 @@ import { CreateTeamDialog, RequestToJoinButton } from "@/components/teams/Create
 export default async function EventSpacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const user = await requireRole("PARTICIPANT");
-  const h = await prisma.hackathon.findUnique({ where: { slug }, include: { tracks: { orderBy: { order: "asc" } } } });
+  const h = await prisma.hackathon.findUnique({ where: { slug }, include: { tracks: { orderBy: { order: "asc" } }, problemStatements: { orderBy: { order: "asc" } } } });
   if (!h) notFound();
   const reg = await prisma.registration.findUnique({
     where: { hackathonId_userId: { hackathonId: h.id, userId: user.id } },
@@ -75,6 +75,27 @@ export default async function EventSpacePage({ params }: { params: Promise<{ slu
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
+          {h.problemStatements.length > 0 && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle className="flex items-center gap-2"><Lightbulb className="size-4 text-muted" /> {h.problemStatements.length === 1 ? "Problem statement" : "Problem statements"}</CardTitle>
+                  <CardDescription>{h.problemStatements.length === 1 ? "Build your project around this." : "Pick one, and choose the same one in your submission."}</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <ol className="space-y-5">
+                  {h.problemStatements.map((p, i) => (
+                    <li key={p.id}>
+                      <p className="font-semibold">{h.problemStatements.length > 1 && <span className="mr-1.5 font-mono text-xs text-muted">PS-{String(i + 1).padStart(2, "0")}</span>}{p.title}</p>
+                      <p className="prose-plain mt-1 text-sm text-ink-2">{p.description}</p>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+          )}
+
           <Card data-tour="details">
             <CardHeader>
               <div>

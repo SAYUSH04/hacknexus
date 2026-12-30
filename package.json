@@ -20,6 +20,7 @@
     "test:event": "npm run db:seed && node tests/e2e/full-event.cjs",
     "test:paper-day": "npm run db:seed && node tests/e2e/paper-day.cjs",
     "test:email": "npm run db:seed && node tests/e2e/email.cjs",
+    "test:problems": "npm run db:seed && node tests/e2e/problems.cjs",
     "test:deck": "npm run db:seed && node tests/e2e/deck.cjs",
     "test:certificates": "npm run db:seed && node tests/e2e/certificates.cjs",
     "make-admin": "tsx scripts/make-admin.ts",

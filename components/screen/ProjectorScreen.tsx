@@ -5,12 +5,15 @@ import { Expand, Megaphone, Siren, WifiOff } from "lucide-react";
 import { PixelIcon, Starburst, Sticker, Window } from "@/components/common/retro";
 import { Mascot } from "@/components/common/mascot";
 import { cn } from "@/lib/utils";
+import { Problems } from "./Problems";
 
 type Ranked = { position: number; place: number; title: string; team: string; track: string | null; score: number; award: string | null };
+type Problem = { id: string; number: number; title: string; description: string; track: string | null };
 type Data = {
   serverTime: string;
   event: { title: string; tagline: string | null; slug: string; location: string | null };
-  mode: "auto" | "message" | "results";
+  mode: "auto" | "message" | "problems" | "results";
+  problems: Problem[];
   message: string | null;
   countdown: { label: string; target: string | null };
   stats: { teams: number; submitted: number; checkedIn: number };
@@ -140,7 +143,7 @@ export function ProjectorScreen({ slug, displayKey, initial }: { slug: string; d
       </header>
 
       <div className="relative z-10 min-h-0 flex-1">
-        {data.mode === "results" ? <Results data={data} /> : data.mode === "message" && data.message ? <Message text={data.message} /> : <Auto data={data} now={now} hydrated={hydrated} />}
+        {data.mode === "results" ? <Results data={data} /> : data.mode === "problems" && data.problems?.length ? <Problems key={data.problems.map((p) => p.id).join()} problems={data.problems} /> : data.mode === "message" && data.message ? <Message text={data.message} /> : <Auto data={data} now={now} hydrated={hydrated} />}
       </div>
 
       <footer className="relative z-10 mt-[1.2vw] flex items-center justify-between font-pixel text-[clamp(11px,0.95vw,20px)] text-muted">

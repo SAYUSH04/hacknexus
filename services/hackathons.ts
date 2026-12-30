@@ -6,9 +6,10 @@ import { DUTY_LABEL, type Duty } from "@/lib/duties";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { slugify } from "@/lib/utils";
 import { randomCode } from "@/lib/codes";
-import type { HackathonInput, criterionSchema, problemSchema, trackSchema } from "@/lib/validations/hackathon";
+import type { HackathonInput, criterionSchema, trackSchema } from "@/lib/validations/hackathon";
 import type { CurrentUser } from "@/lib/auth/session";
 import { notify } from "./notifications";
+import { deleteDraftsOf } from "./problems";
 
 export const DEFAULT_CRITERIA = [
   { name: "Innovation", description: "How original and creative is the idea?", weight: 25, maxScore: 10 },
@@ -92,6 +93,7 @@ export async function deleteHackathon(actor: CurrentUser, id: string) {
   }
   await prisma.$transaction([
     prisma.storedFile.deleteMany({ where: { certificateTemplate: { hackathonId: id } } }),
+    deleteDraftsOf(id),
     prisma.hackathon.delete({ where: { id } }),
   ]);
   await audit(actor.id, "hackathon.delete", "Hackathon", id, { title: h.title });
@@ -144,7 +146,7 @@ export async function getHackathonForAdmin(id: string) {
   return h;
 }
 
-// ── Tracks, problem statements, judging criteria ─────────────────────
+// ── Tracks, judging criteria (problem statements: services/problems.ts) ──
 
 export async function addTrack(actor: CurrentUser, hackathonId: string, input: z.infer<typeof trackSchema>) {
   const order = await prisma.track.count({ where: { hackathonId } });
@@ -156,22 +158,6 @@ export async function addTrack(actor: CurrentUser, hackathonId: string, input: z
 export async function removeTrack(actor: CurrentUser, hackathonId: string, trackId: string) {
   await prisma.track.delete({ where: { id: trackId, hackathonId } });
   await audit(actor.id, "track.delete", "Hackathon", hackathonId, { trackId });
-}
-
-export async function addProblem(actor: CurrentUser, hackathonId: string, input: z.infer<typeof problemSchema>) {
-  if (input.trackId) {
-    const track = await prisma.track.findFirst({ where: { id: input.trackId, hackathonId } });
-    if (!track) throw badRequest("That track doesn't belong to this hackathon.");
-  }
-  const order = await prisma.problemStatement.count({ where: { hackathonId } });
-  const p = await prisma.problemStatement.create({ data: { ...input, hackathonId, order } });
-  await audit(actor.id, "problem.create", "Hackathon", hackathonId, { title: input.title });
-  return p;
-}
-
-export async function removeProblem(actor: CurrentUser, hackathonId: string, problemId: string) {
-  await prisma.problemStatement.delete({ where: { id: problemId, hackathonId } });
-  await audit(actor.id, "problem.delete", "Hackathon", hackathonId, { problemId });
 }
 
 export async function addCriterion(actor: CurrentUser, hackathonId: string, input: z.infer<typeof criterionSchema>) {

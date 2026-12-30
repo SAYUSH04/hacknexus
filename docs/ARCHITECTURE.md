@@ -15,6 +15,7 @@
 
 - `User` 1–n `Registration` n–1 `Hackathon` (unique per user + event; has a secret `checkInCode` for QR)
 - `Hackathon` 1–n `Track`, `ProblemStatement`, `JudgingCriterion`, `EventStaff` (judges/volunteers)
+- Problem statement drafts are kept in `AppSetting` (`problem-draft:<event>:<id>`) and become a `ProblemStatement` only on Publish, so nothing that reads an event can show one early (`services/problems.ts`)
 - `Team` n–n `User` through `TeamMember`; `TeamInvitation` for invites
 - `Team` 1–1 `Submission` 1–n `SubmissionVersion` (snapshot on every save)
 - `JudgeAssignment` (submission × judge) 1–1 `Evaluation` 1–n `Score` (per criterion)

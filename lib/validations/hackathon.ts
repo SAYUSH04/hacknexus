@@ -66,6 +66,9 @@ export const problemSchema = z.object({
   trackId: z.string().nullable().optional(),
 });
 
+/** Releases saved drafts to everyone. */
+export const publishProblemsSchema = z.object({ ids: z.array(z.uuid()).min(1).max(50), showOnScreen: z.boolean().default(true) });
+
 export const criterionSchema = z.object({
   name: z.string().trim().min(2).max(60),
   description: optionalText(300),
@@ -93,6 +96,7 @@ export const tieBreakSchema = z.object({ autoTieBreak: z.boolean() });
 
 export const screenUpdateSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set-mode"), mode: z.enum(["auto", "message", "results"]), message: z.string().trim().max(240).nullable().optional() }),
+  z.object({ action: z.literal("show-problems"), problemId: z.string().max(64).nullable() }),
   z.object({ action: z.literal("reveal"), step: z.enum(["next", "prev", "reset"]), revealLimit: z.coerce.number().int().min(1).max(20).optional() }),
   z.object({ action: z.literal("rotate-key") }),
 ]);
