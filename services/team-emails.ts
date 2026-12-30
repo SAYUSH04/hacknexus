@@ -73,8 +73,8 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
       const passes = await passesHeldByLead(t.id, oneLogin);
       const email: Email = {
         to: t.leader.email,
-        subject: `${h.title}: ${t.needsName ? "your team" : t.name} is in! Your ${password ? "login and " : ""}entry passes`,
-        text: message({ event: h.title, details: `${site}/hackathons/${h.slug}`, when, place: h.location, arrival: ARRIVAL[h.slug], site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
+        subject: `Congratulations, ${t.needsName ? "your team" : t.name} is in! Your ${h.title} ${password ? "login and passes" : "passes"}`,
+        text: message({ event: h.title, tonight: h.startsAt.getTime() - Date.now() < 36 * 3_600_000, when, place: h.location, arrival: ARRIVAL[h.slug], site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
         attachments: passes.length ? [{ filename: `passes-${slugify(t.name) || "team"}.pdf`, content: await renderPassesPdf({ event: h, team: t.name, passes }), contentType: "application/pdf" }] : undefined,
       };
       ready.push({ team: t, oneLogin, email, hash: password ? await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS) : null });
@@ -104,16 +104,15 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
   return results;
 }
 
-function message(m: { event: string; details: string; when: string; place: string | null; arrival?: string; site: string; team: { name: string; needsName: boolean; leader: { name: string; email: string } }; oneLogin: boolean; password: string | null; passes: string[] }) {
+function message(m: { event: string; tonight: boolean; when: string; place: string | null; arrival?: string; site: string; team: { name: string; needsName: boolean; leader: { name: string; email: string } }; oneLogin: boolean; password: string | null; passes: string[] }) {
   const greeting = / lead$/.test(m.team.leader.name) ? "Hi," : `Hi ${m.team.leader.name},`;
   const before = [
-    m.password ? "Sign in and check that all your teammates are listed." : "Check on your team page that all your teammates are listed.",
-    m.passes.length > 0 && "Save the attached passes on your phone, and send each teammate theirs.",
-    `Read the event details: ${m.details}`,
+    `Sign in ${m.tonight ? "tonight" : "before the event"} and check that all your teammates are listed.`,
+    m.passes.length > 0 && "Keep everyone's passes ready on your phone.",
   ].filter(Boolean);
   return [
     greeting,
-    `Congratulations! ${m.team.needsName ? "Your team" : `Your team, ${m.team.name},`} is officially part of ${m.event}. Thank you for signing up. We're excited to have you with us and can't wait to see what you build!`,
+    `Congratulations! ${m.team.needsName ? "Your team" : `Your team, ${m.team.name},`} is officially part of ${m.event}, and we're excited to see what you'll create.`,
     `WHEN AND WHERE\n${m.when}${m.place ? `\n${m.place}` : ""}`,
     m.arrival,
     m.password
@@ -124,7 +123,7 @@ function message(m: { event: string; details: string; when: string; place: strin
     m.passes.length > 0 &&
       `YOUR ENTRY PASSES\nThe attached PDF has a ticket with a QR code for:\n${m.passes.map((n, i) => `${i + 1}. ${n}`).join("\n")}\n\nShow every pass at the registration desk. If you change your team, use the passes on your team page instead.`,
     `BEFORE YOU COME\n${before.map((b) => `- ${b}`).join("\n")}`,
-    "Please keep this email private. Anyone who has it can sign in as you or use your passes.",
+    `Please keep this email private, because it has your ${m.password ? "login" : "passes"}.`,
     `Good luck, and see you there!\nThe ${m.event} team`,
   ].filter(Boolean).join("\n\n");
 }

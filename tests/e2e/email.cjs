@@ -176,7 +176,7 @@ async function passesIn(raw) {
     ok(codes.length === 2 && passes.join() === codes.join(), "the attached PDF has one page per member, and each QR code scans as that person's pass");
     ok(/1\. Asha Rao\r?\n2\. Ravi Iyer/.test(inbox[0]?.raw ?? ""), "the email names who the passes are for");
     if (process.env.SHOW_EMAIL) console.log(inbox[0]?.raw.split(/^--.*$/m)[1]);
-    ok(/^Subject: .*Mail One is in!/m.test(inbox[0]?.raw ?? "") && /Congratulations! Your team, Mail One,/.test(inbox[0]?.raw ?? "") && /see you there!/.test(inbox[0]?.raw ?? "") && !/8:15/.test(inbox[0]?.raw ?? ""), "it opens with a welcome and ends with a goodbye");
+    ok(/^Subject: Congratulations, Mail One is in!/m.test(inbox[0]?.raw ?? "") && /Congratulations! Your team, Mail One,/.test(inbox[0]?.raw ?? "") && /see you there!/.test(inbox[0]?.raw ?? "") && !/8:15/.test(inbox[0]?.raw ?? ""), "it opens with a welcome and ends with a goodbye");
     ok(sql(`select "oneLogin" from "Team" where id='${one}'`) === "t", "the team is run by its lead's login");
     ok(!sql(`select metadata::text from "AuditLog" where action='team.email_lead'`).includes("example.com"), "the log keeps no address or password");
 
