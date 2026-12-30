@@ -17,6 +17,8 @@ import { passesHeldByLead } from "./team-logins";
 
 const TEMP_BCRYPT_ROUNDS = 10;
 const ACTION = "team.email_lead";
+/** What one event asks of its teams on arrival, by hackathon ID. There is no field for this in Details. */
+const ARRIVAL: Record<string, string> = { "npm-run-build": "Registration starts at 8:15 am, so please reach the venue by then." };
 
 export type LeadEmailResult = { teamId: string; state: "sent" | "no-email" | "failed"; error?: string };
 
@@ -72,7 +74,7 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
       const email: Email = {
         to: t.leader.email,
         subject: `${h.title}: ${t.needsName ? "your team" : t.name} is in! Your ${password ? "login and " : ""}entry passes`,
-        text: message({ event: h.title, details: `${site}/hackathons/${h.slug}`, when, place: h.location, site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
+        text: message({ event: h.title, details: `${site}/hackathons/${h.slug}`, when, place: h.location, arrival: ARRIVAL[h.slug], site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
         attachments: passes.length ? [{ filename: `passes-${slugify(t.name) || "team"}.pdf`, content: await renderPassesPdf({ event: h, team: t.name, passes }), contentType: "application/pdf" }] : undefined,
       };
       ready.push({ team: t, oneLogin, email, hash: password ? await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS) : null });
@@ -102,7 +104,7 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
   return results;
 }
 
-function message(m: { event: string; details: string; when: string; place: string | null; site: string; team: { name: string; needsName: boolean; leader: { name: string; email: string } }; oneLogin: boolean; password: string | null; passes: string[] }) {
+function message(m: { event: string; details: string; when: string; place: string | null; arrival?: string; site: string; team: { name: string; needsName: boolean; leader: { name: string; email: string } }; oneLogin: boolean; password: string | null; passes: string[] }) {
   const greeting = / lead$/.test(m.team.leader.name) ? "Hi," : `Hi ${m.team.leader.name},`;
   const before = [
     m.password ? "Sign in and check that all your teammates are listed." : "Check on your team page that all your teammates are listed.",
@@ -113,6 +115,7 @@ function message(m: { event: string; details: string; when: string; place: strin
     greeting,
     `Congratulations! ${m.team.needsName ? "Your team" : `Your team, ${m.team.name},`} is officially part of ${m.event}. Thank you for signing up. We're excited to have you with us and can't wait to see what you build!`,
     `WHEN AND WHERE\n${m.when}${m.place ? `\n${m.place}` : ""}`,
+    m.arrival,
     m.password
       ? `YOUR TEAM LOGIN\n${m.site}/login\nLogin: ${m.team.leader.email}\nPassword: ${m.password}\n\nYou'll choose your own password the first time. If you have more than one of these emails, use the password in the newest one.`
       : `YOUR TEAM LOGIN\n${m.site}/login\nLogin: ${m.team.leader.email}\nUse the password you chose. If you forgot it, press "Forgot password?" on that page.`,
