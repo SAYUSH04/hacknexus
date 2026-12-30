@@ -17,6 +17,8 @@ import { passesHeldByLead } from "./team-logins";
 
 const TEMP_BCRYPT_ROUNDS = 10;
 const ACTION = "team.email_lead";
+/** What one event asks of its teams on arrival, by hackathon ID. There is no field for this in Details. */
+const ARRIVAL: Record<string, string> = { "npm-run-build": "Registration starts at 8:15 am, so please reach the venue by then." };
 
 export type LeadEmailResult = { teamId: string; state: "sent" | "no-email" | "failed"; error?: string };
 
@@ -46,7 +48,7 @@ export async function passesPdf(teamId: string) {
 
 export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, teamIds: string[], site: string): Promise<LeadEmailResult[]> {
   if (!emailEnabled()) throw badRequest("Email isn't set up on this site yet, so nothing was sent.");
-  const h = await prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { title: true, startsAt: true, endsAt: true, location: true, mode: true, status: true } });
+  const h = await prisma.hackathon.findUnique({ where: { id: hackathonId }, select: { title: true, slug: true, startsAt: true, endsAt: true, location: true, mode: true, status: true } });
   if (!h) throw notFound("Hackathon not found.");
   if (h.status !== "PUBLISHED") throw badRequest("Publish the event first. Leads can't use their login before that.");
   const teams = await prisma.team.findMany({
@@ -71,8 +73,8 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
       const passes = await passesHeldByLead(t.id, oneLogin);
       const email: Email = {
         to: t.leader.email,
-        subject: password ? `${h.title}: your team login and entry passes` : `${h.title}: your team's entry passes`,
-        text: message({ event: h.title, when, place: h.location, site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
+        subject: `Congratulations, ${t.needsName ? "your team" : t.name} is in! Your ${h.title} ${password ? "login and passes" : "passes"}`,
+        text: message({ event: h.title, tonight: h.startsAt.getTime() - Date.now() < 36 * 3_600_000, when, place: h.location, arrival: ARRIVAL[h.slug], site, team: t, oneLogin, password, passes: passes.map((p) => p.name) }),
         attachments: passes.length ? [{ filename: `passes-${slugify(t.name) || "team"}.pdf`, content: await renderPassesPdf({ event: h, team: t.name, passes }), contentType: "application/pdf" }] : undefined,
       };
       ready.push({ team: t, oneLogin, email, hash: password ? await bcrypt.hash(password, TEMP_BCRYPT_ROUNDS) : null });
@@ -102,18 +104,26 @@ export async function emailTeamLeads(actor: CurrentUser, hackathonId: string, te
   return results;
 }
 
-function message(m: { event: string; when: string; place: string | null; site: string; team: { name: string; needsName: boolean; leader: { name: string; email: string } }; oneLogin: boolean; password: string | null; passes: string[] }) {
+function message(m: { event: string; tonight: boolean; when: string; place: string | null; arrival?: string; site: string; team: { name: string; needsName: boolean; leader: { name: string; email: string } }; oneLogin: boolean; password: string | null; passes: string[] }) {
   const greeting = / lead$/.test(m.team.leader.name) ? "Hi," : `Hi ${m.team.leader.name},`;
+  const before = [
+    `Sign in ${m.tonight ? "tonight" : "before the event"} and check that all your teammates are listed.`,
+    m.passes.length > 0 && "Keep everyone's passes ready on your phone.",
+  ].filter(Boolean);
   return [
     greeting,
-    `${m.team.needsName ? "Your team" : `Your team, ${m.team.name},`} is registered for ${m.event}.\n${m.when}${m.place ? `\n${m.place}` : ""}`,
+    `Congratulations! ${m.team.needsName ? "Your team" : `Your team, ${m.team.name},`} is officially part of ${m.event}, and we're excited to see what you'll create.`,
+    `WHEN AND WHERE\n${m.when}${m.place ? `\n${m.place}` : ""}`,
+    m.arrival,
     m.password
-      ? `SIGN IN BEFORE THE EVENT\n${m.site}/login\nLogin: ${m.team.leader.email}\nPassword: ${m.password}\n\nYou'll choose your own password the first time. If you have more than one of these emails, use the password in the newest one.`
-      : `YOUR LOGIN\n${m.site}/login\nLogin: ${m.team.leader.email}\nUse the password you chose. If you forgot it, press "Forgot password?" on that page.`,
-    m.oneLogin && "This one login is for the whole team. You use it to add teammates and submit the project.",
+      ? `YOUR TEAM LOGIN\n${m.site}/login\nLogin: ${m.team.leader.email}\nPassword: ${m.password}\n\nYou'll choose your own password the first time. If you have more than one of these emails, use the password in the newest one.`
+      : `YOUR TEAM LOGIN\n${m.site}/login\nLogin: ${m.team.leader.email}\nUse the password you chose. If you forgot it, press "Forgot password?" on that page.`,
+    m.oneLogin && "This one login is for the whole team. You use it to manage your team.",
     m.team.needsName && `Your team is called ${m.team.name} for now. Sign in to give it a name.`,
     m.passes.length > 0 &&
-      `ENTRY PASSES\nThe attached PDF has a ticket with a QR code for:\n${m.passes.map((n, i) => `${i + 1}. ${n}`).join("\n")}\n\nSave it on your phone and show every pass at the registration desk. If you change your team, use the passes on your team page instead.`,
-    "Keep this email private. Anyone who has it can sign in as you or use your passes.",
+      `YOUR ENTRY PASSES\nThe attached PDF has a ticket with a QR code for:\n${m.passes.map((n, i) => `${i + 1}. ${n}`).join("\n")}\n\nShow every pass at the registration desk. If you change your team, use the passes on your team page instead.`,
+    `BEFORE YOU COME\n${before.map((b) => `- ${b}`).join("\n")}`,
+    `Please keep this email private, because it has your ${m.password ? "login" : "passes"}.`,
+    `Good luck, and see you there!\nThe ${m.event} team`,
   ].filter(Boolean).join("\n\n");
 }
