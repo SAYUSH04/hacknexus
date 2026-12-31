@@ -1,6 +1,7 @@
 /* HackNexus service worker: install-to-home-screen, weak Wi-Fi resilience, and push alerts. */
 const VERSION = "v1";
-const STATIC_CACHE = `hnx-static-${VERSION}`;
+// Raise this when a file in /icons changes, or installed phones keep the old one. Pages keep theirs: device.ts clears it by name.
+const STATIC_CACHE = "hnx-static-v2";
 const PAGE_CACHE = `hnx-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
