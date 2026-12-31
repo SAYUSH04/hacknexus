@@ -65,6 +65,8 @@ jobs:
         run: npm run test:e2e
       - name: Backup and restore test
         run: npm run test:backup
+      - name: Problem statement drafts, publishing and projector
+        run: npm run test:problems
       - name: Teams' PPT uploads
         run: npm run test:deck
       - name: Email through Gmail

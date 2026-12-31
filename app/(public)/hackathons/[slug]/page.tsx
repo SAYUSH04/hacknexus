@@ -102,7 +102,7 @@ export default async function HackathonPage({ params }: { params: Promise<{ slug
           )}
 
           {h.problemStatements.length > 0 && (
-            <section>
+            <section id="problem-statements" className="scroll-mt-20">
               <h2 className="mb-3 text-lg font-bold">Problem statements</h2>
               <ol className="space-y-3">
                 {h.problemStatements.map((p, i) => (

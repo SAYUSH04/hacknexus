@@ -6,15 +6,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { CriteriaEditor, ProblemEditor, TrackEditor } from "@/components/admin/SetupEditors";
 import { RubricPresets, TieBreakToggle } from "@/components/admin/RubricPresets";
 import { listRubrics } from "@/services/rubrics";
+import { listProblemDrafts } from "@/services/problems";
 
 export default async function SetupPage({ params }: { params: Promise<{ id: string }> }) {
   // Checked here too: a layout alone can be skipped by a crafted client-navigation request.
   await requireRole("ADMIN");
   const { id } = await params;
   const h = await orNotFound(getHackathonForAdmin(id));
-  const [locked, presets] = await Promise.all([
+  const [locked, presets, drafts] = await Promise.all([
     prisma.evaluation.count({ where: { status: "SUBMITTED", submission: { hackathonId: id } } }).then((n) => n > 0),
     listRubrics(),
+    listProblemDrafts(id),
   ]);
   const cascade = [...h.criteria].sort((a, b) => b.weight - a.weight || a.order - b.order).map((c) => c.name);
   return (
@@ -32,8 +34,8 @@ export default async function SetupPage({ params }: { params: Promise<{ id: stri
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><div><CardTitle>Problem statements</CardTitle><CardDescription>Optional challenges teams can choose from.</CardDescription></div></CardHeader>
-        <CardContent><ProblemEditor hackathonId={id} problems={h.problemStatements} tracks={h.tracks} /></CardContent>
+        <CardHeader><div><CardTitle>Problem statements</CardTitle><CardDescription>Save them as drafts now. Only organisers see a draft. Publish shows it to everyone at once.</CardDescription></div></CardHeader>
+        <CardContent><ProblemEditor hackathonId={id} problems={h.problemStatements} drafts={drafts} tracks={h.tracks} /></CardContent>
       </Card>
     </div>
   );

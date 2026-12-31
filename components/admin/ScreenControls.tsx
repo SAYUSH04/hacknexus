@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Eye, EyeOff, KeyRound, MessageSquareText, MonitorPlay, RotateCcw, SkipBack, Sparkles, Timer } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, EyeOff, KeyRound, Lightbulb, MessageSquareText, MonitorPlay, RotateCcw, SkipBack, Sparkles, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
 import { cn } from "@/lib/utils";
 
-type State = { mode: "auto" | "message" | "results"; message: string | null; revealLimit: number; revealCount: number };
+type State = { mode: "auto" | "message" | "problems" | "results"; problemIds: string[]; message: string | null; revealLimit: number; revealCount: number };
 
-export function ScreenControls({ hackathonId, link, state, ranking, missing, published }: { hackathonId: string; link: string; state: State; ranking: { place: number; title: string; team: string }[]; missing: string[]; published: boolean }) {
+export function ScreenControls({ hackathonId, link, state, problems, ranking, missing, published }: { hackathonId: string; link: string; state: State; problems: { id: string; title: string }[]; ranking: { place: number; title: string; team: string }[]; missing: string[]; published: boolean }) {
   const { run, busy } = useAction();
   const [copied, setCopied] = useState(false);
   const [showKey, setShowKey] = useState(false);
@@ -22,6 +22,7 @@ export function ScreenControls({ hackathonId, link, state, ranking, missing, pub
   const modes = [
     { id: "auto" as const, icon: Timer, label: "Countdown", hint: "Live countdown, stats and the latest announcements." },
     { id: "message" as const, icon: MessageSquareText, label: "Big message", hint: "One line in giant type, like “Lunch is served 🍕”." },
+    { id: "problems" as const, icon: Lightbulb, label: "Problem statement", hint: problems.length ? "The full text of what you published, in large type." : "Publish one under Tracks & criteria first." },
     { id: "results" as const, icon: Sparkles, label: "Results reveal", hint: "Reveal winners one at a time, from the bottom up." },
   ];
 
@@ -31,13 +32,13 @@ export function ScreenControls({ hackathonId, link, state, ranking, missing, pub
         <Card>
           <CardHeader><div><CardTitle>What&apos;s on the screen</CardTitle><CardDescription>Changes appear on the projector within about 3 seconds. Urgent announcements take over the screen for 15 minutes on their own.</CardDescription></div></CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2">
               {modes.map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  disabled={busy || (m.id === "message" && !state.message)}
-                  onClick={() => run(url, { method: "PUT", body: { action: "set-mode", mode: m.id }, success: `Screen: ${m.label}` })}
+                  disabled={busy || (m.id === "message" && !state.message) || (m.id === "problems" && !problems.length)}
+                  onClick={() => run(url, { method: "PUT", body: m.id === "problems" ? { action: "show-problems", problemId: null } : { action: "set-mode", mode: m.id }, success: `Screen: ${m.label}` })}
                   className={cn(
                     "rounded-lg border-[1.5px] p-3 text-left transition-[transform,box-shadow] disabled:opacity-50",
                     state.mode === m.id ? "border-frame bg-lime shadow-[3px_3px_0_var(--color-frame)]" : "border-frame/30 bg-surface hover:-translate-y-px hover:border-frame hover:shadow-[3px_3px_0_var(--color-shade)]",
@@ -48,6 +49,17 @@ export function ScreenControls({ hackathonId, link, state, ranking, missing, pub
                 </button>
               ))}
             </div>
+            {problems.length > 1 && (
+              <div className="space-y-2">
+                <p className="text-[13px] text-muted">Problem statement shows all {problems.length} in turn. To keep one up, pick it here.</p>
+                <div className="flex flex-wrap gap-2">
+                  {problems.map((p, i) => {
+                    const on = state.mode === "problems" && state.problemIds.length === 1 && state.problemIds[0] === p.id;
+                    return <Button key={p.id} type="button" size="sm" variant={on ? "brand" : "outline"} aria-pressed={on} disabled={busy} onClick={() => run(url, { method: "PUT", body: { action: "show-problems", problemId: p.id }, success: "Problem statement is on screen" })}>PS-{String(i + 1).padStart(2, "0")} <span className="max-w-[22ch] truncate">{p.title}</span></Button>;
+                  })}
+                </div>
+              </div>
+            )}
             <form
               className="space-y-2"
               onSubmit={(e) => {
